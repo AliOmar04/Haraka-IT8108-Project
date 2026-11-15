@@ -13,6 +13,7 @@ struct QuickLogSheet: View {
                 .foregroundStyle(.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(Spacing.screenMargin)
+                .accessibilityIdentifier("quickLog.body")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.appBackground)
                 .navigationTitle("Quick Log")
@@ -26,7 +27,6 @@ struct QuickLogSheet: View {
                     }
                 }
         }
-        .accessibilityIdentifier("quickLog.sheet")
     }
 }
 
