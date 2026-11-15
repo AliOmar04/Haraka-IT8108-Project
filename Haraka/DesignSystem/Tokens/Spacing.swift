@@ -27,8 +27,9 @@ enum Size {
     /// Minimum hit area for any tappable element. Confirmed (44 × 44).
     static let minTouchTarget: CGFloat = 44
 
-    /// Height of the full-width primary button.
-    static let primaryButtonHeight: CGFloat = 52
+    /// Minimum height of the full-width primary button. The mockups measure ≈ 37 pt;
+    /// raised to stay comfortably above the 44 pt touch target — VERIFY in Figma.
+    static let primaryButtonHeight: CGFloat = 48
 
     /// Visual height of a pill button (hit area is expanded to `minTouchTarget`).
     static let pillHeight: CGFloat = 32

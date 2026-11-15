@@ -18,8 +18,8 @@ extension ShapeStyle where Self == Color {
     /// Ignite Strong keeps white text at ≈ 4.9:1 contrast (WCAG AA).
     static var primaryAction: Color { .igniteStrong }
 
-    /// Text links such as "See all".
-    static var link: Color { .igniteStrong }
+    /// Text links such as "See all". (Not named `link`: that clashes with SwiftUI's `.link` style.)
+    static var textLink: Color { .igniteStrong }
 
     // MARK: Text
 
