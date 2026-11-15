@@ -30,14 +30,23 @@ enum MemberTab: HarakaTab {
     var accessibilityIdentifier: String { "tab.member.\(self)" }
 }
 
-/// Member tab bar: Home · Train · Nutrition · Community · Profile.
-/// Each tab owns its own NavigationStack, so its back stack survives tab switches.
+/// Member tab bar: Home · Train · Nutrition · Community · Profile, plus the separate orange
+/// `+` (Quick Log) button. Each tab owns its own NavigationStack, so its back stack survives
+/// tab switches. Quick Log opens as a sheet over whichever tab is showing.
 struct MemberTabView: View {
     @State private var selection: MemberTab = .home
+    @State private var isQuickLogPresented = false
 
     var body: some View {
         HarakaTabScaffold(selection: $selection) { tab in
             root(for: tab)
+        } trailing: {
+            QuickLogButton {
+                isQuickLogPresented = true
+            }
+        }
+        .sheet(isPresented: $isQuickLogPresented) {
+            QuickLogSheet()
         }
     }
 
@@ -50,6 +59,30 @@ struct MemberTabView: View {
         case .community: CommunityRootView()
         case .profile: ProfileRootView()
         }
+    }
+}
+
+/// Orange filled circle with a white `+`, beside the tab bar (Member only).
+private struct QuickLogButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            label
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Quick Log")
+        .accessibilityIdentifier("quickLog.button")
+        .accessibilityShowsLargeContentViewer()
+    }
+
+    private var label: some View {
+        Image(systemName: "plus")
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(.textOnAction)
+            .frame(width: Size.quickLogButton, height: Size.quickLogButton)
+            .background(.primaryAction, in: .circle)
+            .shadow(color: .igniteStrong.opacity(0.35), radius: 12, y: 6)
     }
 }
 
