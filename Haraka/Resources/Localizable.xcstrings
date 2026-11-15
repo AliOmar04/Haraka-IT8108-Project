@@ -1,7 +1,19 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Eat" : {
+
+    },
     "Hello, world!" : {
+
+    },
+    "Mind" : {
+
+    },
+    "Move" : {
+
+    },
+    "Rest" : {
 
     }
   },
