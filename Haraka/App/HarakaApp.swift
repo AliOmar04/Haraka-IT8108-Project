@@ -1,9 +1,12 @@
 import SwiftUI
 
 @main struct HarakaApp: App {
+    @State private var appState = AppState()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environment(appState)
         }
     }
 }
