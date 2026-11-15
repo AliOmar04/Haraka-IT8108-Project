@@ -7,13 +7,28 @@
     "Advisor" : {
 
     },
+    "Clients" : {
+
+    },
     "Coach" : {
+
+    },
+    "Community" : {
 
     },
     "Eat" : {
 
     },
+    "Home" : {
+
+    },
+    "Meal Plans" : {
+
+    },
     "Member" : {
+
+    },
+    "Messages" : {
 
     },
     "Mind" : {
@@ -22,7 +37,37 @@
     "Move" : {
 
     },
+    "Nutrition" : {
+
+    },
+    "Overview" : {
+
+    },
+    "Profile" : {
+
+    },
+    "Programs" : {
+
+    },
+    "Reports" : {
+
+    },
     "Rest" : {
+
+    },
+    "Schedule" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Train" : {
+
+    },
+    "Users" : {
+
+    },
+    "Verify" : {
 
     }
   },

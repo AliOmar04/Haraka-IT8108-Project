@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Top-level router. Shows the sign-in flow when signed out, otherwise the signed-in
-/// role's home. In DEBUG builds the sign-in flow is the developer role picker.
+/// role's tab bar. In DEBUG builds the sign-in flow is the developer role picker.
 struct RootView: View {
     @Environment(AppState.self) private var appState
 
@@ -13,9 +13,14 @@ struct RootView: View {
             #else
             SignInPlaceholderView()
             #endif
-        case .signedIn(let role):
-            // TODO(Step G): Replace with the role's tab view.
-            SignedInPlaceholderView(role: role, userName: appState.currentUser?.name ?? "")
+        case .signedIn(.member):
+            MemberTabView()
+        case .signedIn(.coach):
+            CoachTabView()
+        case .signedIn(.advisor):
+            AdvisorTabView()
+        case .signedIn(.admin):
+            AdminTabView()
         }
     }
 }
@@ -35,35 +40,6 @@ private struct SignInPlaceholderView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.appBackground)
-    }
-}
-
-/// Temporary signed-in screen until the role tab bars are added in Step G.
-private struct SignedInPlaceholderView: View {
-    let role: UserRole
-    let userName: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.cardGap) {
-            Text(role.title)
-                .font(.haraka.largeTitle)
-                .foregroundStyle(.textPrimary)
-            Text(verbatim: userName)
-                .font(.haraka.body)
-                .foregroundStyle(.textSecondary)
-            Text(verbatim: "Tab bar placeholder — added in foundation Step G.")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
-            #if DEBUG
-            SwitchRoleButton()
-            #endif
-        }
-        .padding(Spacing.screenMargin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.appBackground)
-        // Keep children as separate elements so the identifier applies to the container only.
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("root.signedIn.\(role.rawValue)")
     }
 }
 
