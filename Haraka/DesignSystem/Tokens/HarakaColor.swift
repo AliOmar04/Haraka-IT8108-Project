@@ -59,21 +59,32 @@ extension ShapeStyle where Self == Color {
     static var ai: Color { .indigoStrong }
 }
 
+// `@MainActor` because the generated asset colour symbols are main-actor isolated
+// (project default isolation), while `LinearGradient` itself is not.
+@MainActor
 extension LinearGradient {
 
     /// Energy gradient (Amber → Ignite → Coral), matching the logo mark
-    /// (#DA950B → #C34901 → #C64046).
-    static let energy = LinearGradient(
-        colors: [.amberBase, .igniteStrong, .coralStrong],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    /// (#DA950B → #C34901 at 60% → #C64046).
+    static var energy: LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: .amberBase, location: 0),
+                .init(color: .igniteStrong, location: 0.6),
+                .init(color: .coralStrong, location: 1),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
 
     /// Calm gradient (Mint → Lagoon → Indigo) for recovery and AI moments.
     /// Shades are not specified in the Design Document — VERIFY against Figma.
-    static let calm = LinearGradient(
-        colors: [.mintBase, .lagoonBase, .indigoBase],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static var calm: LinearGradient {
+        LinearGradient(
+            colors: [.mintBase, .lagoonBase, .indigoBase],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
 }
