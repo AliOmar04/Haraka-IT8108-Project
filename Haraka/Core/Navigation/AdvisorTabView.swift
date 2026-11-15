@@ -1,11 +1,33 @@
 import SwiftUI
 
-enum AdvisorTab: Hashable {
+enum AdvisorTab: HarakaTab {
     case clients
     case mealPlans
     case messages
     case schedule
     case profile
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .clients: "Clients"
+        case .mealPlans: "Meal Plans"
+        case .messages: "Messages"
+        case .schedule: "Schedule"
+        case .profile: "Profile"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .clients: "person.3"
+        case .mealPlans: "fork.knife"
+        case .messages: "message"
+        case .schedule: "calendar"
+        case .profile: "person"
+        }
+    }
+
+    var accessibilityIdentifier: String { "tab.advisor.\(self)" }
 }
 
 /// Advisor tab bar: Clients · Meal Plans · Messages · Schedule · Profile.
@@ -14,35 +36,21 @@ struct AdvisorTabView: View {
     @State private var selection: AdvisorTab = .clients
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab("Clients", systemImage: "person.3", value: AdvisorTab.clients) {
-                NavigationStack { AdvisorClientsRootView() }
-            }
-            .accessibilityIdentifier("tab.advisor.clients")
-
-            Tab("Meal Plans", systemImage: "fork.knife", value: AdvisorTab.mealPlans) {
-                NavigationStack { MealPlansRootView() }
-            }
-            .accessibilityIdentifier("tab.advisor.mealPlans")
-
-            Tab("Messages", systemImage: "message", value: AdvisorTab.messages) {
-                NavigationStack { MessagesRootView() }
-            }
-            .accessibilityIdentifier("tab.advisor.messages")
-
-            Tab("Schedule", systemImage: "calendar", value: AdvisorTab.schedule) {
-                // Not specified in the Design Document.
-                NavigationStack { PlaceholderScreen(title: "Schedule") }
-            }
-            .accessibilityIdentifier("tab.advisor.schedule")
-
-            Tab("Profile", systemImage: "person", value: AdvisorTab.profile) {
-                // Not specified in the Design Document.
-                NavigationStack { PlaceholderScreen(title: "Profile", showsSwitchRole: true) }
-            }
-            .accessibilityIdentifier("tab.advisor.profile")
+        HarakaTabScaffold(selection: $selection) { tab in
+            root(for: tab)
         }
-        .tint(.primaryAction)
+    }
+
+    @ViewBuilder
+    private func root(for tab: AdvisorTab) -> some View {
+        switch tab {
+        case .clients: AdvisorClientsRootView()
+        case .mealPlans: MealPlansRootView()
+        case .messages: MessagesRootView()
+        // Schedule and Profile are not specified in the Design Document.
+        case .schedule: PlaceholderScreen(title: "Schedule")
+        case .profile: PlaceholderScreen(title: "Profile", showsSwitchRole: true)
+        }
     }
 }
 

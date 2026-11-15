@@ -1,11 +1,33 @@
 import SwiftUI
 
-enum AdminTab: Hashable {
+enum AdminTab: HarakaTab {
     case overview
     case reports
     case verify
     case users
     case settings
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .overview: "Overview"
+        case .reports: "Reports"
+        case .verify: "Verify"
+        case .users: "Users"
+        case .settings: "Settings"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .overview: "chart.bar"
+        case .reports: "flag"
+        case .verify: "checkmark.shield"
+        case .users: "person.3"
+        case .settings: "gearshape"
+        }
+    }
+
+    var accessibilityIdentifier: String { "tab.admin.\(self)" }
 }
 
 /// Admin tab bar: Overview · Reports · Verify · Users · Settings.
@@ -14,35 +36,21 @@ struct AdminTabView: View {
     @State private var selection: AdminTab = .overview
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab("Overview", systemImage: "chart.bar", value: AdminTab.overview) {
-                NavigationStack { AdminOverviewRootView() }
-            }
-            .accessibilityIdentifier("tab.admin.overview")
-
-            Tab("Reports", systemImage: "flag", value: AdminTab.reports) {
-                NavigationStack { ReportsRootView() }
-            }
-            .accessibilityIdentifier("tab.admin.reports")
-
-            Tab("Verify", systemImage: "checkmark.shield", value: AdminTab.verify) {
-                NavigationStack { VerifyRootView() }
-            }
-            .accessibilityIdentifier("tab.admin.verify")
-
-            Tab("Users", systemImage: "person.3", value: AdminTab.users) {
-                // Not specified in the Design Document.
-                NavigationStack { PlaceholderScreen(title: "Users") }
-            }
-            .accessibilityIdentifier("tab.admin.users")
-
-            Tab("Settings", systemImage: "gearshape", value: AdminTab.settings) {
-                // Not specified in the Design Document.
-                NavigationStack { PlaceholderScreen(title: "Settings", showsSwitchRole: true) }
-            }
-            .accessibilityIdentifier("tab.admin.settings")
+        HarakaTabScaffold(selection: $selection) { tab in
+            root(for: tab)
         }
-        .tint(.primaryAction)
+    }
+
+    @ViewBuilder
+    private func root(for tab: AdminTab) -> some View {
+        switch tab {
+        case .overview: AdminOverviewRootView()
+        case .reports: ReportsRootView()
+        case .verify: VerifyRootView()
+        // Users and Settings are not specified in the Design Document.
+        case .users: PlaceholderScreen(title: "Users")
+        case .settings: PlaceholderScreen(title: "Settings", showsSwitchRole: true)
+        }
     }
 }
 

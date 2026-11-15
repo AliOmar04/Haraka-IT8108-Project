@@ -1,11 +1,33 @@
 import SwiftUI
 
-enum CoachTab: Hashable {
+enum CoachTab: HarakaTab {
     case clients
     case programs
     case messages
     case schedule
     case profile
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .clients: "Clients"
+        case .programs: "Programs"
+        case .messages: "Messages"
+        case .schedule: "Schedule"
+        case .profile: "Profile"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .clients: "person.3"
+        case .programs: "list.bullet"
+        case .messages: "message"
+        case .schedule: "calendar"
+        case .profile: "person"
+        }
+    }
+
+    var accessibilityIdentifier: String { "tab.coach.\(self)" }
 }
 
 /// Coach tab bar: Clients · Programs · Messages · Schedule · Profile.
@@ -14,35 +36,21 @@ struct CoachTabView: View {
     @State private var selection: CoachTab = .clients
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab("Clients", systemImage: "person.3", value: CoachTab.clients) {
-                NavigationStack { CoachDashboardRootView() }
-            }
-            .accessibilityIdentifier("tab.coach.clients")
-
-            Tab("Programs", systemImage: "list.bullet", value: CoachTab.programs) {
-                NavigationStack { ProgramsRootView() }
-            }
-            .accessibilityIdentifier("tab.coach.programs")
-
-            Tab("Messages", systemImage: "message", value: CoachTab.messages) {
-                NavigationStack { MessagesRootView() }
-            }
-            .accessibilityIdentifier("tab.coach.messages")
-
-            Tab("Schedule", systemImage: "calendar", value: CoachTab.schedule) {
-                // Not specified in the Design Document.
-                NavigationStack { PlaceholderScreen(title: "Schedule") }
-            }
-            .accessibilityIdentifier("tab.coach.schedule")
-
-            Tab("Profile", systemImage: "person", value: CoachTab.profile) {
-                // Not specified in the Design Document.
-                NavigationStack { PlaceholderScreen(title: "Profile", showsSwitchRole: true) }
-            }
-            .accessibilityIdentifier("tab.coach.profile")
+        HarakaTabScaffold(selection: $selection) { tab in
+            root(for: tab)
         }
-        .tint(.primaryAction)
+    }
+
+    @ViewBuilder
+    private func root(for tab: CoachTab) -> some View {
+        switch tab {
+        case .clients: CoachDashboardRootView()
+        case .programs: ProgramsRootView()
+        case .messages: MessagesRootView()
+        // Schedule and Profile are not specified in the Design Document.
+        case .schedule: PlaceholderScreen(title: "Schedule")
+        case .profile: PlaceholderScreen(title: "Profile", showsSwitchRole: true)
+        }
     }
 }
 

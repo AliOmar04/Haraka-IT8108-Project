@@ -1,11 +1,33 @@
 import SwiftUI
 
-enum MemberTab: Hashable {
+enum MemberTab: HarakaTab {
     case home
     case train
     case nutrition
     case community
     case profile
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .home: "Home"
+        case .train: "Train"
+        case .nutrition: "Nutrition"
+        case .community: "Community"
+        case .profile: "Profile"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .home: "house"
+        case .train: "dumbbell"
+        case .nutrition: "fork.knife"
+        case .community: "person.2"
+        case .profile: "person"
+        }
+    }
+
+    var accessibilityIdentifier: String { "tab.member.\(self)" }
 }
 
 /// Member tab bar: Home · Train · Nutrition · Community · Profile.
@@ -14,33 +36,20 @@ struct MemberTabView: View {
     @State private var selection: MemberTab = .home
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab("Home", systemImage: "house", value: MemberTab.home) {
-                NavigationStack { HomeRootView() }
-            }
-            .accessibilityIdentifier("tab.member.home")
-
-            Tab("Train", systemImage: "dumbbell", value: MemberTab.train) {
-                NavigationStack { TrainRootView() }
-            }
-            .accessibilityIdentifier("tab.member.train")
-
-            Tab("Nutrition", systemImage: "fork.knife", value: MemberTab.nutrition) {
-                NavigationStack { NutritionRootView() }
-            }
-            .accessibilityIdentifier("tab.member.nutrition")
-
-            Tab("Community", systemImage: "person.2", value: MemberTab.community) {
-                NavigationStack { CommunityRootView() }
-            }
-            .accessibilityIdentifier("tab.member.community")
-
-            Tab("Profile", systemImage: "person", value: MemberTab.profile) {
-                NavigationStack { ProfileRootView() }
-            }
-            .accessibilityIdentifier("tab.member.profile")
+        HarakaTabScaffold(selection: $selection) { tab in
+            root(for: tab)
         }
-        .tint(.primaryAction)
+    }
+
+    @ViewBuilder
+    private func root(for tab: MemberTab) -> some View {
+        switch tab {
+        case .home: HomeRootView()
+        case .train: TrainRootView()
+        case .nutrition: NutritionRootView()
+        case .community: CommunityRootView()
+        case .profile: ProfileRootView()
+        }
     }
 }
 

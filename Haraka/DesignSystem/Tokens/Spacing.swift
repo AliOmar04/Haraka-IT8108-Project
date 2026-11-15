@@ -39,4 +39,10 @@ enum Size {
 
     /// Minimum height of a stat tile.
     static let statTileHeight: CGFloat = 80
+
+    /// Height of the floating tab bar pill.
+    static let tabBarHeight: CGFloat = 62
+
+    /// Diameter of the Member Quick Log `+` button beside the tab bar.
+    static let quickLogButton: CGFloat = 64
 }
