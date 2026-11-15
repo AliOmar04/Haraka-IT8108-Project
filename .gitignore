@@ -1,0 +1,13 @@
+# Xcode — per-user data and build output
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+
+# Swift Package Manager (local build artefacts only)
+.build/
+
+# macOS
+.DS_Store
