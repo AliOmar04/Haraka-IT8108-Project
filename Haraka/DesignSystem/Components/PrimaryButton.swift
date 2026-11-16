@@ -3,15 +3,15 @@ import SwiftUI
 /// Full-width filled capsule button in Ignite Strong with a white label and an optional
 /// leading SF Symbol. Use at most one per screen.
 ///
-///     PrimaryButton("Start Workout", systemImage: "play") { … }
+///     PrimaryButton("Start Workout", symbol: .play) { … }
 struct PrimaryButton: View {
     private let title: LocalizedStringKey
-    private let systemImage: String?
+    private let symbol: AppSymbol?
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, systemImage: String? = nil, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, symbol: AppSymbol? = nil, action: @escaping () -> Void) {
         self.title = title
-        self.systemImage = systemImage
+        self.symbol = symbol
         self.action = action
     }
 
@@ -24,8 +24,8 @@ struct PrimaryButton: View {
 
     @ViewBuilder
     private var label: some View {
-        if let systemImage {
-            Label(title, systemImage: systemImage)
+        if let symbol {
+            Label(title, symbol: symbol)
         } else {
             Text(title)
         }
@@ -53,7 +53,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
 
 #Preview("PrimaryButton") {
     VStack(spacing: Spacing.cardGap) {
-        PrimaryButton("Start Workout", systemImage: "play") {}
+        PrimaryButton("Start Workout", symbol: .play) {}
         PrimaryButton("Continue") {}
         PrimaryButton("Disabled") {}
             .disabled(true)
@@ -64,7 +64,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
 }
 
 #Preview("PrimaryButton — RTL, AX5") {
-    PrimaryButton("Start Workout", systemImage: "play") {}
+    PrimaryButton("Start Workout", symbol: .play) {}
         .padding(Spacing.screenMargin)
         .environment(\.layoutDirection, .rightToLeft)
         .dynamicTypeSize(.accessibility5)

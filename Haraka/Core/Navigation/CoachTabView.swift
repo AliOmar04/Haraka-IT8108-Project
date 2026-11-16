@@ -17,13 +17,13 @@ enum CoachTab: HarakaTab {
         }
     }
 
-    var systemImage: String {
+    var symbol: AppSymbol {
         switch self {
-        case .clients: "person.3"
-        case .programs: "list.bullet"
-        case .messages: "message"
-        case .schedule: "calendar"
-        case .profile: "person"
+        case .clients: .people
+        case .programs: .programs
+        case .messages: .messages
+        case .schedule: .schedule
+        case .profile: .profile
         }
     }
 

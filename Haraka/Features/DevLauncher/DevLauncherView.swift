@@ -56,7 +56,7 @@ struct DevLauncherView: View {
         } label: {
             HarakaCard {
                 HStack(spacing: Spacing.cardGap) {
-                    Image(systemName: icon(for: role))
+                    Image(symbol: icon(for: role))
                         .font(.haraka.headline)
                         .foregroundStyle(.indigoStrong)
                         .frame(width: Size.iconCircle, height: Size.iconCircle)
@@ -73,7 +73,7 @@ struct DevLauncherView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Image(systemName: "chevron.forward")
+                    Image(symbol: .disclosure)
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                         .accessibilityHidden(true)
@@ -103,12 +103,12 @@ struct DevLauncherView: View {
         }
     }
 
-    private func icon(for role: UserRole) -> String {
+    private func icon(for role: UserRole) -> AppSymbol {
         switch role {
-        case .member: "person"
-        case .coach: "dumbbell"
-        case .advisor: "fork.knife"
-        case .admin: "checkmark.shield"
+        case .member: .profile
+        case .coach: .train
+        case .advisor: .food
+        case .admin: .verify
         }
     }
 }

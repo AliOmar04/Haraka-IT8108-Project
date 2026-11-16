@@ -20,13 +20,13 @@ enum Pillar: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// SF Symbol name. Provisional — VERIFY against Figma.
-    var icon: String {
+    /// Pillar symbol (from the mockups).
+    var icon: AppSymbol {
         switch self {
-        case .move: "flame"
-        case .eat: "fork.knife"
-        case .rest: "moon"
-        case .mind: "heart"
+        case .move: .move
+        case .eat: .food
+        case .rest: .rest
+        case .mind: .mind
         }
     }
 

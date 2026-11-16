@@ -31,7 +31,7 @@ struct PlaceholderScreen: View {
                                 .font(.haraka.headline)
                                 .foregroundStyle(.textPrimary)
                             Spacer()
-                            Image(systemName: "chevron.forward")
+                            Image(symbol: .disclosure)
                                 .foregroundStyle(.textSecondary)
                                 .accessibilityHidden(true)
                         }

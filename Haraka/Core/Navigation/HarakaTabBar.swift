@@ -8,8 +8,8 @@ import SwiftUI
 /// A tab that can appear in `HarakaTabBar`. Each role's tab enum conforms to this.
 protocol HarakaTab: Hashable, CaseIterable, Identifiable where AllCases == [Self] {
     var title: LocalizedStringResource { get }
-    /// Outline SF Symbol name.
-    var systemImage: String { get }
+    /// Symbol shown in the tab bar.
+    var symbol: AppSymbol { get }
     /// UI-test identifier, e.g. "tab.member.home".
     var accessibilityIdentifier: String { get }
 }
@@ -53,7 +53,7 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                Image(systemName: tab.systemImage)
+                Image(symbol: tab.symbol)
                     .font(.title3)
                     .frame(height: iconHeight)
                     .accessibilityHidden(true)

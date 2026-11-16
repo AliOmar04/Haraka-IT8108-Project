@@ -73,7 +73,7 @@ private struct TokenSheet: View {
                     HStack(spacing: Spacing.tileGap) {
                         ForEach(Pillar.allCases) { pillar in
                             VStack(spacing: Spacing.xSmall) {
-                                Image(systemName: pillar.icon)
+                                Image(symbol: pillar.icon)
                                     .foregroundStyle(pillar.strong)
                                     .frame(width: Size.iconCircle, height: Size.iconCircle)
                                     .background(pillar.tint, in: .circle)

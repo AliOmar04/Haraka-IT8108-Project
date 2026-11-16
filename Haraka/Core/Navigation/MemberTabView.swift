@@ -17,13 +17,13 @@ enum MemberTab: HarakaTab {
         }
     }
 
-    var systemImage: String {
+    var symbol: AppSymbol {
         switch self {
-        case .home: "house"
-        case .train: "dumbbell"
-        case .nutrition: "fork.knife"
-        case .community: "person.2"
-        case .profile: "person"
+        case .home: .home
+        case .train: .train
+        case .nutrition: .food
+        case .community: .community
+        case .profile: .profile
         }
     }
 
@@ -77,7 +77,7 @@ private struct QuickLogButton: View {
     }
 
     private var label: some View {
-        Image(systemName: "plus")
+        Image(symbol: .add)
             .font(.title2.weight(.semibold))
             .foregroundStyle(.textOnAction)
             .frame(width: Size.quickLogButton, height: Size.quickLogButton)
@@ -89,4 +89,10 @@ private struct QuickLogButton: View {
 #Preview {
     MemberTabView()
         .environment(AppState())
+}
+
+#Preview("Member — RTL") {
+    MemberTabView()
+        .environment(AppState())
+        .environment(\.layoutDirection, .rightToLeft)
 }

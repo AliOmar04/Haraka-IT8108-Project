@@ -17,13 +17,13 @@ enum AdminTab: HarakaTab {
         }
     }
 
-    var systemImage: String {
+    var symbol: AppSymbol {
         switch self {
-        case .overview: "chart.bar"
-        case .reports: "flag"
-        case .verify: "checkmark.shield"
-        case .users: "person.3"
-        case .settings: "gearshape"
+        case .overview: .overview
+        case .reports: .reports
+        case .verify: .verify
+        case .users: .people
+        case .settings: .settings
         }
     }
 

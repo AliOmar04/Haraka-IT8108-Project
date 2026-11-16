@@ -4,11 +4,11 @@ import SwiftUI
 /// icon button with a Mist fill (as on Train, Profile and Clients).
 ///
 ///     LargeTitleHeader("Clients", subtitle: "Fitness Coach · Coach Sara M.")
-///     LargeTitleHeader("Train", trailingAction: .init(systemImage: "plus", label: "New workout") { … })
+///     LargeTitleHeader("Train", trailingAction: .init(symbol: .add, label: "New workout") { … })
 struct LargeTitleHeader: View {
     /// An icon-only button. `label` is required so VoiceOver can describe it.
     struct Action {
-        let systemImage: String
+        let symbol: AppSymbol
         let label: LocalizedStringKey
         let action: () -> Void
     }
@@ -43,7 +43,7 @@ struct LargeTitleHeader: View {
 
             if let trailingAction {
                 Button(action: trailingAction.action) {
-                    Image(systemName: trailingAction.systemImage)
+                    Image(symbol: trailingAction.symbol)
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
                         .frame(width: circleSize, height: circleSize)
@@ -61,7 +61,7 @@ struct LargeTitleHeader: View {
 #Preview("LargeTitleHeader") {
     VStack(spacing: Spacing.cardGap * 2) {
         LargeTitleHeader("Clients", subtitle: "Fitness Coach · Coach Sara M.")
-        LargeTitleHeader("Train", trailingAction: .init(systemImage: "plus", label: "New workout") {})
+        LargeTitleHeader("Train", trailingAction: .init(symbol: .add, label: "New workout") {})
     }
     .padding(Spacing.screenMargin)
     .frame(maxHeight: .infinity, alignment: .top)
@@ -72,7 +72,7 @@ struct LargeTitleHeader: View {
     LargeTitleHeader(
         "Train",
         subtitle: "Fitness Coach · Coach Sara M.",
-        trailingAction: .init(systemImage: "plus", label: "New workout") {}
+        trailingAction: .init(symbol: .add, label: "New workout") {}
     )
     .padding(Spacing.screenMargin)
     .frame(maxHeight: .infinity, alignment: .top)

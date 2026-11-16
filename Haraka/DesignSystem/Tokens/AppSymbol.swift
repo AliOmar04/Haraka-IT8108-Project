@@ -1,0 +1,68 @@
+import SwiftUI
+
+/// Every SF Symbol used in HARAKA, named by meaning. Features use these cases, never raw
+/// symbol strings, so one meaning always gets one symbol across the app.
+///
+/// Raw values are outline names; views pick the variant (e.g. the tab bar fills the
+/// selected tab with `.symbolVariant(.fill)`). All names exist on iOS 26 — checked by
+/// `AppSymbolTests`.
+///
+/// Usage: `Image(symbol: .add)`, `Label("Add", symbol: .add)`
+enum AppSymbol: String, CaseIterable, Sendable {
+
+    // MARK: Navigation and sections
+
+    case home = "house"
+    case train = "dumbbell"
+    /// Food: Nutrition tab, Meal Plans tab and the Eat pillar.
+    case food = "fork.knife"
+    case community = "person.2"
+    /// The signed-in person's own profile/account.
+    case profile = "person"
+    /// A list of people: clients, users.
+    case people = "person.3"
+    case programs = "list.bullet"
+    case messages = "message"
+    case schedule = "calendar"
+    case overview = "chart.bar"
+    case reports = "flag"
+    case verify = "checkmark.shield"
+    case settings = "gearshape"
+
+    // MARK: Actions (icon-only; always give the control a VoiceOver label)
+
+    case add = "plus"
+    case delete = "trash"
+    case addUser = "person.badge.plus"
+    /// Close / Cancel a sheet. Not used yet: Quick Log keeps the "Cancel" word until the
+    /// team approves removing words (Design Document rule "Icons always have text labels").
+    case close = "xmark"
+    case search = "magnifyingglass"
+    case share = "square.and.arrow.up"
+    case play = "play"
+
+    // MARK: Indicators
+
+    /// Drill-down indicator on rows. Mirrors automatically in right-to-left.
+    case disclosure = "chevron.forward"
+
+    // MARK: Wellness pillars (Eat uses `food`)
+
+    case move = "flame"
+    case rest = "moon"
+    case mind = "heart"
+}
+
+extension Image {
+    /// An SF Symbol image from the app's symbol list.
+    init(symbol: AppSymbol) {
+        self.init(systemName: symbol.rawValue)
+    }
+}
+
+extension Label where Title == Text, Icon == Image {
+    /// A label with localized title text and an SF Symbol from the app's symbol list.
+    init(_ titleKey: LocalizedStringKey, symbol: AppSymbol) {
+        self.init(titleKey, systemImage: symbol.rawValue)
+    }
+}
