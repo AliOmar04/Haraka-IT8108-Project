@@ -1,0 +1,226 @@
+import MapKit
+import SwiftUI
+
+/// Screen 5.1 Nearby Activities Map · Feature F5 · Owner: Mohammed.
+///
+/// A MapKit map of group walks, runs, rides and classes near the member. Category chips filter
+/// the pins (including Women-only), the search bar moves the map to an area, and tapping a pin
+/// shows a preview card with a one-tap Join, so the member doesn't need to leave the map.
+struct NearbyActivitiesView: View {
+    @Environment(GroupActivityStore.self) private var store
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
+
+    @State private var locator = LocationProvider()
+    @State private var filter: ActivityFilter = .all
+    @State private var selectedID: GroupActivity.ID?
+    @State private var position: MapCameraPosition = .region(Self.manama)
+    @State private var searchText = ""
+    @State private var searchFailed = false
+
+    /// Where the map starts: central Manama, about 9 km across, so nearby activities are far
+    /// enough apart to tap (zoomed out to all of Bahrain, pins a few hundred metres apart overlap).
+    static let manama = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 26.236, longitude: 50.585),
+        latitudinalMeters: 9000,
+        longitudinalMeters: 9000
+    )
+
+    /// Where place search looks: all of Bahrain.
+    static let bahrain = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 26.07, longitude: 50.55),
+        span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.4)
+    )
+
+    private var visibleActivities: [GroupActivity] {
+        store.activities(matching: filter)
+    }
+
+    private var selectedActivity: GroupActivity? {
+        selectedID.flatMap { id in visibleActivities.first { $0.id == id } }
+    }
+
+    var body: some View {
+        // The map fills the whole screen behind everything. The preview card sits in a layout
+        // layer on top and leaves room for the floating tab bar (a map doesn't scroll, so it
+        // doesn't get that room automatically).
+        VStack {
+            Spacer(minLength: 0)
+            if let activity = selectedActivity {
+                ActivityPreviewCard(activity: activity, from: locator.location)
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.bottom, tabBarHeight + Spacing.small)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            map
+        }
+        .navigationTitle("Group Activities")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $searchText, prompt: "Search area, e.g. Seef, Riffa")
+        .onSubmit(of: .search) {
+            Task { await searchArea() }
+        }
+        .alert("No place found", isPresented: $searchFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Try another area, for example Seef, Riffa or Muharraq.")
+        }
+        .navigationDestination(for: ActivityDetailsRoute.self) { route in
+            ActivityDetailsView(activityID: route.id)
+        }
+        .onChange(of: filter) {
+            // Close the preview if its activity is filtered out.
+            if selectedActivity == nil { selectedID = nil }
+            // Show every matching activity (`.automatic` fits the map to its pins), or go back
+            // to the nearby view for "All".
+            withAnimation {
+                position = filter == .all ? .region(Self.manama) : .automatic
+            }
+        }
+        .task {
+            if !store.hasLoaded { await store.load() }
+        }
+        .task {
+            await locator.requestLocation()
+        }
+    }
+
+    private var map: some View {
+        Map(position: $position) {
+            UserAnnotation()
+            ForEach(visibleActivities) { activity in
+                Annotation(activity.title, coordinate: activity.location.coordinate, anchor: .bottom) {
+                    ActivityPin(type: activity.type, isSelected: activity.id == selectedID) {
+                        withAnimation(.snappy) { selectedID = activity.id }
+                    }
+                    .accessibilityLabel(Text("\(activity.title), \(activity.place)"))
+                    .accessibilityIdentifier("activity.pin.\(activity.id)")
+                }
+            }
+        }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapControls {
+            MapUserLocationButton()
+            MapCompass()
+        }
+        .safeAreaInset(edge: .top) {
+            FilterChips(selection: $filter)
+        }
+    }
+
+    /// Moves the map to the area the member searched for, using Apple's place search.
+    private func searchArea() async {
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return }
+
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        request.region = Self.bahrain
+        do {
+            let response = try await MKLocalSearch(request: request).start()
+            guard let place = response.mapItems.first else {
+                searchFailed = true
+                return
+            }
+            withAnimation {
+                position = .region(MKCoordinateRegion(
+                    center: place.location.coordinate,
+                    latitudinalMeters: 4000,
+                    longitudinalMeters: 4000
+                ))
+            }
+        } catch {
+            searchFailed = true
+        }
+    }
+}
+
+/// Opens Screen 5.2 for one activity.
+struct ActivityDetailsRoute: Hashable {
+    let id: GroupActivity.ID
+}
+
+/// A map pin: the activity's icon in a circle. The selected pin is filled orange.
+private struct ActivityPin: View {
+    let type: ActivityType
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(symbol: type.symbol)
+                .font(.haraka.headline)
+                .foregroundStyle(isSelected ? Color.textOnAction : Color.igniteStrong)
+                .frame(width: Size.iconCircle, height: Size.iconCircle)
+                .background(isSelected ? Color.primaryAction : Color.surface, in: .circle)
+                .overlay {
+                    Circle().strokeBorder(Color.primaryAction, lineWidth: 2)
+                }
+                .scaleEffect(isSelected ? 1.15 : 1)
+                .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The category chips, floating over the top of the map in Liquid Glass (they are controls,
+/// not content). The selected chip is tinted orange.
+private struct FilterChips: View {
+    @Binding var selection: ActivityFilter
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            GlassEffectContainer(spacing: Spacing.small) {
+                HStack(spacing: Spacing.small) {
+                    ForEach(ActivityFilter.allCases) { filter in
+                        chip(filter)
+                    }
+                }
+                .padding(.vertical, Spacing.xSmall)
+            }
+            .screenMargins()
+        }
+        .scrollIndicators(.hidden)
+        .padding(.vertical, Spacing.xSmall)
+    }
+
+    private func chip(_ filter: ActivityFilter) -> some View {
+        let isSelected = filter == selection
+        return Button {
+            selection = filter
+        } label: {
+            Text(filter.title)
+                .font(.haraka.pill)
+                .foregroundStyle(isSelected ? Color.textOnAction : Color.textPrimary)
+                .padding(.horizontal, Spacing.cardPadding)
+                .frame(minHeight: Size.minTouchTarget)
+                .glassEffect(
+                    isSelected ? .regular.tint(.primaryAction).interactive() : .regular.interactive(),
+                    in: .capsule
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("activity.filter.\(filter.identifier)")
+    }
+}
+
+#Preview("Nearby Activities") {
+    NavigationStack {
+        NearbyActivitiesView()
+    }
+    .environment(GroupActivityStore())
+}
+
+#Preview("Nearby Activities — Dark") {
+    NavigationStack {
+        NearbyActivitiesView()
+    }
+    .environment(GroupActivityStore())
+    .preferredColorScheme(.dark)
+}
