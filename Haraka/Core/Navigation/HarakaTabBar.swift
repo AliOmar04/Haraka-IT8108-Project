@@ -4,6 +4,13 @@ import SwiftUI
 // show the Member `+` beside five tabs; the team chose a custom bar for every role so all
 // four look like the mockups. `TabView` still hosts the tabs (each keeps its own
 // NavigationStack and state); only the system bar is hidden and replaced by `HarakaTabBar`.
+//
+// The bar and the `+` use iOS 26 Liquid Glass (`glassEffect`) and copy the system tab bar's
+// measurements: 62 pt tall, 21 pt above the bottom of the screen, filled icons with 11 pt
+// labels, and a translucent highlight that slides to the selected tab. The prototype's
+// floating pill, orange selected tab and orange `+` are kept. Glass is used for this
+// navigation layer only; content (cards, lists) stays solid, as Apple's Human Interface
+// Guidelines recommend.
 
 /// A tab that can appear in `HarakaTabBar`. Each role's tab enum conforms to this.
 protocol HarakaTab: Hashable, CaseIterable, Identifiable where AllCases == [Self] {
@@ -18,25 +25,30 @@ extension HarakaTab {
     var id: Self { self }
 }
 
-/// Floating pill tab bar: Ignite Tint capsule behind the selected tab, Slate for the others.
+/// Floating Liquid Glass pill. The selected tab is orange on a translucent orange highlight;
+/// the others use Text Primary, like the system tab bar. The glass draws its own edge
+/// highlight and shadow, so there is no border.
 struct HarakaTabBar<TabValue: HarakaTab>: View {
     @Binding var selection: TabValue
+
+    /// Lets the highlight move smoothly from the old tab to the new one.
+    @Namespace private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(TabValue.allCases) { tab in
-                TabBarButton(tab: tab, isSelected: tab == selection) {
+                TabBarButton(tab: tab, isSelected: tab == selection, highlight: highlight) {
                     selection = tab
                 }
             }
         }
+        // Only the highlight slides; the screen itself still switches instantly (Design Document).
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: selection)
         .padding(Spacing.xSmall)
         .frame(minHeight: Size.tabBarHeight)
-        .background(.surface, in: .capsule)
-        .overlay {
-            Capsule().strokeBorder(.border)
-        }
-        .shadow(color: .ink.opacity(0.08), radius: 16, y: 6)
+        // `.interactive()` makes the glass react to touches (it flexes and brightens under the finger).
+        .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
     }
@@ -45,29 +57,37 @@ struct HarakaTabBar<TabValue: HarakaTab>: View {
 private struct TabBarButton<TabValue: HarakaTab>: View {
     let tab: TabValue
     let isSelected: Bool
+    let highlight: Namespace.ID
     let action: () -> Void
 
     /// Same icon slot height for every tab so the labels line up.
-    @ScaledMetric(relativeTo: .title3) private var iconHeight: CGFloat = 26
+    @ScaledMetric(relativeTo: .title2) private var iconHeight: CGFloat = 28
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(symbol: tab.symbol)
-                    .font(.title3)
+                    .symbolVariant(.fill)
+                    .font(.title2)
                     .frame(height: iconHeight)
                     .accessibilityHidden(true)
                 Text(tab.title)
-                    .font(.haraka.caption)
+                    .font(.haraka.tabLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? Color.primaryAction : Color.textSecondary)
+            .foregroundStyle(isSelected ? Color.selectedItem : Color.textPrimary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, Spacing.xSmall)
+            // Fill the bar's height (62 pt minus its 4 pt padding) so the highlight has the
+            // same 4 pt inset all round as the system tab bar's.
+            .frame(minHeight: Size.tabBarHeight - Spacing.xSmall * 2)
             .background {
                 if isSelected {
-                    Capsule().fill(.igniteTint)
+                    // Translucent, so the glass still shows through (unlike a solid fill).
+                    Capsule()
+                        .fill(Color.selectedItem.opacity(0.14))
+                        .matchedGeometryEffect(id: "highlight", in: highlight)
                 }
             }
             .contentShape(.capsule)
@@ -82,15 +102,24 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
 
 /// The bottom bar area: `HarakaTabBar` plus an optional trailing view (the Member `+`),
 /// inset from the screen edges. Capped at a moderate Dynamic Type size, like the system bar.
+/// On iPad it keeps a phone-like width, centred, instead of stretching across the screen.
 struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
     @Binding var selection: TabValue
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(spacing: Spacing.small) {
-            HarakaTabBar(selection: $selection)
-            trailing
+        // One container for all the glass shapes in the bar, so the pill and the `+` are
+        // rendered together: they share the same light and shadow, and blend into each other
+        // when they come within `spacing` of one another.
+        GlassEffectContainer(spacing: Spacing.small) {
+            // A little wider than the container's blend distance, so the pill and the `+`
+            // stay separate at rest and only merge while being pressed.
+            HStack(spacing: Spacing.cardGap) {
+                HarakaTabBar(selection: $selection)
+                trailing
+            }
         }
+        .frame(maxWidth: Size.tabBarMaxWidth)
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.bottom, Spacing.xSmall)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -104,31 +133,70 @@ extension HarakaBottomBar where Trailing == EmptyView {
 }
 
 /// A role's tab container: a `TabView` (each tab in its own NavigationStack, system bar hidden)
-/// with `HarakaBottomBar` stacked below it. Stacking — rather than overlaying — makes every
-/// screen's content end above the bar, so nothing is hidden behind it.
+/// with `HarakaBottomBar` floating over the bottom edge.
+///
+/// `safeAreaBar` (iOS 26) makes scroll views inside every tab leave room for the bar, so the
+/// last row of a list still comes to rest *above* the bar, while scrolling content passes
+/// *underneath* the glass with the same soft scroll-edge effect the system tab bar uses.
+///
+/// Screens that don't scroll (e.g. a full-screen map) don't get that room automatically, because
+/// SwiftUI safe areas stop at the NavigationStack. Those screens read `floatingTabBarHeight`
+/// from the environment and leave that much space at the bottom themselves.
 struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View {
     @Binding var selection: TabValue
     @ViewBuilder var root: (TabValue) -> Root
     @ViewBuilder var trailing: Trailing
 
+    /// Height of the home-indicator area at the bottom of the screen (0 on devices without one).
+    @State private var bottomSafeArea: CGFloat = 0
+    /// Measured height of the bar (it can grow a little with Dynamic Type).
+    @State private var barHeight: CGFloat = Size.tabBarHeight
+
+    /// How far the bar reaches above the bottom safe area (home indicator).
+    private var heightAboveSafeArea: CGFloat {
+        max(0, barHeight - max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $selection) {
-                ForEach(TabValue.allCases) { tab in
-                    Tab(value: tab) {
-                        NavigationStack {
-                            root(tab)
-                        }
-                        .toolbar(.hidden, for: .tabBar)
+        TabView(selection: $selection) {
+            ForEach(TabValue.allCases) { tab in
+                Tab(value: tab) {
+                    NavigationStack {
+                        root(tab)
                     }
+                    .toolbar(.hidden, for: .tabBar)
                 }
             }
+        }
+        .environment(\.floatingTabBarHeight, heightAboveSafeArea)
+        .safeAreaBar(edge: .bottom) {
             HarakaBottomBar(selection: $selection) {
                 trailing
             }
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.height
+            } action: { height in
+                barHeight = height
+            }
+            // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
+            // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
+            .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
+        }
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.safeAreaInsets.bottom
+        } action: { inset in
+            bottomSafeArea = inset
         }
         .background(.appBackground)
     }
+}
+
+extension EnvironmentValues {
+    /// How much of the screen the floating tab bar covers above the bottom safe area, or 0 outside
+    /// a tab scaffold. Screens pushed inside a tab add this as bottom padding to anything pinned to
+    /// the bottom (a map card, a bottom button), so it isn't hidden behind the bar. Screens shown
+    /// as a sheet or full screen cover the tab bar, so they must not add it.
+    @Entry var floatingTabBarHeight: CGFloat = 0
 }
 
 extension HarakaTabScaffold where Trailing == EmptyView {

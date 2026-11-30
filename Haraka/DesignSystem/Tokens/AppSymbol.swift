@@ -40,16 +40,48 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case search = "magnifyingglass"
     case share = "square.and.arrow.up"
     case play = "play"
+    case pause = "pause"
 
     // MARK: Indicators
 
     /// Drill-down indicator on rows. Mirrors automatically in right-to-left.
     case disclosure = "chevron.forward"
+    /// Done: a completed set or workout. Use `.symbolVariant(.circle.fill)` for a ticked set.
+    case done = "checkmark"
+    /// A set that is not done yet (an empty circle).
+    case notDone = "circle"
+    case timer = "timer"
+    case duration = "clock"
+    /// Heart rate (from Apple Watch).
+    case heartRate = "waveform.path.ecg"
+    /// Personal records.
+    case record = "trophy"
+
+    // MARK: Workouts (Strength uses `train`, HIIT uses `move`, Yoga uses `mind`)
+
+    /// The Outdoor Run quick-start tile (a route).
+    case outdoorRun = "point.topleft.down.to.point.bottomright.curvepath"
+
+    // MARK: Group activities (Yoga uses `mind`)
+
+    case walk = "figure.walk"
+    case run = "figure.run"
+    case cycle = "figure.outdoor.cycle"
+    /// Meeting point and route start.
+    case meetingPoint = "mappin"
+    /// Route finish.
+    case finish = "flag.checkered"
+    /// Heat, hydration and safety notes.
+    case water = "drop"
+    /// Ratings, e.g. a host's 4.8 (always filled, so it can sit inside text).
+    case rating = "star.fill"
 
     // MARK: Wellness pillars (Eat uses `food`)
 
+    /// Move pillar, calories burned and high-intensity workouts.
     case move = "flame"
     case rest = "moon"
+    /// Mind pillar, mood, and yoga & mobility.
     case mind = "heart"
 }
 

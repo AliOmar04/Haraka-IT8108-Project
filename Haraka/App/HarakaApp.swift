@@ -2,11 +2,17 @@ import SwiftUI
 
 @main struct HarakaApp: App {
     @State private var appState = AppState()
+    /// Workout program, templates and history (Feature 4), shared by every Member tab.
+    @State private var workoutStore = WorkoutStore()
+    /// Group activities and the member's joins (Feature 5), shared by the map and details screens.
+    @State private var groupActivityStore = GroupActivityStore()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(appState)
+                .environment(workoutStore)
+                .environment(groupActivityStore)
         }
     }
 }

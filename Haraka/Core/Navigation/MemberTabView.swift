@@ -62,7 +62,8 @@ struct MemberTabView: View {
     }
 }
 
-/// Orange filled circle with a white `+`, beside the tab bar (Member only).
+/// Orange Liquid Glass circle with a white `+`, beside the tab bar (Member only).
+/// It sits in the same `GlassEffectContainer` as the tab bar (see `HarakaBottomBar`).
 private struct QuickLogButton: View {
     let action: () -> Void
 
@@ -81,18 +82,24 @@ private struct QuickLogButton: View {
             .font(.title2.weight(.semibold))
             .foregroundStyle(.textOnAction)
             .frame(width: Size.quickLogButton, height: Size.quickLogButton)
-            .background(.primaryAction, in: .circle)
-            .shadow(color: .igniteStrong.opacity(0.35), radius: 12, y: 6)
+            // Glass tinted with the primary action colour: still the one orange action, but it
+            // catches light like the tab bar beside it. `.interactive()` reacts to touches.
+            .glassEffect(.regular.tint(.primaryAction).interactive(), in: .circle)
+            .contentShape(.circle)
     }
 }
 
 #Preview {
     MemberTabView()
         .environment(AppState())
+        .environment(WorkoutStore())
+        .environment(GroupActivityStore())
 }
 
 #Preview("Member — RTL") {
     MemberTabView()
         .environment(AppState())
+        .environment(WorkoutStore())
+        .environment(GroupActivityStore())
         .environment(\.layoutDirection, .rightToLeft)
 }

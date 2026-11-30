@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// White card surface with a 1 pt Mist border and continuous rounded corners.
+/// Card on the Surface colour (white in light mode) with a 1 pt Border and continuous rounded corners.
 /// Holds any content; fills the available width with content aligned to the leading edge.
 ///
 ///     HarakaCard {
