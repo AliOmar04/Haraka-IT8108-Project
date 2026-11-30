@@ -40,8 +40,13 @@ enum Size {
     /// Minimum height of a stat tile.
     static let statTileHeight: CGFloat = 80
 
-    /// Height of the floating tab bar pill.
+    /// Height of the floating tab bar pill. Same as the iOS 26 system tab bar.
     static let tabBarHeight: CGFloat = 62
+
+    /// Gap between the bottom of the tab bar and the bottom of the screen on devices with a
+    /// home indicator. Same as the iOS 26 system tab bar, which sits partly inside the
+    /// home-indicator area instead of above it.
+    static let tabBarBottomGap: CGFloat = 21
 
     /// Widest the bottom bar (tab bar + `+`) may grow, so on iPad it stays phone-sized and
     /// centred. Not specified in the Design Document (the mockups are iPhone only).
@@ -54,6 +59,7 @@ enum Size {
     /// Font size of the big Active Workout timer (Screen 4.2), scaled with Dynamic Type.
     static let workoutTimerFont: CGFloat = 64
 
-    /// Diameter of the Member Quick Log `+` button beside the tab bar.
-    static let quickLogButton: CGFloat = 64
+    /// Diameter of the Member Quick Log `+` button beside the tab bar. The same as the bar's
+    /// height, so the two line up like the system tab bar and its separate search button.
+    static let quickLogButton: CGFloat = tabBarHeight
 }

@@ -38,4 +38,7 @@ struct HarakaFont: Sendable {
 
     /// Small labels and metadata. 12 pt medium.
     let caption: Font = .caption.weight(.medium)
+
+    /// Tab bar labels, the same size as the iOS 26 system tab bar. 11 pt semibold.
+    let tabLabel: Font = .caption2.weight(.semibold)
 }
