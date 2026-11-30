@@ -22,6 +22,7 @@ struct TrainRootView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .frame(maxWidth: Size.controlMaxWidth)
                     .accessibilityIdentifier("train.segment")
 
                     content
@@ -29,10 +30,8 @@ struct TrainRootView: View {
                     TrainSearchResults(query: searchText, start: start)
                 }
             }
-            .padding(.horizontal, Spacing.screenMargin)
+            .screenMargins()
             .padding(.bottom, Spacing.cardGap)
-            .frame(maxWidth: Size.readableContentWidth)
-            .frame(maxWidth: .infinity)
         }
         .background(.appBackground)
         .navigationTitle("Train")
