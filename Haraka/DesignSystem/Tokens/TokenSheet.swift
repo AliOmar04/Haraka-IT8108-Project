@@ -15,7 +15,13 @@ private struct TokenSheet: View {
     ]
 
     private let neutrals: [(name: String, color: Color)] = [
-        ("Ink", .ink), ("Slate", .slate), ("Mist", .mist), ("Cloud", .cloud), ("White", .surface),
+        ("Ink", .ink), ("Slate", .slate), ("Mist", .mist), ("Cloud", .cloud), ("White", .white),
+    ]
+
+    /// Semantic colours: these are the ones that change in dark mode.
+    private let semantics: [(name: String, color: Color)] = [
+        ("Background", .appBackground), ("Surface", .surface), ("Border", .border),
+        ("Text 1", .textPrimary), ("Text 2", .textSecondary), ("Action", .primaryAction),
     ]
 
     private let fonts: [(name: String, font: Font)] = [
@@ -54,6 +60,21 @@ private struct TokenSheet: View {
                                 Text(verbatim: neutral.name)
                                     .font(.haraka.caption)
                                     .foregroundStyle(.textSecondary)
+                            }
+                        }
+                    }
+                }
+
+                section("Semantic (change in dark mode)") {
+                    HStack(spacing: Spacing.small) {
+                        ForEach(semantics, id: \.name) { semantic in
+                            VStack(spacing: Spacing.xSmall) {
+                                swatch(semantic.color)
+                                Text(verbatim: semantic.name)
+                                    .font(.haraka.caption)
+                                    .foregroundStyle(.textSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
                             }
                         }
                     }
@@ -128,6 +149,11 @@ private struct TokenSheet: View {
 
 #Preview("Design tokens") {
     TokenSheet()
+}
+
+#Preview("Design tokens — Dark") {
+    TokenSheet()
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Design tokens — RTL") {
