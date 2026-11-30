@@ -20,33 +20,33 @@ struct WorkoutSummaryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+            // iPhone: one column, as in the prototype. iPad: the result on the left, and
+            // rating, notes and sharing on the right.
+            AdaptiveColumns {
                 header
                 stats
 
                 ForEach(workout.personalRecords, id: \.self) { record in
                     PersonalRecordBanner(record: record)
                 }
-
+            } trailing: {
                 EffortPicker(effort: $workout.effort)
 
                 notes
 
                 ShareToggle(isOn: $workout.isSharedToCommunity)
             }
-            .padding(.horizontal, Spacing.screenMargin)
+            .screenMargins()
             .padding(.vertical, Spacing.small)
-            .frame(maxWidth: Size.readableContentWidth)
-            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
             PrimaryButton("Save Workout", action: save)
                 .disabled(isSaving)
-                .padding(.horizontal, Spacing.screenMargin)
+                .frame(maxWidth: Size.controlMaxWidth)
+                .screenMargins()
                 .padding(.vertical, Spacing.small)
-                .frame(maxWidth: Size.readableContentWidth)
                 .accessibilityIdentifier("summary.save")
         }
         // No "Done" button in the bar (unlike the prototype): it sat exactly where "End" was on

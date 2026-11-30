@@ -13,51 +13,39 @@ struct ActiveWorkoutView: View {
     @State private var isConfirmingEnd = false
     @State private var isShowingFormGuide = false
     @FocusState private var focusedField: SetField?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Spacing.cardGap) {
-                // Redraws once a second; the view model computes the times for that moment.
-                TimelineView(.periodic(from: session.startedAt, by: 1)) { context in
-                    VStack(spacing: Spacing.cardGap) {
-                        WorkoutTimer(elapsed: session.elapsed(at: context.date), isPaused: session.isPaused)
-                        stats(at: context.date)
-                    }
-                }
-
-                if let log = session.currentLog {
-                    exerciseHeader(log)
-
-                    SetTable(
-                        log: $session.logs[session.currentIndex],
-                        focusedField: $focusedField
-                    ) { index in
-                        focusedField = nil
-                        session.toggleSet(index)
-                    }
-
-                    SecondaryButton("Add Set", symbol: .add) {
-                        session.addSet()
-                    }
-                    .accessibilityIdentifier("workout.addSet")
-
-                    TimelineView(.periodic(from: session.startedAt, by: 1)) { context in
-                        RestTimerBar(remaining: session.restRemaining(at: context.date)) {
-                            session.extendRest()
-                        }
+            Group {
+                if sizeClass == .regular, let log = session.currentLog {
+                    // iPad: timer, stats and rest timer on the left, the exercise and its sets
+                    // on the right, so everything fits on one screen without scrolling.
+                    AdaptiveColumns {
+                        timerAndStats
+                        restTimer
+                    } trailing: {
+                        exerciseSection(log)
                     }
                 } else {
-                    Text("Timed session. Tap Finish when you're done.")
-                        .font(.haraka.body)
-                        .foregroundStyle(.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, Spacing.cardGap)
+                    // iPhone: one column, as in the prototype.
+                    VStack(spacing: Spacing.cardGap) {
+                        timerAndStats
+                        if let log = session.currentLog {
+                            exerciseSection(log)
+                            restTimer
+                        } else {
+                            Text("Timed session. Tap Finish when you're done.")
+                                .font(.haraka.body)
+                                .foregroundStyle(.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.top, Spacing.cardGap)
+                        }
+                    }
                 }
             }
-            .padding(.horizontal, Spacing.screenMargin)
+            .screenMargins()
             .padding(.vertical, Spacing.small)
-            .frame(maxWidth: Size.readableContentWidth)
-            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(.appBackground)
@@ -92,6 +80,44 @@ struct ActiveWorkoutView: View {
     }
 
     // MARK: Parts
+
+    /// The big timer and the stat tiles. Redraws once a second; the view model computes the
+    /// times for that moment.
+    private var timerAndStats: some View {
+        TimelineView(.periodic(from: session.startedAt, by: 1)) { context in
+            VStack(spacing: Spacing.cardGap) {
+                WorkoutTimer(elapsed: session.elapsed(at: context.date), isPaused: session.isPaused)
+                stats(at: context.date)
+            }
+        }
+    }
+
+    private var restTimer: some View {
+        TimelineView(.periodic(from: session.startedAt, by: 1)) { context in
+            RestTimerBar(remaining: session.restRemaining(at: context.date)) {
+                session.extendRest()
+            }
+        }
+    }
+
+    /// The current exercise, its set table and Add Set.
+    @ViewBuilder
+    private func exerciseSection(_ log: ExerciseLog) -> some View {
+        exerciseHeader(log)
+
+        SetTable(
+            log: $session.logs[session.currentIndex],
+            focusedField: $focusedField
+        ) { index in
+            focusedField = nil
+            session.toggleSet(index)
+        }
+
+        SecondaryButton("Add Set", symbol: .add) {
+            session.addSet()
+        }
+        .accessibilityIdentifier("workout.addSet")
+    }
 
     private func stats(at date: Date) -> some View {
         HStack(spacing: Spacing.tileGap) {
@@ -154,9 +180,9 @@ struct ActiveWorkoutView: View {
                     .accessibilityIdentifier("workout.next")
             }
         }
-        .padding(.horizontal, Spacing.screenMargin)
+        .frame(maxWidth: Size.controlMaxWidth)
+        .screenMargins()
         .padding(.vertical, Spacing.small)
-        .frame(maxWidth: Size.readableContentWidth)
     }
 }
 

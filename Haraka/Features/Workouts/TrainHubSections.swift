@@ -6,6 +6,10 @@ import SwiftUI
 // MARK: - For You
 
 /// Continue-program card, quick-start tiles, and links to group activities and experts.
+///
+/// iPhone (compact width): one column, as in the prototype.
+/// iPad (regular width): the program card and the two links side by side, then the
+/// quick-start tiles four across.
 struct ForYouSection: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -23,12 +27,31 @@ struct ForYouSection: View {
     }
 
     var body: some View {
+        if sizeClass == .regular {
+            AdaptiveColumns {
+                programCard
+            } trailing: {
+                links
+            }
+            quickStart
+        } else {
+            programCard
+            quickStart
+            links
+        }
+    }
+
+    @ViewBuilder
+    private var programCard: some View {
         if let program = store.program {
             ProgramCard(program: program) {
                 start(program.nextWorkout)
             }
         }
+    }
 
+    @ViewBuilder
+    private var quickStart: some View {
         SectionHeader("Quick start")
             .padding(.top, Spacing.small)
 
@@ -44,7 +67,10 @@ struct ForYouSection: View {
                 }
             }
         }
+    }
 
+    @ViewBuilder
+    private var links: some View {
         NavigationLink(value: TrainDestination.groupActivities) {
             LinkCard(
                 symbol: .community,
@@ -190,14 +216,18 @@ struct LibrarySection: View {
 
     var body: some View {
         SectionHeader("Workouts")
-        ForEach(store.allWorkouts) { plan in
-            WorkoutRow(plan: plan) { start(plan) }
+        CardGrid {
+            ForEach(store.allWorkouts) { plan in
+                WorkoutRow(plan: plan) { start(plan) }
+            }
         }
 
         SectionHeader("Exercises")
             .padding(.top, Spacing.small)
-        ForEach(store.exercises) { exercise in
-            ExerciseRow(exercise: exercise)
+        CardGrid {
+            ForEach(store.exercises) { exercise in
+                ExerciseRow(exercise: exercise)
+            }
         }
     }
 }
@@ -290,8 +320,10 @@ struct HistorySection: View {
                 Text("Finished workouts appear here.")
             }
         } else {
-            ForEach(store.history) { workout in
-                HistoryRow(workout: workout)
+            CardGrid {
+                ForEach(store.history) { workout in
+                    HistoryRow(workout: workout)
+                }
             }
         }
     }
@@ -351,15 +383,19 @@ struct TrainSearchResults: View {
         } else {
             if !results.workouts.isEmpty {
                 SectionHeader("Workouts")
-                ForEach(results.workouts) { plan in
-                    WorkoutRow(plan: plan) { start(plan) }
+                CardGrid {
+                    ForEach(results.workouts) { plan in
+                        WorkoutRow(plan: plan) { start(plan) }
+                    }
                 }
             }
             if !results.exercises.isEmpty {
                 SectionHeader("Exercises")
                     .padding(.top, Spacing.small)
-                ForEach(results.exercises) { exercise in
-                    ExerciseRow(exercise: exercise)
+                CardGrid {
+                    ForEach(results.exercises) { exercise in
+                        ExerciseRow(exercise: exercise)
+                    }
                 }
             }
         }
