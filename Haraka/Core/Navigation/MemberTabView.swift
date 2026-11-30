@@ -93,11 +93,13 @@ private struct QuickLogButton: View {
     MemberTabView()
         .environment(AppState())
         .environment(WorkoutStore())
+        .environment(GroupActivityStore())
 }
 
 #Preview("Member — RTL") {
     MemberTabView()
         .environment(AppState())
         .environment(WorkoutStore())
+        .environment(GroupActivityStore())
         .environment(\.layoutDirection, .rightToLeft)
 }
