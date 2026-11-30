@@ -43,7 +43,10 @@ private struct SignInPlaceholderView: View {
     }
 }
 
+// Same stores as `HarakaApp`, so every role's screens work after picking a role in the preview.
 #Preview("Signed out") {
     RootView()
         .environment(AppState())
+        .environment(WorkoutStore())
+        .environment(GroupActivityStore())
 }
