@@ -43,6 +43,10 @@ enum Size {
     /// Height of the floating tab bar pill.
     static let tabBarHeight: CGFloat = 62
 
+    /// Widest the bottom bar (tab bar + `+`) may grow, so on iPad it stays phone-sized and
+    /// centred. Not specified in the Design Document (the mockups are iPhone only).
+    static let tabBarMaxWidth: CGFloat = 560
+
     /// Diameter of the Member Quick Log `+` button beside the tab bar.
     static let quickLogButton: CGFloat = 64
 }
