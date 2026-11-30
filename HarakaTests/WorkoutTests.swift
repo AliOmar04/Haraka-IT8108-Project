@@ -1,0 +1,269 @@
+import Foundation
+import Testing
+@testable import Haraka
+
+// Unit tests for Feature 4 · Workout Tracking: the calculations, the Active Workout
+// view model and the shared workout store.
+
+@MainActor
+struct WorkoutMathTests {
+    private let bench = SampleWorkouts.dumbbellBenchPress
+
+    @Test func volumeCountsOnlyCompletedSets() {
+        let log = ExerciseLog(exercise: bench, sets: [
+            LoggedSet(weight: 40, reps: 8, isDone: true),
+            LoggedSet(weight: 40, reps: 8, isDone: false),
+        ])
+
+        #expect(WorkoutMath.volume(of: [log]) == 320)
+        #expect(WorkoutMath.completedSets(in: [log]) == 1)
+    }
+
+    @Test func caloriesAreMETsTimesBodyWeightTimesHours() {
+        // 6 METs × 70 kg × 0.5 h = 210 kcal
+        #expect(WorkoutMath.calories(kind: .strength, duration: 1800) == 210)
+        // 2.5 METs × 60 kg × 1 h = 150 kcal
+        #expect(WorkoutMath.calories(kind: .yoga, duration: 3600, bodyWeightKg: 60) == 150)
+        #expect(WorkoutMath.calories(kind: .hiit, duration: -5) == 0)
+    }
+
+    @Test func heavierCompletedSetIsAPersonalRecord() {
+        let log = ExerciseLog(exercise: bench, sets: [
+            LoggedSet(weight: 37.5, reps: 8, isDone: true),
+            LoggedSet(weight: 40, reps: 8, isDone: true),
+            LoggedSet(weight: 45, reps: 5, isDone: false), // not done, so it doesn't count
+        ])
+
+        let records = WorkoutMath.personalRecords(in: [log], previousBest: [bench.id: 35])
+
+        #expect(records == [PersonalRecord(exerciseName: "Dumbbell Bench Press", weight: 40, reps: 8)])
+    }
+
+    @Test func equalWeightOrFirstAttemptIsNotAPersonalRecord() {
+        let log = ExerciseLog(exercise: bench, sets: [LoggedSet(weight: 35, reps: 12, isDone: true)])
+
+        #expect(WorkoutMath.personalRecords(in: [log], previousBest: [bench.id: 35]).isEmpty)
+        #expect(WorkoutMath.personalRecords(in: [log], previousBest: [:]).isEmpty)
+    }
+
+    @Test func bestWeightsUseTheHeaviestCompletedSet() {
+        let history = SampleWorkouts.history(endingAt: .now)
+
+        let best = WorkoutMath.bestWeights(in: history)
+
+        #expect(best[bench.id] == 35)
+        #expect(best[SampleWorkouts.latPulldown.id] == 50)
+        #expect(best[SampleWorkouts.dumbbellCurl.id] == nil)
+    }
+
+    @Test func programProgressCountsFinishedDays() {
+        // Week 2, day 3 of a 4-week, 3-day program: 5 of 12 days done.
+        #expect(SampleWorkouts.program.progress == 5.0 / 12.0)
+    }
+}
+
+@MainActor
+struct ActiveWorkoutViewModelTests {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+
+    /// A session of the sample program workout "Upper Body A".
+    private func session() -> ActiveWorkoutViewModel {
+        session(SampleWorkouts.upperBodyA)
+    }
+
+    private func session(_ plan: WorkoutPlan) -> ActiveWorkoutViewModel {
+        ActiveWorkoutViewModel(plan: plan, startedAt: start)
+    }
+
+    /// The date `seconds` after the workout started.
+    private func at(_ seconds: TimeInterval) -> Date {
+        start.addingTimeInterval(seconds)
+    }
+
+    @Test func startsWithThePlannedSetsNotDone() {
+        let session = session()
+
+        #expect(session.logs.count == 6)
+        #expect(session.totalSets == 16)
+        #expect(session.completedSets == 0)
+        #expect(session.currentLog?.exercise.name == "Band Pull-Apart")
+        #expect(session.restRemaining(at: at(10)) == nil)
+    }
+
+    @Test func elapsedTimeLeavesOutPauses() {
+        let session = session()
+        #expect(session.elapsed(at: at(60)) == 60)
+
+        session.togglePause(at: at(60))
+        #expect(session.isPaused)
+        #expect(session.elapsed(at: at(100)) == 60, "The timer stops while paused")
+
+        session.togglePause(at: at(100))
+        #expect(!session.isPaused)
+        #expect(session.elapsed(at: at(130)) == 90, "40 s of pause are not counted")
+    }
+
+    @Test func completingASetStartsTheRestTimer() {
+        let session = session()
+
+        session.toggleSet(0, at: at(10))
+
+        #expect(session.completedSets == 1)
+        #expect(session.restRemaining(at: at(10)) == 90)
+        #expect(session.restRemaining(at: at(70)) == 30)
+        #expect(session.restRemaining(at: at(100)) == nil, "Rest is over after 90 s")
+    }
+
+    @Test func plusFifteenAddsToTheRestTimer() {
+        let session = session()
+        session.toggleSet(0, at: at(10))
+
+        session.extendRest(at: at(40))
+
+        #expect(session.restRemaining(at: at(40)) == 75)
+    }
+
+    @Test func restIsFrozenWhilePaused() {
+        let session = session()
+        session.toggleSet(0, at: at(10)) // rest ends at 100
+
+        session.togglePause(at: at(40)) // 60 s of rest left
+        #expect(session.restRemaining(at: at(200)) == 60)
+
+        session.togglePause(at: at(200))
+        #expect(session.restRemaining(at: at(230)) == 30)
+    }
+
+    @Test func addSetCopiesTheLastSet() {
+        let session = session()
+        session.nextExercise()
+        session.nextExercise() // Dumbbell Bench Press: 35×10, 37.5×8, 40×8
+
+        session.addSet()
+
+        let sets = session.currentLog?.sets ?? []
+        #expect(sets.count == 4)
+        #expect(sets.last?.weight == 40)
+        #expect(sets.last?.reps == 8)
+        #expect(sets.last?.isDone == false)
+    }
+
+    @Test func nextExerciseStopsAtTheLastOne() {
+        let session = session()
+
+        for _ in 0..<10 { session.nextExercise() }
+
+        #expect(session.isLastExercise)
+        #expect(session.currentLog?.exercise.name == "Dumbbell Curl")
+    }
+
+    @Test func finishKeepsCompletedSetsAndFindsPersonalRecords() {
+        let session = session()
+        session.nextExercise()
+        session.nextExercise()
+        session.toggleSet(2, at: at(600)) // 40 kg × 8 on the bench press
+
+        let workout = session.finish(
+            at: at(1800),
+            previousBest: [SampleWorkouts.dumbbellBenchPress.id: 35]
+        )
+
+        #expect(workout.name == "Upper Body A")
+        #expect(workout.duration == 1800)
+        #expect(workout.calories == 210)
+        #expect(workout.exercises.count == 1, "Exercises with no completed sets are left out")
+        #expect(workout.completedSets == 1)
+        #expect(workout.volume == 320)
+        #expect(workout.personalRecords.map(\.weight) == [40])
+    }
+
+    @Test func timedSessionHasNoSets() throws {
+        let run = try #require(SampleWorkouts.templates.first { $0.kind == .outdoorRun })
+        let session = session(run)
+
+        #expect(run.isTimedSession)
+        #expect(session.currentLog == nil)
+
+        let workout = session.finish(at: at(1800), previousBest: [:])
+        #expect(workout.exercises.isEmpty)
+        #expect(workout.calories == 343) // 9.8 METs × 70 kg × 0.5 h
+    }
+}
+
+@MainActor
+struct WorkoutStoreTests {
+
+    @Test func loadsTheSampleData() async {
+        let store = WorkoutStore()
+
+        await store.load()
+
+        #expect(store.hasLoaded)
+        #expect(!store.didFailToLoad)
+        #expect(store.program?.name == "4-Week Strength Builder")
+        #expect(store.templates.count == 4)
+        #expect(store.exercises.count == 13)
+        #expect(store.history.map(\.name) == ["Lower Body A", "Upper Body B", "20-min HIIT"])
+    }
+
+    @Test func everyQuickStartTileHasAWorkout() async {
+        let store = WorkoutStore()
+        await store.load()
+
+        for kind in WorkoutKind.allCases {
+            #expect(store.quickStart(kind)?.kind == kind)
+        }
+    }
+
+    @Test func savingPutsTheWorkoutFirstInHistory() async throws {
+        let store = WorkoutStore()
+        await store.load()
+        let workout = CompletedWorkout(
+            name: "Upper Body A", kind: .strength, startedAt: .now, duration: 60, calories: 7, exercises: []
+        )
+
+        try await store.save(workout)
+
+        #expect(store.history.first == workout)
+        #expect(store.history.count == 4)
+    }
+
+    @Test func searchMatchesNamesExercisesAndMuscleGroups() async {
+        let store = WorkoutStore()
+        await store.load()
+
+        let bench = store.search("bench")
+        #expect(bench.workouts.map(\.name).contains("Upper Body A"), "Found through its exercises")
+        #expect(bench.workouts.map(\.name).contains("Full Body Strength"))
+        #expect(bench.exercises.map(\.name) == ["Dumbbell Bench Press"])
+
+        let back = store.search("BACK")
+        #expect(back.exercises.allSatisfy { $0.muscleGroup == "Back" })
+        #expect(back.exercises.count == 3)
+
+        #expect(store.search("   ").workouts.isEmpty)
+        #expect(store.search("zzz").exercises.isEmpty)
+    }
+
+    @Test func failedLoadIsReported() async {
+        let store = WorkoutStore(service: FailingWorkoutService())
+
+        await store.load()
+
+        #expect(store.hasLoaded)
+        #expect(store.didFailToLoad)
+        #expect(store.history.isEmpty)
+    }
+}
+
+/// Workout service that always fails, to check the store reports load errors.
+@MainActor
+private struct FailingWorkoutService: WorkoutService {
+    struct LoadError: Error {}
+
+    func program() async throws -> Program? { throw LoadError() }
+    func templates() async throws -> [WorkoutPlan] { throw LoadError() }
+    func exercises() async throws -> [Exercise] { throw LoadError() }
+    func history() async throws -> [CompletedWorkout] { throw LoadError() }
+    func save(_ workout: CompletedWorkout) async throws { throw LoadError() }
+}

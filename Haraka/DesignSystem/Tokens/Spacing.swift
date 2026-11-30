@@ -47,6 +47,13 @@ enum Size {
     /// centred. Not specified in the Design Document (the mockups are iPhone only).
     static let tabBarMaxWidth: CGFloat = 560
 
+    /// Widest a screen's content column may grow, so lines stay readable on iPad.
+    /// Not specified in the Design Document (the mockups are iPhone only).
+    static let readableContentWidth: CGFloat = 720
+
+    /// Font size of the big Active Workout timer (Screen 4.2), scaled with Dynamic Type.
+    static let workoutTimerFont: CGFloat = 64
+
     /// Diameter of the Member Quick Log `+` button beside the tab bar.
     static let quickLogButton: CGFloat = 64
 }
