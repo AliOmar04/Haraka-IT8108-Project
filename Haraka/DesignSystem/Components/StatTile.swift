@@ -1,0 +1,66 @@
+import SwiftUI
+
+/// Small card with an icon, a label and a big value, used in rows of three
+/// (e.g. "kcal 186", "bpm 128", "sets 7/15" on Active Workout, "Steps 6,240" on Home).
+/// Tiles grow to fill the height they are offered, so in a row they all match the tallest
+/// one when the row is given `.fixedSize(horizontal: false, vertical: true)`.
+///
+///     HStack {
+///         StatTile(symbol: .move, tint: .igniteStrong, label: "kcal", value: "186")
+///         …
+///     }
+///     .fixedSize(horizontal: false, vertical: true)
+struct StatTile: View {
+    private let symbol: AppSymbol
+    private let tint: Color
+    private let label: LocalizedStringKey
+    private let value: String
+
+    init(symbol: AppSymbol, tint: Color, label: LocalizedStringKey, value: String) {
+        self.symbol = symbol
+        self.tint = tint
+        self.label = label
+        self.value = value
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            Label {
+                Text(label)
+                    .foregroundStyle(.textSecondary)
+            } icon: {
+                Image(symbol: symbol)
+                    .foregroundStyle(tint)
+            }
+            .font(.haraka.subheadline)
+            .lineLimit(2)
+
+            Text(value)
+                .font(.haraka.statValue)
+                .foregroundStyle(.textPrimary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(Spacing.cardGap)
+        .frame(maxWidth: .infinity, minHeight: Size.statTileHeight, maxHeight: .infinity, alignment: .topLeading)
+        .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(.border)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+#Preview("StatTile") {
+    HStack(spacing: Spacing.tileGap) {
+        StatTile(symbol: .move, tint: .igniteStrong, label: "kcal", value: "186")
+        StatTile(symbol: .heartRate, tint: .coralStrong, label: "bpm", value: "128")
+        StatTile(symbol: .done, tint: .success, label: "sets", value: "7/15")
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(Spacing.screenMargin)
+    .frame(maxHeight: .infinity)
+    .background(.appBackground)
+}

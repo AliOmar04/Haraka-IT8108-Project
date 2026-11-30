@@ -57,15 +57,61 @@ final class HarakaUITests: XCTestCase {
     func testTabsKeepIndependentNavigationStacks() throws {
         signIn(as: "member")
 
-        // Push a detail in Home, switch to Train and back: the detail is still shown.
+        // Push a detail in Home, switch to Nutrition and back: the detail is still shown.
         element("placeholder.pushDetail").tap()
         XCTAssertTrue(element("placeholder.detail").exists)
 
-        element("tab.member.train").tap()
-        XCTAssertTrue(element("placeholder.pushDetail").waitForExistence(timeout: 5), "Train shows its own root")
+        element("tab.member.nutrition").tap()
+        XCTAssertTrue(element("placeholder.pushDetail").waitForExistence(timeout: 5), "Nutrition shows its own root")
 
         element("tab.member.home").tap()
         XCTAssertTrue(element("placeholder.detail").waitForExistence(timeout: 5), "Home kept its pushed detail")
+    }
+
+    // MARK: - Workout tracking (Feature 4)
+
+    /// Train Hub → Start Workout → tick a set → End → Summary → Save → shown first in History.
+    @MainActor
+    func testStartProgramWorkoutAndSaveItToHistory() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+
+        element("train.program.start").tap()
+        XCTAssertTrue(element("workout.timer").exists)
+
+        element("workout.set.0.check").tap()
+        XCTAssertTrue(element("workout.restTimer").exists)
+
+        element("workout.end").tap()
+        // The dialog's button appears twice in the accessibility tree, so take the first.
+        let endAndReview = app.buttons["End and Review"].firstMatch
+        XCTAssertTrue(endAndReview.waitForExistence(timeout: 5))
+        endAndReview.tap()
+
+        XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
+        element("summary.effort.4").tap()
+        element("summary.save").tap()
+
+        // Back on the Train Hub, the saved workout is the newest in History.
+        let history = app.segmentedControls.buttons["History"]
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        history.tap()
+        let newestRow = element("train.history.row")
+        XCTAssertTrue(newestRow.label.contains("Upper Body A"), "Newest history row is \(newestRow.label)")
+    }
+
+    /// Quick-start Outdoor Run is a timed session: no set table, Finish goes straight to the Summary.
+    @MainActor
+    func testQuickStartTimedSessionCanBeFinished() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+
+        element("train.quickStart.outdoorRun").tap()
+        XCTAssertTrue(element("workout.timer").exists)
+        XCTAssertFalse(app.buttons["workout.set.0.check"].exists, "A timed session has no sets")
+
+        element("workout.finish").tap()
+        XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
     }
 
     // MARK: - Other roles
