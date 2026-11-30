@@ -97,20 +97,24 @@ enum TrainSegment: String, CaseIterable, Identifiable {
     }
 }
 
-/// Screens pushed from the Train Hub that belong to other features.
+/// Screens pushed from the Train tab that belong to other features.
 enum TrainDestination: Hashable {
     /// Screen 5.1 Nearby Activities map (Feature 5).
     case groupActivities
     /// Screen 14.1 Find an Expert (Feature 14).
     case findExpert
+    /// Screen 14.2 Expert Profile (Feature 14), e.g. an activity's verified host.
+    case expertProfile(name: String)
 
     @ViewBuilder
     var screen: some View {
         switch self {
         case .groupActivities:
-            PlaceholderScreen(title: "Group Activities", screen: "5.1 Nearby Map", feature: "F5", owner: "Mohammed")
+            NearbyActivitiesView()
         case .findExpert:
             PlaceholderScreen(title: "Find an Expert", screen: "14.1 Find an Expert", feature: "F14", owner: "Tariq")
+        case .expertProfile(let name):
+            PlaceholderScreen(title: "\(name)", screen: "14.2 Expert Profile", feature: "F14", owner: "Tariq")
         }
     }
 }
@@ -120,6 +124,7 @@ enum TrainDestination: Hashable {
         TrainRootView()
     }
     .environment(WorkoutStore())
+    .environment(GroupActivityStore())
 }
 
 #Preview("Train Hub — Dark") {
@@ -127,5 +132,6 @@ enum TrainDestination: Hashable {
         TrainRootView()
     }
     .environment(WorkoutStore())
+    .environment(GroupActivityStore())
     .preferredColorScheme(.dark)
 }

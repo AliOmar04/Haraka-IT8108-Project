@@ -114,6 +114,49 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
     }
 
+    // MARK: - Group activities (Feature 5)
+
+    /// Train Hub → Group activities map → filter → pin → preview → details → Join.
+    @MainActor
+    func testFindAndJoinAGroupActivity() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.groupActivities").tap()
+        allowLocationIfAsked()
+
+        // Filtering by Cycle hides the walks.
+        element("activity.filter.cycle").tap()
+        XCTAssertTrue(element("activity.pin.seef-morning-ride").exists)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["activity.pin.sunset-walk-bahrain-bay"].waitForNonExistence(timeout: 5),
+            "The Sunset Walk pin should be hidden by the Cycle filter"
+        )
+
+        element("activity.filter.all").tap()
+        element("activity.pin.sunset-walk-bahrain-bay").tap()
+        element("activity.preview").tap()
+
+        let participants = element("activity.participants")
+        XCTAssertTrue(participants.label.contains("12 going"), "Before joining: \(participants.label)")
+
+        element("activity.joinActivity").tap()
+        XCTAssertTrue(element("activity.leave").exists, "Joining switches the button to Leave")
+        XCTAssertTrue(participants.label.contains("13 going"), "After joining: \(participants.label)")
+    }
+
+    /// Taps "Allow" on the location permission alert if iOS shows it.
+    @MainActor
+    private func allowLocationIfAsked() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for title in ["Allow While Using App", "Allow Once"] {
+            let button = springboard.buttons[title]
+            if button.waitForExistence(timeout: 3) {
+                button.tap()
+                return
+            }
+        }
+    }
+
     // MARK: - Other roles
 
     @MainActor

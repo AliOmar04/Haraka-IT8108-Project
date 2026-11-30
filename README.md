@@ -23,11 +23,11 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
 | Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
-| Mohammed Jaffar | F4, F5 ★, F6 | 3 / 8 | 38% | Liquid Glass tab bar, dark mode, iPad support and layouts |
+| Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 0 / 8 | 0% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 0 / 9 | 0% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **3 / 44** | **7%** | |
+| **Team** | 15 features | **5 / 44** | **11%** | |
 
 ★ = advanced feature.
 
@@ -53,15 +53,15 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** everything. F1 sign-in is needed before the app can use real accounts. Home can use `StatTile` for the stat row, and its "Start" button should open the Active Workout from F4.
 
-### Mohammed Jaffar: F4, F5 ★, F6 (3 / 8)
+### Mohammed Jaffar: F4, F5 ★, F6 (5 / 8)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F4 Workout Tracking | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F5 Live Group Activities ★ | 5.1 Nearby Map · 5.2 Activity Details · 5.3 Live Group Session | ⬜ 0 / 3 |
+| F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session | 🟡 2 / 3 (sample data; 5.3 needs Firebase for real-time updates) |
 | F6 Wellness Goals & Habits | 6.1 Habits · 6.2 New Goal | ⬜ 0 / 2 |
 
-**Left:** F5 (map, details, real-time live session; the live session needs Firebase), F6, and saving workouts to Firebase.
+**Left:** F5's 5.3 Live Group Session (real-time positions, leaderboard and chat ticker; needs Firebase), F6, and saving workouts and joins to Firebase.
 
 ### Ali Salem: F7, F8, F9 (0 / 9)
 
@@ -116,3 +116,5 @@ The Design Document allows the design to evolve as long as every change is docum
 | Outdoor Run and Yoga tiles (4.1) | "GPS tracked" and "Guided" | "Timed run" and "Timed session" | Both are timed sessions for now, so the labels say what the app actually does. GPS distance can be added with the location work in Feature 5 |
 | Heart rate (4.2) | Live bpm from an Apple Watch | Shows "–" | Needs HealthKit and an Apple Watch, which the Simulator demo doesn't have |
 | Workout Summary "Done" (4.3) | "Done" in the top bar and "Save Workout" at the bottom | "Save Workout" only | "Done" sat exactly where "End" is on the previous screen, so tapping End twice saved the workout before it could be rated. One primary action per screen |
+| Nearby map (5.1) | Map zoomed into one neighbourhood, with filter chips and a search bar above it | The map starts on central Manama and zooms to fit the matching activities when a filter is chosen. The filter chips float over the map in Liquid Glass | Zoomed out to all of Bahrain, pins a few hundred metres apart overlap and can't be tapped. The chips are controls floating over content, so they use the navigation material |
+| Activity host (5.2) | "Verified coach · 4.8 ★" | Same for coaches. Members who host show "Member", and only verified coaches link to a profile (Feature 14) | The Design Document allows members as well as coaches to host activities |

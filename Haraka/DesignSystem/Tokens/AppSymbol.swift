@@ -62,6 +62,20 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// The Outdoor Run quick-start tile (a route).
     case outdoorRun = "point.topleft.down.to.point.bottomright.curvepath"
 
+    // MARK: Group activities (Yoga uses `mind`)
+
+    case walk = "figure.walk"
+    case run = "figure.run"
+    case cycle = "figure.outdoor.cycle"
+    /// Meeting point and route start.
+    case meetingPoint = "mappin"
+    /// Route finish.
+    case finish = "flag.checkered"
+    /// Heat, hydration and safety notes.
+    case water = "drop"
+    /// Ratings, e.g. a host's 4.8 (always filled, so it can sit inside text).
+    case rating = "star.fill"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.

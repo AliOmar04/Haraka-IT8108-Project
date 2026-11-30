@@ -135,10 +135,13 @@ extension HarakaBottomBar where Trailing == EmptyView {
 /// A role's tab container: a `TabView` (each tab in its own NavigationStack, system bar hidden)
 /// with `HarakaBottomBar` floating over the bottom edge.
 ///
-/// `safeAreaBar` (iOS 26) does two things. It shrinks every tab's safe area by the bar's height,
-/// so the last row of a list still comes to rest *above* the bar and nothing is hidden. And
-/// scrolling content passes *underneath* the glass, with the same soft scroll-edge effect the
-/// system tab bar uses.
+/// `safeAreaBar` (iOS 26) makes scroll views inside every tab leave room for the bar, so the
+/// last row of a list still comes to rest *above* the bar, while scrolling content passes
+/// *underneath* the glass with the same soft scroll-edge effect the system tab bar uses.
+///
+/// Screens that don't scroll (e.g. a full-screen map) don't get that room automatically, because
+/// SwiftUI safe areas stop at the NavigationStack. Those screens read `floatingTabBarHeight`
+/// from the environment and leave that much space at the bottom themselves.
 struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View {
     @Binding var selection: TabValue
     @ViewBuilder var root: (TabValue) -> Root
@@ -146,6 +149,13 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
 
     /// Height of the home-indicator area at the bottom of the screen (0 on devices without one).
     @State private var bottomSafeArea: CGFloat = 0
+    /// Measured height of the bar (it can grow a little with Dynamic Type).
+    @State private var barHeight: CGFloat = Size.tabBarHeight
+
+    /// How far the bar reaches above the bottom safe area (home indicator).
+    private var heightAboveSafeArea: CGFloat {
+        max(0, barHeight - max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -158,9 +168,15 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
                 }
             }
         }
+        .environment(\.floatingTabBarHeight, heightAboveSafeArea)
         .safeAreaBar(edge: .bottom) {
             HarakaBottomBar(selection: $selection) {
                 trailing
+            }
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.height
+            } action: { height in
+                barHeight = height
             }
             // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
             // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
@@ -173,6 +189,14 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
         }
         .background(.appBackground)
     }
+}
+
+extension EnvironmentValues {
+    /// How much of the screen the floating tab bar covers above the bottom safe area, or 0 outside
+    /// a tab scaffold. Screens pushed inside a tab add this as bottom padding to anything pinned to
+    /// the bottom (a map card, a bottom button), so it isn't hidden behind the bar. Screens shown
+    /// as a sheet or full screen cover the tab bar, so they must not add it.
+    @Entry var floatingTabBarHeight: CGFloat = 0
 }
 
 extension HarakaTabScaffold where Trailing == EmptyView {
