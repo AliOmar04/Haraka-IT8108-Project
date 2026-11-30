@@ -5,10 +5,12 @@ import SwiftUI
 // four look like the mockups. `TabView` still hosts the tabs (each keeps its own
 // NavigationStack and state); only the system bar is hidden and replaced by `HarakaTabBar`.
 //
-// The bar and the `+` use iOS 26 Liquid Glass (`glassEffect`), like the native tab bar: the
-// prototype's floating pill and circle keep their shape, colours and position, but screen
-// content now scrolls underneath them. Glass is used for this navigation layer only; content
-// (cards, lists) stays solid, as Apple's Human Interface Guidelines recommend.
+// The bar and the `+` use iOS 26 Liquid Glass (`glassEffect`) and copy the system tab bar's
+// measurements: 62 pt tall, 21 pt above the bottom of the screen, filled icons with 11 pt
+// labels, and a translucent highlight that slides to the selected tab. The prototype's
+// floating pill, orange selected tab and orange `+` are kept. Glass is used for this
+// navigation layer only; content (cards, lists) stays solid, as Apple's Human Interface
+// Guidelines recommend.
 
 /// A tab that can appear in `HarakaTabBar`. Each role's tab enum conforms to this.
 protocol HarakaTab: Hashable, CaseIterable, Identifiable where AllCases == [Self] {
@@ -23,19 +25,26 @@ extension HarakaTab {
     var id: Self { self }
 }
 
-/// Floating Liquid Glass pill: Ignite Tint capsule behind the selected tab, Text Secondary
-/// for the others. The glass draws its own edge highlight and shadow, so there is no border.
+/// Floating Liquid Glass pill. The selected tab is orange on a translucent orange highlight;
+/// the others use Text Primary, like the system tab bar. The glass draws its own edge
+/// highlight and shadow, so there is no border.
 struct HarakaTabBar<TabValue: HarakaTab>: View {
     @Binding var selection: TabValue
+
+    /// Lets the highlight move smoothly from the old tab to the new one.
+    @Namespace private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(TabValue.allCases) { tab in
-                TabBarButton(tab: tab, isSelected: tab == selection) {
+                TabBarButton(tab: tab, isSelected: tab == selection, highlight: highlight) {
                     selection = tab
                 }
             }
         }
+        // Only the highlight slides; the screen itself still switches instantly (Design Document).
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: selection)
         .padding(Spacing.xSmall)
         .frame(minHeight: Size.tabBarHeight)
         // `.interactive()` makes the glass react to touches (it flexes and brightens under the finger).
@@ -48,29 +57,37 @@ struct HarakaTabBar<TabValue: HarakaTab>: View {
 private struct TabBarButton<TabValue: HarakaTab>: View {
     let tab: TabValue
     let isSelected: Bool
+    let highlight: Namespace.ID
     let action: () -> Void
 
     /// Same icon slot height for every tab so the labels line up.
-    @ScaledMetric(relativeTo: .title3) private var iconHeight: CGFloat = 26
+    @ScaledMetric(relativeTo: .title2) private var iconHeight: CGFloat = 28
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Image(symbol: tab.symbol)
-                    .font(.title3)
+                    .symbolVariant(.fill)
+                    .font(.title2)
                     .frame(height: iconHeight)
                     .accessibilityHidden(true)
                 Text(tab.title)
-                    .font(.haraka.caption)
+                    .font(.haraka.tabLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? Color.selectedItem : Color.textSecondary)
+            .foregroundStyle(isSelected ? Color.selectedItem : Color.textPrimary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, Spacing.xSmall)
+            // Fill the bar's height (62 pt minus its 4 pt padding) so the highlight has the
+            // same 4 pt inset all round as the system tab bar's.
+            .frame(minHeight: Size.tabBarHeight - Spacing.xSmall * 2)
             .background {
                 if isSelected {
-                    Capsule().fill(.igniteTint)
+                    // Translucent, so the glass still shows through (unlike a solid fill).
+                    Capsule()
+                        .fill(Color.selectedItem.opacity(0.14))
+                        .matchedGeometryEffect(id: "highlight", in: highlight)
                 }
             }
             .contentShape(.capsule)
@@ -95,7 +112,9 @@ struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
         // rendered together: they share the same light and shadow, and blend into each other
         // when they come within `spacing` of one another.
         GlassEffectContainer(spacing: Spacing.small) {
-            HStack(spacing: Spacing.small) {
+            // A little wider than the container's blend distance, so the pill and the `+`
+            // stay separate at rest and only merge while being pressed.
+            HStack(spacing: Spacing.cardGap) {
                 HarakaTabBar(selection: $selection)
                 trailing
             }
@@ -125,6 +144,9 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
     @ViewBuilder var root: (TabValue) -> Root
     @ViewBuilder var trailing: Trailing
 
+    /// Height of the home-indicator area at the bottom of the screen (0 on devices without one).
+    @State private var bottomSafeArea: CGFloat = 0
+
     var body: some View {
         TabView(selection: $selection) {
             ForEach(TabValue.allCases) { tab in
@@ -140,6 +162,14 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
             HarakaBottomBar(selection: $selection) {
                 trailing
             }
+            // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
+            // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
+            .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
+        }
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.safeAreaInsets.bottom
+        } action: { inset in
+            bottomSafeArea = inset
         }
         .background(.appBackground)
     }
