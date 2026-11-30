@@ -7,9 +7,10 @@ import SwiftUI
 ///     PillButton("Nudge", style: .emphasized) { … }
 struct PillButton: View {
     enum Style {
-        /// Mist fill, Ink text. The default for secondary actions.
+        /// Border (Mist) fill, Text Primary label. The default for secondary actions.
         case neutral
-        /// Ink fill, white text. For the one action to draw attention to.
+        /// Text Primary fill with a Surface label: Ink and white in light mode, inverted in
+        /// dark mode so it still stands out. For the one action to draw attention to.
         case emphasized
     }
 
@@ -49,14 +50,14 @@ private struct PillButtonStyle: ButtonStyle {
     private var foreground: Color {
         switch style {
         case .neutral: .textPrimary
-        case .emphasized: .textOnAction
+        case .emphasized: .surface
         }
     }
 
     private var background: Color {
         switch style {
         case .neutral: .border
-        case .emphasized: .ink
+        case .emphasized: .textPrimary
         }
     }
 }
