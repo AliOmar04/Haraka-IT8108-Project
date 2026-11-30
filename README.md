@@ -1,5 +1,105 @@
 # Haraka-IT8108-Project
 
+Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile Programming, group S6-G4, Brief 4). Built with Swift and SwiftUI for iOS 26 and later.
+
+> [!IMPORTANT]
+> **Team: please keep "Team progress" below up to date.**
+> Whenever you finish a screen or a task, update your rows **in the same pull request as the work**:
+> 1. Tick your finished screens (⬜ → ✅) and update your "Left" list.
+> 2. Update your numbers in the Summary table, and the Team total.
+> 3. Add any shared work you did (components, fixes, setup) to "Shared work".
+> 4. Change the "Last updated" date.
+>
+> That way everyone can see what is done and what to work on next.
+
+## Team progress
+
+**What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
+
+**Last updated:** 30 Nov 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+
+### Summary
+
+| Member | Features | Feature screens done | Progress | Shared work done |
+|---|---|---|---|---|
+| Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
+| Mohammed Jaffar | F4, F5 ★, F6 | 3 / 8 | 38% | Liquid Glass tab bar, dark mode, iPad support and layouts |
+| Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
+| Khalid Albuainain | F10, F11, F12 ★ | 0 / 8 | 0% | – |
+| Tariq Ahmed Guthyan | F13, F14, F15 | 0 / 9 | 0% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| **Team** | 15 features | **3 / 44** | **7%** | |
+
+★ = advanced feature.
+
+### Team tasks (not part of one feature)
+
+| Task | Owner | Status |
+|---|---|---|
+| Xcode project, design system, role-based tab bars, tests (the foundation every feature is built on) | Tariq | ✅ Done |
+| Liquid Glass tab bar, dark mode, iPad support and adaptive layouts (`AdaptiveColumns`, `CardGrid`), `StatTile`, `SecondaryButton` | Mohammed | ✅ Done |
+| Set up Firebase (Auth + Firestore) for the whole app. Needed by every feature and by F5 and F12 for real-time updates | **Needs an owner** (probably Naser, with F1 sign-in) | ⬜ Not started |
+| Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
+| Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
+| README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
+| Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
+
+### Naser Alrayes: F1, F2 ★, F3 (0 / 10)
+
+| Feature | Screens | Status |
+|---|---|---|
+| F1 Onboarding & Health Profile | 1.1 Sign In · 1.2 Create Account · 1.3 Goals & Health Profile · 1.4 Quick Tour | ⬜ 0 / 4 |
+| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat · 2.2 AI Weekly Plan · 2.3 AI Settings | ⬜ 0 / 3 |
+| F3 Home, Wellness Score & Quick Log | 3.1 Home · 3.2 Wellness Score · 3.3 Quick Log | ⬜ 0 / 3 (Home and Quick Log are placeholders) |
+
+**Left:** everything. F1 sign-in is needed before the app can use real accounts. Home can use `StatTile` for the stat row, and its "Start" button should open the Active Workout from F4.
+
+### Mohammed Jaffar: F4, F5 ★, F6 (3 / 8)
+
+| Feature | Screens | Status |
+|---|---|---|
+| F4 Workout Tracking | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
+| F5 Live Group Activities ★ | 5.1 Nearby Map · 5.2 Activity Details · 5.3 Live Group Session | ⬜ 0 / 3 |
+| F6 Wellness Goals & Habits | 6.1 Habits · 6.2 New Goal | ⬜ 0 / 2 |
+
+**Left:** F5 (map, details, real-time live session; the live session needs Firebase), F6, and saving workouts to Firebase.
+
+### Ali Salem: F7, F8, F9 (0 / 9)
+
+| Feature | Screens | Status |
+|---|---|---|
+| F7 Meal & Nutrition Logging | 7.1 Nutrition Diary · 7.2 Meal Scan · 7.3 Food Search | ⬜ 0 / 3 |
+| F8 Nutrition Advisor Hub | 8.1 Advisor Clients · 8.2 Client Nutrition Review · 8.3 Meal Plan Builder | ⬜ 0 / 3 |
+| F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
+
+**Left:** everything. F9 can award badges from saved workouts (`WorkoutStore.history`) and personal records.
+
+### Khalid Albuainain: F10, F11, F12 ★ (0 / 8)
+
+| Feature | Screens | Status |
+|---|---|---|
+| F10 Friend Challenges | 10.1 Challenges · 10.2 Create Challenge · 10.3 Challenge Leaderboard | ⬜ 0 / 3 |
+| F11 Community Groups & Progress Feed | 11.1 Community Feed · 11.2 Group Page · 11.3 Create Post | ⬜ 0 / 3 |
+| F12 Real-time Group Chat ★ | 12.1 Messages · 12.2 Group Chat | ⬜ 0 / 2 |
+
+**Left:** everything. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
+
+### Tariq Ahmed Guthyan: F13, F14, F15 (0 / 9)
+
+| Feature | Screens | Status |
+|---|---|---|
+| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard · 13.2 Program Builder · 13.3 Client Workout Review | ⬜ 0 / 3 |
+| F14 Find & Book an Expert | 14.1 Find an Expert · 14.2 Expert Profile · 14.3 Book Session | ⬜ 0 / 3 |
+| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview · 15.2 Review Report · 15.3 Expert Verification | ⬜ 0 / 3 |
+
+**Done (shared foundation, used by every feature):**
+- Xcode project for iOS 26 and the shared `.gitignore`.
+- Design system: colour, typography, spacing and radius tokens, the app icon and logo, `AppSymbol` (every icon in one place), and the shared components `HarakaCard`, `PrimaryButton`, `PillButton`, `LargeTitleHeader` and `SectionHeader`.
+- App state and routing: `AppState`, `RootView`, the `SessionService` protocol with a mock, and the debug role picker.
+- Navigation: a tab bar for each of the four roles, each tab with its own navigation stack, the custom `HarakaTabBar`, the Quick Log sheet, and a placeholder screen for every tab.
+- Tests: unit tests for role routing and UI tests for tab navigation.
+
+**Left:** all feature screens for F13–F15. The Train Hub's "Work with a coach or advisor" card already links to a placeholder for 14.1. F13's client review can read completed workouts from `WorkoutStore`.
+
 ## Design decisions
 
 The Design Document allows the design to evolve as long as every change is documented. These are the places where the app differs from the Figma prototype, and why.
