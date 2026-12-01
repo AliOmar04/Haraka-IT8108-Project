@@ -55,6 +55,14 @@ struct ChallengeLeaderboardView: View {
                 if phase != .upcoming {
                     DailyScoresChart(challenge: challenge, memberID: store.member.id, now: store.now)
                 }
+                // Scrolls with the content, as in the prototype, to keep the bottom bar small.
+                if phase == .active {
+                    SecondaryButton(didSendCheer ? "Cheer sent" : "Send a Cheer", symbol: .cheer) {
+                        sendCheer(challenge)
+                    }
+                    .disabled(didSendCheer)
+                    .accessibilityIdentifier("leaderboard.cheer")
+                }
             }
             .screenMargins()
             .padding(.vertical, Spacing.small)
@@ -69,18 +77,19 @@ struct ChallengeLeaderboardView: View {
                 if store.canLogToday(challenge) {
                     logButton(challenge)
                 }
-                if phase == .active {
-                    SecondaryButton(didSendCheer ? "Cheer sent" : "Send a Cheer", symbol: .cheer) {
-                        sendCheer(challenge)
-                    }
-                    .disabled(didSendCheer)
-                    .accessibilityIdentifier("leaderboard.cheer")
-                }
             }
             .frame(maxWidth: Size.controlMaxWidth)
             .screenMargins()
             // Sits above the floating tab bar, which this screen is pushed under.
             .padding(.bottom, tabBarHeight + Spacing.small)
+            // Solid behind the log button, so the list doesn't show through it when it's faded
+            // ("Done for Today"). Without a button the bar stays clear.
+            .frame(maxWidth: .infinity)
+            .background {
+                if store.canLogToday(challenge) {
+                    Color.appBackground.ignoresSafeArea()
+                }
+            }
             .animation(.smooth(duration: 0.2), value: store.rankChange)
             .animation(.smooth(duration: 0.2), value: isShowingCheerToast)
         }

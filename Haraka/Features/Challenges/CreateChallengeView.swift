@@ -72,6 +72,9 @@ struct CreateChallengeView: View {
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.vertical, Spacing.small)
+                // Solid, so the form doesn't show through the faded button and its hint.
+                .frame(maxWidth: .infinity)
+                .background(.appBackground)
             }
             .navigationTitle("New Challenge")
             .navigationBarTitleDisplayMode(.inline)

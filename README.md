@@ -77,11 +77,11 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Feature | Screens | Status |
 |---|---|---|
-| F10 Friend Challenges | 10.1 Challenges · 10.2 Create Challenge · 10.3 Challenge Leaderboard | 🟡 0 / 3 (written with sample data and tests; not yet built or run in Xcode, not merged) |
+| F10 Friend Challenges | 10.1 Challenges · 10.2 Create Challenge · 10.3 Challenge Leaderboard | 🟡 0 / 3 (sample data; built with no warnings and tests passing on iPhone and iPad; not yet merged) |
 | F11 Community Groups & Progress Feed | 11.1 Community Feed · 11.2 Group Page · 11.3 Create Post | ⬜ 0 / 3 |
 | F12 Real-time Group Chat ★ | 12.1 Messages · 12.2 Group Chat | ⬜ 0 / 2 |
 
-**Left:** build, test and merge F10; then F11 and F12. F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button opens a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
+**Left:** merge F10; then F11 and F12. F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button opens a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
 
 ### Tariq Ahmed Guthyan: F13, F14, F15 (0 / 9)
 
