@@ -157,6 +157,93 @@ final class HarakaUITests: XCTestCase {
         }
     }
 
+    // MARK: - Coach programs & client feedback (Feature 13)
+
+    @MainActor
+    func testReviewAWorkoutAndSendFeedback() throws {
+        signIn(as: "coach")
+        XCTAssertTrue(element("coach.stats").exists)
+
+        // Fatima's form-check video is first in "Needs attention".
+        element("coach.attention.client-fatima").tap()
+        XCTAssertTrue(element("review.summary").label.contains("Lower Body B"))
+        XCTAssertTrue(element("review.heartRate").exists)
+        XCTAssertTrue(element("review.video").exists)
+
+        let send = element("review.send")
+        XCTAssertFalse(send.isEnabled, "Feedback needs a cue or text")
+        element("review.cue.kneesOut").tap()
+        let feedback = element("review.feedback")
+        feedback.tap()
+        feedback.typeText("Push your knees out on the way up.")
+        element("review.keyboardDone").tap() // the keyboard covers the buttons
+        XCTAssertTrue(send.isEnabled)
+        app.scrollViews.firstMatch.swipeUp() // bring the buttons fully into view
+        send.tap()
+
+        XCTAssertTrue(element("review.sent").exists, "The sent feedback replaces the form")
+
+        // Back on the dashboard, Fatima's task is done.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["coach.attention.client-fatima"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testNudgeAClientWhoMissedWorkouts() throws {
+        signIn(as: "coach")
+
+        element("coach.attention.client-omar").tap()
+        let alert = app.alerts["Nudge sent"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["coach.attention.client-omar"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testCreateAProgramAndSaveItAsADraft() throws {
+        signIn(as: "coach")
+        element("tab.coach.programs").tap()
+        element("programs.new").tap()
+
+        let save = element("builder.save")
+        XCTAssertFalse(save.isEnabled, "A program needs a name and an exercise")
+
+        let name = element("builder.name")
+        name.tap()
+        name.typeText("Core Basics")
+        element("builder.addExercise.1").tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Plank")
+        element("exercisePicker.plank").tap()
+        XCTAssertTrue(element("builder.exerciseMenu.plank").exists, "Plank is added to Day 1")
+
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+
+        let card = element("programs.Core Basics")
+        XCTAssertTrue(card.label.contains("Draft"), "A saved program stays a draft until it is assigned")
+    }
+
+    @MainActor
+    func testAssignADraftProgramToAClient() throws {
+        signIn(as: "coach")
+        element("tab.coach.programs").tap()
+        XCTAssertTrue(element("programs.Mobility Reset").label.contains("Draft"))
+
+        element("programs.Mobility Reset").tap()
+        element("builder.assign").tap()
+        element("assign.client-maryam").tap()
+        element("assign.confirm").tap()
+
+        let card = element("programs.Mobility Reset")
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertFalse(card.label.contains("Draft"))
+        XCTAssertTrue(card.label.contains("1 client enrolled"))
+    }
+
     // MARK: - Other roles
 
     @MainActor
@@ -193,14 +280,18 @@ final class HarakaUITests: XCTestCase {
 
     @MainActor
     private func signIn(as role: String) {
-        element("devLauncher.\(role)").tap()
+        // The role picker is the first screen after launch. Launches are slower while the whole
+        // suite runs, so allow more time here than for elements inside the app.
+        element("devLauncher.\(role)", timeout: 15).tap()
     }
 
     /// Finds an element by accessibility identifier, waiting for it to appear.
     @MainActor
-    private func element(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+    private func element(
+        _ identifier: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line
+    ) -> XCUIElement {
         let element = app.descendants(matching: .any)[identifier].firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 5), "Missing element \(identifier)", file: file, line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing element \(identifier)", file: file, line: line)
         return element
     }
 }
