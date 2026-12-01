@@ -5,6 +5,7 @@ import Foundation
 final class MockGroupActivityService: GroupActivityService {
 
     private var stored: [GroupActivity]
+    private var joined: Set<GroupActivity.ID> = []
 
     /// - Parameter now: the reference date for the sample start times (injectable for tests).
     init(now: Date = .now) {
@@ -15,12 +16,17 @@ final class MockGroupActivityService: GroupActivityService {
         stored.sorted { $0.startDate < $1.startDate }
     }
 
+    func joinedActivityIDs() async throws -> Set<GroupActivity.ID> {
+        joined
+    }
+
     func join(_ activityID: GroupActivity.ID) async throws -> GroupActivity {
         guard let index = stored.firstIndex(where: { $0.id == activityID }) else {
             throw GroupActivityError.notFound
         }
         guard !stored[index].isFull else { throw GroupActivityError.full }
         stored[index].participantCount += 1
+        joined.insert(activityID)
         return stored[index]
     }
 
@@ -29,6 +35,7 @@ final class MockGroupActivityService: GroupActivityService {
             throw GroupActivityError.notFound
         }
         stored[index].participantCount = max(stored[index].participantCount - 1, 0)
+        joined.remove(activityID)
         return stored[index]
     }
 }

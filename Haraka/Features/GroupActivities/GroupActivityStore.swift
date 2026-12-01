@@ -22,6 +22,7 @@ final class GroupActivityStore {
     func load() async {
         do {
             activities = try await service.activities()
+            joinedIDs = try await service.joinedActivityIDs()
             didFailToLoad = false
         } catch {
             didFailToLoad = true
