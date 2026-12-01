@@ -9,6 +9,8 @@ final class HarakaUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        // Use the in-memory sample data, so the tests don't depend on the internet or the database.
+        app.launchArguments += ["-sampleData"]
         app.launch()
     }
 

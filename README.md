@@ -60,10 +60,10 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Feature | Screens | Status |
 |---|---|---|
 | F4 Workout Tracking | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session | 🟡 2 / 3 (sample data; 5.3 needs Firebase for real-time updates) |
+| F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session | 🟡 2 / 3 (activities and joins are saved in Firestore; 5.3 not started) |
 | F6 Wellness Goals & Habits | 6.1 Habits · 6.2 New Goal | ⬜ 0 / 2 |
 
-**Left:** F5's 5.3 Live Group Session (real-time positions, leaderboard and chat ticker, now possible with Firebase set up), F6, and saving workouts and joins to Firestore.
+**Left:** F5's 5.3 Live Group Session (real-time positions, leaderboard and chat ticker), F6, and saving workouts to Firestore.
 
 ### Ali Salem: F7, F8, F9 (0 / 9)
 
@@ -113,6 +113,8 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Package:** the Firebase iOS SDK (`firebase-ios-sdk`, version 13.2.0, products `FirebaseCore` and `FirebaseFirestore`), added with Swift Package Manager. It is the only outside library in the app. Xcode downloads it the first time you build, so the first build is slower.
 - **Config:** `Haraka/GoogleService-Info.plist` holds the project settings. `HarakaApp` calls `FirebaseSetup.configure()` once when the app starts.
 - **Check it works:** in a Debug build the role picker shows **Firebase: connected ✓** at the bottom. It writes one small document (`_health/ping`) and reads it back from the server.
+- **Already on Firestore:** group activities (F5). The activities are in `groupActivities`, who joined is in `groupActivities/{id}/participants`, and each member's joins are in `members/{id}/joinedActivities`. `FirestoreGroupActivityService` writes sample activities the first time, and again when fewer than three are still to come, so there is always something to join. The member id is `AppState.currentUser.id`.
+- **UI tests use sample data:** they start the app with `-sampleData`, so they don't depend on the internet or on what is saved in the database. Add the same launch argument to any new UI test setup.
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
 - **Rules:** the database is in test mode, which lets anyone with the project read and write. The date in the rule was moved to **15 Jan 2027**. Real rules come when sign-in (F1) exists. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine because the repository is private.

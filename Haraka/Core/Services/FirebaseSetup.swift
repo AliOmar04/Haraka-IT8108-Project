@@ -16,6 +16,12 @@ enum FirebaseSetup {
         }
     }
 
+    /// `true` when the app was started with `-sampleData` (UI tests). Features then keep their
+    /// in-memory sample services instead of Firestore.
+    static var usesSampleData: Bool {
+        CommandLine.arguments.contains("-sampleData")
+    }
+
     /// Writes a small document and reads it back from the server, to prove the app is connected
     /// and allowed to use the database. Used by the developer launcher in Debug builds.
     /// Gives up after `timeout` seconds (e.g. no internet), instead of waiting forever.

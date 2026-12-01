@@ -14,6 +14,17 @@ import SwiftUI
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
         FirebaseSetup.configure()
+
+        // UI tests start the app with `-sampleData`, so they use the in-memory sample services and
+        // don't depend on the internet or on what is saved in the database.
+        if !FirebaseSetup.usesSampleData {
+            // The service asks for the signed-in member's id each time, so it follows sign-in.
+            let state = AppState()
+            _appState = State(initialValue: state)
+            _groupActivityStore = State(initialValue: GroupActivityStore(
+                service: FirestoreGroupActivityService(memberID: { state.currentUser?.id ?? "mock-member" })
+            ))
+        }
     }
 
     var body: some Scene {
