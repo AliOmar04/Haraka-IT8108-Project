@@ -57,4 +57,5 @@ struct CoachTabView: View {
 #Preview {
     CoachTabView()
         .environment(AppState())
+        .environment(CoachStore())
 }

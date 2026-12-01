@@ -96,7 +96,7 @@ final class CoachStore {
         for workout in clientWorkouts where !workout.isReviewed {
             guard let client = client(id: workout.clientID) else { continue }
             if let exercise = workout.formVideoExercise {
-                videoReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: exercise))
+                videoReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: exercise, hasFormVideo: true))
             } else {
                 otherReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: workout.workout.name))
             }

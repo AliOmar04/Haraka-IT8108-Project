@@ -239,6 +239,8 @@ struct AttentionItem: Identifiable, Hashable, Sendable {
     var kind: Kind
     /// For reviews: the exercise with a form-check video, or the workout name.
     var detail: String
+    /// For reviews: the client uploaded a form-check video (`detail` is then the exercise).
+    var hasFormVideo = false
 
     var id: String {
         switch kind {

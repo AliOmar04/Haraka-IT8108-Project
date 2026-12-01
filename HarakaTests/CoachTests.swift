@@ -147,6 +147,9 @@ struct CoachStoreTests {
 
         #expect(items.map(\.client.name) == ["Fatima K.", "Omar B.", "Hassan A.", "Yusuf M."])
         #expect(items[0].detail == "Goblet squat")
+        #expect(items[0].hasFormVideo)
+        #expect(items[3].detail == "Full Body A")
+        #expect(!items[3].hasFormVideo)
         #expect(items[1].kind == .missedWorkouts(3))
         #expect(items[2].kind == .aiPlan)
     }
