@@ -11,6 +11,11 @@ import SwiftUI
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
 
+    init() {
+        // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
+        FirebaseSetup.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
