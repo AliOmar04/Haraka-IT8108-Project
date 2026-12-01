@@ -76,6 +76,16 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Ratings, e.g. a host's 4.8 (always filled, so it can sit inside text).
     case rating = "star.fill"
 
+    // MARK: Friend challenges (Active minutes uses `duration`, Workouts uses `train`)
+
+    case steps = "shoeprints.fill"
+    /// An invitation waiting for an answer.
+    case invitation = "envelope"
+    /// Something suggested for the member.
+    case suggestion = "sparkles"
+    /// Send encouragement.
+    case cheer = "hands.clap"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.

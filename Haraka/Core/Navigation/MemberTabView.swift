@@ -94,6 +94,7 @@ private struct QuickLogButton: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(ChallengeStore())
 }
 
 #Preview("Member — RTL") {
@@ -101,5 +102,6 @@ private struct QuickLogButton: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(ChallengeStore())
         .environment(\.layoutDirection, .rightToLeft)
 }
