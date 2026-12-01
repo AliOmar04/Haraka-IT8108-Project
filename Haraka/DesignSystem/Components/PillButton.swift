@@ -30,7 +30,9 @@ struct PillButton: View {
     }
 }
 
-private struct PillButtonStyle: ButtonStyle {
+/// The pill look on its own, for a `NavigationLink` that should look like a `PillButton`
+/// (e.g. a "Review" pill that opens a screen): `.buttonStyle(PillButtonStyle(style: .neutral))`.
+struct PillButtonStyle: ButtonStyle {
     let style: PillButton.Style
 
     func makeBody(configuration: Configuration) -> some View {

@@ -1,0 +1,45 @@
+import SwiftUI
+
+/// Screens pushed inside the coach's Clients and Programs tabs (Feature 13), plus the screens of
+/// other features they link to. Each tab root registers these once with `coachDestinations()`.
+enum CoachRoute: Hashable {
+    /// Screen 13.3 Client Workout Review.
+    case workoutReview(ClientWorkout.ID)
+    /// The coach's program library (the Programs tab, also reachable from "My programs").
+    case programs
+    /// Screen 13.2 Program Builder for an existing program, optionally opened on a given week.
+    case program(CoachProgram.ID, week: Int = 0)
+    /// Screen 13.2 Program Builder for a new program.
+    case newProgram
+    /// Screen 2.2 AI Weekly Plan (Feature 2) for a client's AI plan.
+    case aiPlan(clientName: String)
+    /// Screen 12.2 chat with a client (Feature 12).
+    case chat(clientName: String)
+
+    @ViewBuilder
+    var screen: some View {
+        switch self {
+        case .workoutReview(let workoutID):
+            ClientWorkoutReviewView(workoutID: workoutID)
+        case .programs:
+            ProgramLibraryView()
+        case .program(let programID, let week):
+            ProgramBuilderView(programID: programID, week: week)
+        case .newProgram:
+            ProgramBuilderView(programID: nil)
+        case .aiPlan(let clientName):
+            PlaceholderScreen(title: "\(clientName)", screen: "2.2 AI Weekly Plan", feature: "F2", owner: "Naser")
+        case .chat(let clientName):
+            PlaceholderScreen(title: "\(clientName)", screen: "12.2 Group Chat", feature: "F12", owner: "Khalid")
+        }
+    }
+}
+
+extension View {
+    /// Registers the coach's pushed screens. Apply once, on a tab's root view.
+    func coachDestinations() -> some View {
+        navigationDestination(for: CoachRoute.self) { route in
+            route.screen
+        }
+    }
+}

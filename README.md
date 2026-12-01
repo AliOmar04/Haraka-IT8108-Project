@@ -16,7 +16,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 30 Nov 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 1 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
@@ -26,8 +26,8 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 0 / 8 | 0% | – |
-| Tariq Ahmed Guthyan | F13, F14, F15 | 0 / 9 | 0% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **5 / 44** | **11%** | |
+| Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| **Team** | 15 features | **8 / 44** | **18%** | |
 
 ★ = advanced feature.
 
@@ -83,11 +83,11 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** everything. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
 
-### Tariq Ahmed Guthyan: F13, F14, F15 (0 / 9)
+### Tariq Ahmed Guthyan: F13, F14, F15 (3 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard · 13.2 Program Builder · 13.3 Client Workout Review | ⬜ 0 / 3 |
+| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 | F14 Find & Book an Expert | 14.1 Find an Expert · 14.2 Expert Profile · 14.3 Book Session | ⬜ 0 / 3 |
 | F15 Admin Moderation & Expert Verification | 15.1 Admin Overview · 15.2 Review Report · 15.3 Expert Verification | ⬜ 0 / 3 |
 
@@ -97,8 +97,12 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 - App state and routing: `AppState`, `RootView`, the `SessionService` protocol with a mock, and the debug role picker.
 - Navigation: a tab bar for each of the four roles, each tab with its own navigation stack, the custom `HarakaTabBar`, the Quick Log sheet, and a placeholder screen for every tab.
 - Tests: unit tests for role routing and UI tests for tab navigation.
+- Fixed a flaky UI test: signing in now waits up to 15 seconds for the role picker, because the first launch on a fresh Simulator can be slow.
+- `PillButtonStyle` is now shared, so other buttons can use the pill look.
 
-**Left:** all feature screens for F13–F15. The Train Hub's "Work with a coach or advisor" card already links to a placeholder for 14.1. F13's client review can read completed workouts from `WorkoutStore`.
+**Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). All on sample data in `CoachStore`, with unit tests (`CoachTests`) and UI tests.
+
+**Left:** F14 and F15, and saving F13's programs and feedback to Firebase. The Train Hub's "Work with a coach or advisor" card already links to a placeholder for 14.1. F13's "Message" button links to F12's chat placeholder, and AI-plan tasks link to F2's 2.2 placeholder.
 
 ## Design decisions
 
@@ -118,3 +122,12 @@ The Design Document allows the design to evolve as long as every change is docum
 | Workout Summary "Done" (4.3) | "Done" in the top bar and "Save Workout" at the bottom | "Save Workout" only | "Done" sat exactly where "End" is on the previous screen, so tapping End twice saved the workout before it could be rated. One primary action per screen |
 | Nearby map (5.1) | Map zoomed into one neighbourhood, with filter chips and a search bar above it | The map starts on central Manama and zooms to fit the matching activities when a filter is chosen. The filter chips float over the map in Liquid Glass | Zoomed out to all of Bahrain, pins a few hundred metres apart overlap and can't be tapped. The chips are controls floating over content, so they use the navigation material |
 | Activity host (5.2) | "Verified coach · 4.8 ★" | Same for coaches. Members who host show "Member", and only verified coaches link to a profile (Feature 14) | The Design Document allows members as well as coaches to host activities |
+| Coach Dashboard numbers (13.1) | Fixed numbers in the mockup | Active clients, To review and Sessions today are counted from the coach's sample data, and change as the coach reviews workouts | The numbers stay true to what the screen lists |
+| Coach name and role (13.1) | Small line under the "Clients" title | The iOS 26 navigation subtitle ("Fitness Coach · Coach …") | The system subtitle sits in the navigation bar, matches the rest of iOS and scales with Dynamic Type |
+| Session Join (13.1) | "Join" opens the video call | "Join" shows "Video sessions are coming soon" | The app has no video calls yet |
+| New week (13.2) | "+ Add week" adds an empty week | A new week starts as a copy of the last one, which the coach then edits | Most programs repeat a week with small changes, so a copy saves typing |
+| Exercises (13.2) | Free-text exercise names | Exercises are picked from the same searchable library as the Train Hub (Feature 4) | Coach programs and member workouts then use the same exercise names and form tips |
+| Heart-rate chart (13.3) | A chart of the client's heart rate with a "This week" caption | A Swift Charts line of sample heart-rate data, labelled with the session's average bpm | Real heart rate needs HealthKit and an Apple Watch. The chart covers one workout, so the average is more useful than "This week" |
+| Form-check video (13.3) | A playable video of the client's set | A card naming the recorded exercise, with "Video playback is coming soon" | The app can't record or upload video yet |
+| Send Feedback (13.3) | Sends feedback to the client | Saves the feedback with the workout and marks it reviewed; the client isn't notified yet | Notifications need Firebase |
+| Feedback keyboard (13.3) | Not shown | A Done button above the keyboard | The feedback field takes several lines, so Return adds a line. Done puts the keyboard away so Send can be reached |
