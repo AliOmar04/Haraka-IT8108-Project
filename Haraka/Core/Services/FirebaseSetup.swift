@@ -30,14 +30,14 @@ enum FirebaseSetup {
 
         do {
             let checkedAt = Date.now
-            try await withTimeout(timeout) {
+            try await withDeadline(timeout) {
                 try await ping.setData(["checkedAt": Timestamp(date: checkedAt)])
             }
-            let snapshot = try await withTimeout(timeout) {
+            let snapshot = try await withDeadline(timeout) {
                 try await ping.getDocument(source: .server)
             }
             return snapshot.exists ? .connected : .failed("The check document was not found.")
-        } catch is TimeoutError {
+        } catch is DeadlineError {
             return .failed("No answer from Firebase. Check the internet connection.")
         } catch {
             return .failed(error.localizedDescription)
@@ -47,24 +47,5 @@ enum FirebaseSetup {
     enum ConnectionResult: Equatable {
         case connected
         case failed(String)
-    }
-
-    private struct TimeoutError: Error {}
-
-    /// Runs `operation`, or throws `TimeoutError` if it takes longer than `limit`.
-    private static func withTimeout<T: Sendable>(
-        _ limit: Duration,
-        _ operation: @escaping @Sendable () async throws -> T
-    ) async throws -> T {
-        try await withThrowingTaskGroup(of: T.self) { group in
-            group.addTask { try await operation() }
-            group.addTask {
-                try await Task.sleep(for: limit)
-                throw TimeoutError()
-            }
-            defer { group.cancelAll() }
-            // The first task to finish wins: the result, or the timeout error.
-            return try await group.next()!
-        }
     }
 }

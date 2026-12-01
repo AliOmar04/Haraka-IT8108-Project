@@ -51,6 +51,11 @@ struct NearbyActivitiesView: View {
                     .screenMargins()
                     .padding(.bottom, tabBarHeight + Spacing.small)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if store.didFailToLoad {
+                loadFailedCard
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.bottom, tabBarHeight + Spacing.small)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -81,6 +86,24 @@ struct NearbyActivitiesView: View {
         }
         .task {
             await locator.requestLocation()
+        }
+    }
+
+    /// Shown instead of the pins when the activities couldn't be loaded (for example no internet).
+    private var loadFailedCard: some View {
+        HarakaCard {
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                Text("Couldn't load activities")
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                Text("Check your internet connection and try again.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+                PillButton("Try Again") {
+                    Task { await store.load() }
+                }
+                .accessibilityIdentifier("activity.retry")
+            }
         }
     }
 
