@@ -42,6 +42,13 @@ struct ChallengesView: View {
         .onChange(of: workoutStore.history.count) {
             Task { await store.recordActivity(workoutStore.history) }
         }
+        // A challenge just created or accepted counts workouts already saved today.
+        // Recording the same scores again changes nothing, so this doesn't loop.
+        .onChange(of: store.challenges) {
+            // An empty history that simply hasn't loaded yet must not overwrite scores.
+            guard workoutStore.hasLoaded else { return }
+            Task { await store.recordActivity(workoutStore.history) }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -325,8 +332,9 @@ private struct ChallengeCard: View {
 
     private var summary: String {
         let now = store.now
+        // The badge already says when it starts.
         if challenge.phase(at: now) == .upcoming {
-            return ChallengeFormat.timeLeft(challenge, now: now)
+            return String(localized: "Waiting to start · \(challenge.durationDays) days")
         }
         if challenge.kind.isTeam {
             let met = challenge.teamDaysMet(at: now)

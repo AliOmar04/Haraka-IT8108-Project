@@ -234,6 +234,31 @@ struct ChallengeStoreTests {
         #expect(updated.participant(id: "ali")?.total == 4_440)
     }
 
+    @Test func invitingAGroupInvitesItsMembers() async throws {
+        let store = await Fixture.store()
+        var draft = ChallengeDraft()
+        draft.name = "Group walk"
+        draft.groupID = "morning-runners"
+
+        let created = try await store.create(draft)
+
+        #expect(created.pendingParticipants.map(\.id) == ["mohammed", "fatima"])
+        #expect(created.invitedGroupName == "Morning Runners")
+    }
+
+    @Test func aHabitChallengeKeepsItsDailyGoal() async throws {
+        let store = await Fixture.store()
+        var draft = ChallengeDraft()
+        draft.name = "Hydrate"
+        draft.kind = .habit
+        draft.habitGoal = "  8 glasses  "
+        draft.friendIDs = ["ali"]
+
+        let created = try await store.create(draft)
+
+        #expect(created.habitGoal == "8 glasses")
+    }
+
     @Test func loggingStepsReplacesTodaysTotal() async throws {
         let store = await Fixture.store()
         var draft = ChallengeDraft()
@@ -308,6 +333,12 @@ struct ChallengeFormatTests {
         #expect(text.contains("#2"))
         #expect(text.contains(4_680.formatted()))
         #expect(text.hasSuffix("behind Khalid"))
+    }
+
+    @Test func typedStepsIgnoreSeparatorsAndAcceptArabicDigits() {
+        #expect(ChallengeFormat.steps(from: "9,000") == 9_000)
+        #expect(ChallengeFormat.steps(from: "٩٠٠٠") == 9_000)
+        #expect(ChallengeFormat.steps(from: "") == nil)
     }
 
     @Test func titlesFollowTheMockups() {

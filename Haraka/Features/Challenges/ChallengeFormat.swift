@@ -27,6 +27,14 @@ enum ChallengeFormat {
         }
     }
 
+    /// The number typed into "Today's steps". Ignores separators such as "9,000" and accepts
+    /// Arabic digits; `nil` if there are no digits at all.
+    static func steps(from text: String) -> Int? {
+        let digits = text.compactMap(\.wholeNumberValue).prefix(7)
+        guard !digits.isEmpty else { return nil }
+        return digits.reduce(0) { $0 * 10 + $1 }
+    }
+
     /// "Weekly" for seven days, otherwise "14 days".
     static func length(_ challenge: Challenge) -> String {
         challenge.durationDays == 7

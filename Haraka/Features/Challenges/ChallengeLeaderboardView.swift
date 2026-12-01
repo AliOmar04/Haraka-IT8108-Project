@@ -94,6 +94,10 @@ struct ChallengeLeaderboardView: View {
                 .accessibilityIdentifier("leaderboard.chat")
             }
         }
+        // A rank message left unread must not reappear on a later visit.
+        .onDisappear {
+            if store.rankChange?.challengeID == challengeID { store.clearRankChange() }
+        }
         // Listens for new scores only while this screen is showing.
         .task { await store.observe(challengeID) }
         // Each toast hides itself after a few seconds.
@@ -113,7 +117,7 @@ struct ChallengeLeaderboardView: View {
             TextField("Steps", text: $stepsText)
                 .keyboardType(.numberPad)
             Button("Save") {
-                if let steps = Int(stepsText) {
+                if let steps = ChallengeFormat.steps(from: stepsText) {
                     log(steps, in: challenge)
                 }
             }
@@ -186,7 +190,8 @@ struct ChallengeLeaderboardView: View {
     private func details(_ challenge: Challenge) -> String {
         let stakes = challenge.stakes.map { String(localized: "Stakes: \($0)") }
         let group = challenge.invitedGroupName.map { String(localized: "\($0) invited") }
-        return [ChallengeFormat.ends(challenge, now: store.now), stakes, group]
+        let goal = challenge.habitGoal.map { String(localized: "Daily goal: \($0)") }
+        return [goal, ChallengeFormat.ends(challenge, now: store.now), stakes, group]
             .compactMap { $0 }
             .joined(separator: " · ")
     }
@@ -198,7 +203,8 @@ struct ChallengeLeaderboardView: View {
             VStack(spacing: 0) {
                 ForEach(standings) { standing in
                     row(
-                        rank: standing.rank.formatted(),
+                        // Team challenges are won together, so they show no rank.
+                        rank: challenge.kind.isTeam ? nil : standing.rank.formatted(),
                         name: standing.participant.name,
                         value: standing.score.formatted(),
                         spokenValue: ChallengeFormat.score(standing.score, challenge.kind),
@@ -208,7 +214,7 @@ struct ChallengeLeaderboardView: View {
                 }
                 ForEach(challenge.pendingParticipants) { participant in
                     row(
-                        rank: "–",
+                        rank: challenge.kind.isTeam ? nil : "–",
                         name: participant.name,
                         value: String(localized: "Invited"),
                         spokenValue: String(localized: "Invited"),
@@ -221,14 +227,17 @@ struct ChallengeLeaderboardView: View {
         }
     }
 
-    private func row(rank: String, name: String, value: String, spokenValue: String, isMe: Bool) -> some View {
+    private func row(rank: String?, name: String, value: String, spokenValue: String, isMe: Bool) -> some View {
         let shownName = isMe ? String(localized: "You") : name
+        let spoken = [rank, shownName, spokenValue].compactMap { $0 }.joined(separator: ", ")
 
         return HStack(spacing: Spacing.cardGap) {
-            Text(verbatim: rank)
-                .font(.haraka.headline)
-                .monospacedDigit()
-                .frame(minWidth: 24, alignment: .leading)
+            if let rank {
+                Text(verbatim: rank)
+                    .font(.haraka.headline)
+                    .monospacedDigit()
+                    .frame(minWidth: 24, alignment: .leading)
+            }
             AvatarCircle()
             Text(verbatim: shownName)
                 .font(isMe ? .haraka.headline : .haraka.body)
@@ -242,7 +251,7 @@ struct ChallengeLeaderboardView: View {
         .padding(.vertical, Spacing.small)
         .background(isMe ? Color.igniteTint : Color.clear)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(rank), \(shownName), \(spokenValue)"))
+        .accessibilityLabel(Text(verbatim: spoken))
         .accessibilityIdentifier(isMe ? "leaderboard.row.me" : "leaderboard.row")
     }
 
@@ -260,6 +269,7 @@ struct ChallengeLeaderboardView: View {
                 try await store.sendCheer(to: challenge)
                 didSendCheer = true
                 isShowingCheerToast = true
+                AccessibilityNotification.Announcement(String(localized: "Cheer sent to everyone")).post()
             } catch {
                 didFailToCheer = true
             }

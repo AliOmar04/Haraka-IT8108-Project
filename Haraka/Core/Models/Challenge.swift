@@ -222,6 +222,8 @@ struct ChallengeDraft: Equatable, Sendable {
     var friendIDs: Set<Friend.ID> = []
     var groupID: FriendGroup.ID?
     var stakes = ""
+    /// Only used for habit challenges, e.g. "8 glasses daily".
+    var habitGoal = ""
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 

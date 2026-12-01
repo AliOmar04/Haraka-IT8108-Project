@@ -38,10 +38,14 @@ final class MockChallengeService: ChallengeService {
     func create(_ draft: ChallengeDraft) async throws -> Challenge {
         guard draft.isValid else { throw ChallengeError.invalidDraft }
 
+        // Friends picked one by one, plus the members of an invited group.
+        let groupMembers = draft.groupID.flatMap { SampleChallenges.groupMembers[$0] } ?? []
+        let invitedIDs = draft.friendIDs.union(groupMembers)
         let invited = SampleChallenges.friends
-            .filter { draft.friendIDs.contains($0.id) }
+            .filter { invitedIDs.contains($0.id) }
             .map { ChallengeParticipant(id: $0.id, name: $0.name, hasAccepted: false) }
         let stakes = draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let habitGoal = draft.habitGoal.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let challenge = Challenge(
             id: UUID().uuidString,
@@ -50,7 +54,7 @@ final class MockChallengeService: ChallengeService {
             startDate: calendar.startOfDay(for: now()),
             durationDays: draft.duration.rawValue,
             stakes: stakes.isEmpty ? nil : stakes,
-            habitGoal: nil,
+            habitGoal: draft.kind == .habit && !habitGoal.isEmpty ? habitGoal : nil,
             hostName: member.name,
             invitedGroupName: SampleChallenges.groups.first { $0.id == draft.groupID }?.name,
             participants: [ChallengeParticipant(id: member.id, name: member.name)] + invited
@@ -159,6 +163,11 @@ enum SampleChallenges {
 
     static let groups = [
         FriendGroup(id: "morning-runners", name: "Morning Runners", memberCount: 1_240),
+    ]
+
+    /// The friends who are in each group (the rest of its members aren't modelled).
+    static let groupMembers: [FriendGroup.ID: [Friend.ID]] = [
+        "morning-runners": ["mohammed", "fatima"],
     ]
 
     /// Dates are relative to `now`, so the sample data never goes stale.

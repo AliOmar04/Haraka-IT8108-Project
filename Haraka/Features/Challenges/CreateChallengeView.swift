@@ -33,6 +33,10 @@ struct CreateChallengeView: View {
                     label("Challenge type")
                     typeTiles
 
+                    if draft.kind == .habit {
+                        field("Daily goal (optional)", prompt: "8 glasses daily", text: $draft.habitGoal, identifier: "create.habitGoal")
+                    }
+
                     label("Duration")
                     Picker("Duration", selection: $draft.duration) {
                         ForEach(ChallengeDuration.allCases) { duration in

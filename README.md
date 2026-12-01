@@ -124,5 +124,9 @@ The Design Document allows the design to evolve as long as every change is docum
 | Logging steps and habits (10.3) | No button | "Log Today's Steps" and "I Did It Today" on the leaderboard | Nothing in the app measures steps or a challenge habit yet, so without this those challenges could never progress |
 | Invite selection (10.2) | Grey tick beside selected friends | A filled tick when selected, an empty circle when not | The choice doesn't rely on colour alone |
 | Community `+` (10.1) | Round `+` beside the title | `+` in the navigation bar | The standard iOS place for it with a large title |
+| Challenge chat on create (10.2) | Creating a challenge opens its group chat | The sheet closes and the challenge is listed | The chat is Feature 12, which isn't built yet |
+| Habit goal (10.2) | No goal field | Habit challenges have an optional "Daily goal" field, shown on the leaderboard | Otherwise nobody knows what "I Did It Today" means |
+| Invitations list (10.1) | One invitation with an orange Accept | Each invitation in the Invites list has its own orange Accept | Every invitation is answered where it is, as on the Active list |
+| Suggested challenge (10.1) | "10K steps weekend" | Opens a filled-in 3-day Steps challenge that starts today | Challenges start on the day they are created; there is no step target yet |
 | Rank changes (10.3) | "Rank-change notifications" | A message on the leaderboard while it is open | Push notifications need Firebase Cloud Messaging |
 | Send a Cheer icon (10.3) | Heart | Clapping hands | The app uses one symbol per meaning, and the heart already means Mind |
