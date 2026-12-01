@@ -25,9 +25,9 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
-| Khalid Albuainain | F10, F11, F12 ★ | 0 / 8 | 0% | – |
+| Khalid Albuainain | F10, F11, F12 ★ | 3 / 8 | 38% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **8 / 44** | **18%** | |
+| **Team** | 15 features | **11 / 44** | **25%** | |
 
 ★ = advanced feature.
 
@@ -73,15 +73,15 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** everything. F9 can award badges from saved workouts (`WorkoutStore.history`) and personal records.
 
-### Khalid Albuainain: F10, F11, F12 ★ (0 / 8)
+### Khalid Albuainain: F10, F11, F12 ★ (3 / 8)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F10 Friend Challenges | 10.1 Challenges · 10.2 Create Challenge · 10.3 Challenge Leaderboard | 🟡 0 / 3 (sample data; built with no warnings and tests passing on iPhone and iPad; not yet merged) |
+| F10 Friend Challenges | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 | F11 Community Groups & Progress Feed | 11.1 Community Feed · 11.2 Group Page · 11.3 Create Post | ⬜ 0 / 3 |
 | F12 Real-time Group Chat ★ | 12.1 Messages · 12.2 Group Chat | ⬜ 0 / 2 |
 
-**Left:** merge F10; then F11 and F12. F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button opens a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
+**Left:** F11 and F12. F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button opens a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
 
 ### Tariq Ahmed Guthyan: F13, F14, F15 (3 / 9)
 
