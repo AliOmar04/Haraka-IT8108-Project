@@ -76,6 +76,29 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Ratings, e.g. a host's 4.8 (always filled, so it can sit inside text).
     case rating = "star.fill"
 
+    // MARK: Friend challenges (Steps uses `outdoorRun`, Active minutes `duration`, Workouts `train`)
+
+    /// An invitation waiting for an answer.
+    case invitation = "envelope"
+    /// Send encouragement.
+    case cheer = "hands.clap"
+
+    // MARK: Coaching (Feature 13)
+
+    /// Items for the coach to review (workouts, AI plans).
+    case review = "doc.text"
+    /// Video: online sessions and form-check videos.
+    case video = "video"
+    /// Haraka AI (Feature 2), e.g. an AI plan waiting for the coach's approval.
+    case aiPlan = "sparkles"
+    /// The "…" menu on a row.
+    case more = "ellipsis"
+    case edit = "pencil"
+    case moveUp = "arrow.up"
+    case moveDown = "arrow.down"
+    /// Swap an exercise for another one.
+    case swap = "arrow.triangle.2.circlepath"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.
