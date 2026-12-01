@@ -71,7 +71,7 @@ struct ActivityHost: Hashable, Sendable, Codable {
 
 /// A group walk, run, ride or class that members can join (Screens 5.1 and 5.2).
 struct GroupActivity: Identifiable, Hashable, Sendable, Codable {
-    let id: String
+    var id: String
     var title: String
     /// Area name shown after the title, e.g. "Bahrain Bay".
     var place: String

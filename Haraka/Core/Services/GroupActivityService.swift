@@ -17,7 +17,7 @@ protocol GroupActivityService {
     func leave(_ activityID: GroupActivity.ID) async throws -> GroupActivity
 }
 
-enum GroupActivityError: Error, Equatable {
+nonisolated enum GroupActivityError: Error, Equatable {
     case notFound
     case full
 }

@@ -35,6 +35,11 @@ struct DevLauncherView: View {
         }
         .background(.appBackground)
         .task {
+            // UI tests (`-sampleData`) must not touch the real database.
+            if FirebaseSetup.usesSampleData {
+                firebase = .sampleData
+                return
+            }
             // Shows whether the app can reach the team's Firebase project.
             switch await FirebaseSetup.checkConnection() {
             case .connected: firebase = .connected
@@ -46,12 +51,14 @@ struct DevLauncherView: View {
     /// Whether the app can reach Firebase, shown at the bottom of the launcher.
     private enum FirebaseStatus {
         case checking
+        case sampleData
         case connected
         case failed(String)
 
         var message: String {
             switch self {
             case .checking: "Firebase: checking…"
+            case .sampleData: "Firebase: off (sample data)"
             case .connected: "Firebase: connected ✓"
             case .failed(let reason): "Firebase: not connected — \(reason)"
             }
