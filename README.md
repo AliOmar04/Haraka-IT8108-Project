@@ -23,7 +23,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
 | Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
-| Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts |
+| Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 3 / 8 | 38% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
@@ -37,7 +37,9 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 |---|---|---|
 | Xcode project, design system, role-based tab bars, tests (the foundation every feature is built on) | Tariq | ✅ Done |
 | Liquid Glass tab bar, dark mode, iPad support and adaptive layouts (`AdaptiveColumns`, `CardGrid`), `StatTile`, `SecondaryButton` | Mohammed | ✅ Done |
-| Set up Firebase (Auth + Firestore) for the whole app. Needed by every feature and by F5 and F12 for real-time updates | **Needs an owner** (probably Naser, with F1 sign-in) | ⬜ Not started |
+| Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
+| Firebase Auth (real sign-in), tied to F1 | Naser | ⬜ Not started |
+| Firestore security rules (the test rules expire on 15 Jan 2027) | Mohammed | ⬜ Not started |
 | Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
@@ -61,7 +63,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session | 🟡 2 / 3 (sample data; 5.3 needs Firebase for real-time updates) |
 | F6 Wellness Goals & Habits | 6.1 Habits · 6.2 New Goal | ⬜ 0 / 2 |
 
-**Left:** F5's 5.3 Live Group Session (real-time positions, leaderboard and chat ticker; needs Firebase), F6, and saving workouts and joins to Firebase.
+**Left:** F5's 5.3 Live Group Session (real-time positions, leaderboard and chat ticker, now possible with Firebase set up), F6, and saving workouts and joins to Firestore.
 
 ### Ali Salem: F7, F8, F9 (0 / 9)
 
@@ -103,6 +105,17 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 **Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). All on sample data in `CoachStore`, with unit tests (`CoachTests`) and UI tests.
 
 **Left:** F14 and F15, and saving F13's programs and feedback to Firebase. The Train Hub's "Work with a coach or advisor" card already links to a placeholder for 14.1. F13's "Message" button links to F12's chat placeholder, and AI-plan tasks link to F2's 2.2 placeholder.
+
+## Firebase
+
+The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firestore, free Spark plan).
+
+- **Package:** the Firebase iOS SDK (`firebase-ios-sdk`, version 13.2.0, products `FirebaseCore` and `FirebaseFirestore`), added with Swift Package Manager. It is the only outside library in the app. Xcode downloads it the first time you build, so the first build is slower.
+- **Config:** `Haraka/GoogleService-Info.plist` holds the project settings. `HarakaApp` calls `FirebaseSetup.configure()` once when the app starts.
+- **Check it works:** in a Debug build the role picker shows **Firebase: connected ✓** at the bottom. It writes one small document (`_health/ping`) and reads it back from the server.
+- **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
+- **Rules:** the database is in test mode, which lets anyone with the project read and write. The date in the rule was moved to **15 Jan 2027**. Real rules come when sign-in (F1) exists. Don't change the rules in the console without telling Mohammed.
+- **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine because the repository is private.
 
 ## Design decisions
 
