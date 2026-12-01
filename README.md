@@ -25,9 +25,9 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
-| Khalid Albuainain | F10, F11, F12 ★ | 0 / 8 | 0% | – |
+| Khalid Albuainain | F10, F11, F12 ★ | 3 / 8 | 38% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **8 / 44** | **18%** | |
+| **Team** | 15 features | **11 / 44** | **25%** | |
 
 ★ = advanced feature.
 
@@ -73,15 +73,15 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** everything. F9 can award badges from saved workouts (`WorkoutStore.history`) and personal records.
 
-### Khalid Albuainain: F10, F11, F12 ★ (0 / 8)
+### Khalid Albuainain: F10, F11, F12 ★ (3 / 8)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F10 Friend Challenges | 10.1 Challenges · 10.2 Create Challenge · 10.3 Challenge Leaderboard | ⬜ 0 / 3 |
+| F10 Friend Challenges | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 | F11 Community Groups & Progress Feed | 11.1 Community Feed · 11.2 Group Page · 11.3 Create Post | ⬜ 0 / 3 |
 | F12 Real-time Group Chat ★ | 12.1 Messages · 12.2 Group Chat | ⬜ 0 / 2 |
 
-**Left:** everything. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
+**Left:** F11 and F12. F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button opens a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
 
 ### Tariq Ahmed Guthyan: F13, F14, F15 (3 / 9)
 
@@ -122,6 +122,18 @@ The Design Document allows the design to evolve as long as every change is docum
 | Workout Summary "Done" (4.3) | "Done" in the top bar and "Save Workout" at the bottom | "Save Workout" only | "Done" sat exactly where "End" is on the previous screen, so tapping End twice saved the workout before it could be rated. One primary action per screen |
 | Nearby map (5.1) | Map zoomed into one neighbourhood, with filter chips and a search bar above it | The map starts on central Manama and zooms to fit the matching activities when a filter is chosen. The filter chips float over the map in Liquid Glass | Zoomed out to all of Bahrain, pins a few hundred metres apart overlap and can't be tapped. The chips are controls floating over content, so they use the navigation material |
 | Activity host (5.2) | "Verified coach · 4.8 ★" | Same for coaches. Members who host show "Member", and only verified coaches link to a profile (Feature 14) | The Design Document allows members as well as coaches to host activities |
+| New Challenge "Create" (10.2) | "Create" in the top bar and "Create Challenge" at the bottom | "Create Challenge" only | The two did the same thing. One primary action per screen |
+| Inviting a group (10.2) | Group row with a chevron | The group row is ticked like a friend | The whole group is invited, so there is no further screen to open |
+| Challenge scores (10.3) | Live steps from everyone's phones | Friends and their scores are sample data: invited friends "accept" a few seconds after the leaderboard opens, and one step update arrives in the Steps Battle. The member's saved workouts count in Workouts and Active minutes challenges | Live data needs Firebase and HealthKit. The service protocol already streams updates, so a Firestore listener can replace the sample |
+| Logging steps and habits (10.3) | No button | "Log Today's Steps" and "I Did It Today" on the leaderboard | Nothing in the app measures steps or a challenge habit yet, so without this those challenges could never progress |
+| Invite selection (10.2) | Grey tick beside selected friends | A filled tick when selected, an empty circle when not | The choice doesn't rely on colour alone |
+| Community `+` (10.1) | Round `+` beside the title | `+` in the navigation bar | The standard iOS place for it with a large title |
+| Challenge chat on create (10.2) | Creating a challenge opens its group chat | The sheet closes and the challenge is listed | The chat is Feature 12, which isn't built yet |
+| Habit goal (10.2) | No goal field | Habit challenges have an optional "Daily goal" field, shown on the leaderboard | Otherwise nobody knows what "I Did It Today" means |
+| Invitations list (10.1) | One invitation with an orange Accept | Each invitation in the Invites list has its own orange Accept | Every invitation is answered where it is, as on the Active list |
+| Suggested challenge (10.1) | "10K steps weekend" | Opens a filled-in 3-day Steps challenge that starts today | Challenges start on the day they are created; there is no step target yet |
+| Rank changes (10.3) | "Rank-change notifications" | A message on the leaderboard while it is open | Push notifications need Firebase Cloud Messaging |
+| Send a Cheer icon (10.3) | Heart | Clapping hands | The app uses one symbol per meaning, and the heart already means Mind |
 | Coach Dashboard numbers (13.1) | Fixed numbers in the mockup | Active clients, To review and Sessions today are counted from the coach's sample data, and change as the coach reviews workouts | The numbers stay true to what the screen lists |
 | Coach name and role (13.1) | Small line under the "Clients" title | The iOS 26 navigation subtitle ("Fitness Coach · Coach …") | The system subtitle sits in the navigation bar, matches the rest of iOS and scales with Dynamic Type |
 | Session Join (13.1) | "Join" opens the video call | "Join" shows "Video sessions are coming soon" | The app has no video calls yet |

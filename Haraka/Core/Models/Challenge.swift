@@ -1,0 +1,233 @@
+import Foundation
+
+// Friend challenge models (Feature 10 · Friend Challenges). Plain value types, `Codable` so they
+// can be stored in Firestore later without changes.
+
+/// What a challenge measures, matching the type tiles on Screen 10.2.
+enum ChallengeKind: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case steps
+    case activeMinutes
+    case workouts
+    /// A team streak: everyone works towards the same daily habit.
+    case habit
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .steps: "Steps"
+        case .activeMinutes: "Active minutes"
+        case .workouts: "Workouts"
+        case .habit: "Habit"
+        }
+    }
+
+    /// One line under the type tile: how you win.
+    var subtitle: LocalizedStringResource {
+        switch self {
+        case .steps: "Most steps wins"
+        case .activeMinutes: "Most minutes"
+        case .workouts: "Most sessions"
+        case .habit: "Team streak"
+        }
+    }
+
+    var symbol: AppSymbol {
+        switch self {
+        case .steps: .outdoorRun
+        case .activeMinutes: .duration
+        case .workouts: .train
+        case .habit: .water
+        }
+    }
+
+    /// Team challenges are won together, so they show no rank.
+    var isTeam: Bool { self == .habit }
+
+    /// Whether the member's score comes from the workouts they save (Feature 4).
+    var countsWorkouts: Bool { self == .workouts || self == .activeMinutes }
+}
+
+/// The lengths on the Duration control (Screen 10.2).
+enum ChallengeDuration: Int, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case threeDays = 3
+    case week = 7
+    case twoWeeks = 14
+    case month = 30
+
+    var id: Self { self }
+}
+
+/// A friend who can be invited. Level and average steps help create fair challenges.
+struct Friend: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var name: String
+    var level: Int
+    var averageDailySteps: Int
+}
+
+/// A community group that can be invited as a whole (Feature 11 owns the group pages).
+struct FriendGroup: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var name: String
+    var memberCount: Int
+}
+
+/// Someone in a challenge, with what they scored on each day of it.
+struct ChallengeParticipant: Identifiable, Hashable, Sendable, Codable {
+    /// The user's identifier.
+    let id: String
+    var name: String
+    /// `false` while the invitation is waiting for an answer.
+    var hasAccepted = true
+    /// Index 0 is the first day. Habit challenges use 1 (goal met) or 0.
+    var dailyScores: [Int] = []
+
+    var total: Int { dailyScores.reduce(0, +) }
+
+    func score(onDay index: Int) -> Int {
+        dailyScores.indices.contains(index) ? dailyScores[index] : 0
+    }
+}
+
+/// Where a challenge is in time.
+enum ChallengePhase: Hashable, Sendable {
+    case upcoming
+    case active
+    case ended
+}
+
+/// Which totals the leaderboard ranks (the Today / Overall control on Screen 10.3).
+enum LeaderboardScope: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case today
+    case overall
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .today: "Today"
+        case .overall: "Overall"
+        }
+    }
+}
+
+/// One leaderboard row.
+struct Standing: Identifiable, Hashable, Sendable {
+    var participant: ChallengeParticipant
+    var score: Int
+    /// 1-based. Equal scores share a rank (1, 2, 2, 4).
+    var rank: Int
+
+    var id: String { participant.id }
+}
+
+/// A challenge between friends (Screens 10.1 and 10.3).
+struct Challenge: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var name: String
+    var kind: ChallengeKind
+    /// Midnight at the start of the first day.
+    var startDate: Date
+    var durationDays: Int
+    /// Optional friendly reward, e.g. "Loser buys karak".
+    var stakes: String?
+    /// The daily goal of a habit challenge, e.g. "8 glasses daily".
+    var habitGoal: String?
+    var hostName: String
+    var invitedGroupName: String?
+    var participants: [ChallengeParticipant]
+
+    /// The last moment of the last day.
+    func endDate(calendar: Calendar = .current) -> Date {
+        let dayAfter = calendar.date(byAdding: .day, value: durationDays, to: startDate) ?? startDate
+        return dayAfter.addingTimeInterval(-1)
+    }
+
+    func phase(at now: Date, calendar: Calendar = .current) -> ChallengePhase {
+        if now < startDate { return .upcoming }
+        return now > endDate(calendar: calendar) ? .ended : .active
+    }
+
+    /// 0 on the first day, kept within the challenge.
+    func dayIndex(at now: Date, calendar: Calendar = .current) -> Int {
+        let days = calendar.dateComponents([.day], from: startDate, to: calendar.startOfDay(for: now)).day ?? 0
+        return min(max(days, 0), max(durationDays - 1, 0))
+    }
+
+    /// Days that have started, including today.
+    func elapsedDays(at now: Date, calendar: Calendar = .current) -> Int {
+        switch phase(at: now, calendar: calendar) {
+        case .upcoming: 0
+        case .active: dayIndex(at: now, calendar: calendar) + 1
+        case .ended: durationDays
+        }
+    }
+
+    /// Days still to play, including today.
+    func daysLeft(at now: Date, calendar: Calendar = .current) -> Int {
+        switch phase(at: now, calendar: calendar) {
+        case .upcoming: durationDays
+        case .active: durationDays - dayIndex(at: now, calendar: calendar)
+        case .ended: 0
+        }
+    }
+
+    func participant(id: ChallengeParticipant.ID) -> ChallengeParticipant? {
+        participants.first { $0.id == id }
+    }
+
+    var acceptedParticipants: [ChallengeParticipant] {
+        participants.filter(\.hasAccepted)
+    }
+
+    var pendingParticipants: [ChallengeParticipant] {
+        participants.filter { !$0.hasAccepted }
+    }
+
+    /// Everyone who has accepted, best score first. Ties are listed by name.
+    func standings(_ scope: LeaderboardScope, at now: Date, calendar: Calendar = .current) -> [Standing] {
+        let today = dayIndex(at: now, calendar: calendar)
+        let scored = acceptedParticipants
+            .map { (participant: $0, score: scope == .today ? $0.score(onDay: today) : $0.total) }
+            .sorted {
+                $0.score != $1.score
+                    ? $0.score > $1.score
+                    : $0.participant.name.localizedStandardCompare($1.participant.name) == .orderedAscending
+            }
+        return scored.map { entry in
+            Standing(
+                participant: entry.participant,
+                score: entry.score,
+                rank: 1 + scored.count(where: { $0.score > entry.score })
+            )
+        }
+    }
+
+    /// Days on which everyone in a team challenge met the goal.
+    func teamDaysMet(at now: Date, calendar: Calendar = .current) -> Int {
+        let team = acceptedParticipants
+        guard !team.isEmpty else { return 0 }
+        return (0..<elapsedDays(at: now, calendar: calendar)).count(where: { day in
+            team.allSatisfy { $0.score(onDay: day) > 0 }
+        })
+    }
+}
+
+/// What the member has filled in on New Challenge (Screen 10.2).
+struct ChallengeDraft: Equatable, Sendable {
+    var name = ""
+    var kind: ChallengeKind = .steps
+    var duration: ChallengeDuration = .week
+    var friendIDs: Set<Friend.ID> = []
+    var groupID: FriendGroup.ID?
+    var stakes = ""
+    /// Only used for habit challenges, e.g. "8 glasses daily".
+    var habitGoal = ""
+
+    var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var hasInvitees: Bool { !friendIDs.isEmpty || groupID != nil }
+
+    var isValid: Bool { !trimmedName.isEmpty && hasInvitees }
+}

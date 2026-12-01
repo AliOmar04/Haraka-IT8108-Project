@@ -1,0 +1,275 @@
+import SwiftUI
+
+/// Screen 10.2 Create Challenge · Feature F10 · Owner: Khalid.
+///
+/// A focused form shown as a sheet: name, type, duration, who to invite and optional stakes.
+struct CreateChallengeView: View {
+    @Environment(ChallengeStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var draft: ChallengeDraft
+    /// The draft as opened, to know whether closing would lose anything.
+    private let original: ChallengeDraft
+    private let onCreate: () -> Void
+
+    @State private var isConfirmingDiscard = false
+    @State private var isWorking = false
+    @State private var didFail = false
+
+    init(draft: ChallengeDraft = ChallengeDraft(), onCreate: @escaping () -> Void = {}) {
+        _draft = State(initialValue: draft)
+        original = draft
+        self.onCreate = onCreate
+    }
+
+    private var hasChanges: Bool { draft != original }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                    field("Challenge name", prompt: "Weekend Steps Battle", text: $draft.name, identifier: "create.name")
+
+                    label("Challenge type")
+                    typeTiles
+
+                    if draft.kind == .habit {
+                        field("Daily goal (optional)", prompt: "8 glasses daily", text: $draft.habitGoal, identifier: "create.habitGoal")
+                    }
+
+                    label("Duration")
+                    Picker("Duration", selection: $draft.duration) {
+                        ForEach(ChallengeDuration.allCases) { duration in
+                            Text("\(duration.rawValue) days").tag(duration)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    label("Invite friends")
+                    inviteList
+
+                    field("Friendly stakes (optional)", prompt: "Loser buys karak for everyone", text: $draft.stakes, identifier: "create.stakes")
+                }
+                .frame(maxWidth: Size.controlMaxWidth)
+                .frame(maxWidth: .infinity)
+                .screenMargins()
+                .padding(.vertical, Spacing.small)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(.appBackground)
+            .safeAreaBar(edge: .bottom) {
+                VStack(spacing: Spacing.xSmall) {
+                    if !draft.isValid {
+                        Text("Add a name and invite at least one friend or group.")
+                            .font(.haraka.caption)
+                            .foregroundStyle(.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    PrimaryButton("Create Challenge") { create() }
+                        .disabled(!draft.isValid || isWorking)
+                        .accessibilityIdentifier("create.submit")
+                }
+                .frame(maxWidth: Size.controlMaxWidth)
+                .screenMargins()
+                .padding(.vertical, Spacing.small)
+                // Solid, so the form doesn't show through the faded button and its hint.
+                .frame(maxWidth: .infinity)
+                .background(.appBackground)
+            }
+            .navigationTitle("New Challenge")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if hasChanges {
+                            isConfirmingDiscard = true
+                        } else {
+                            dismiss()
+                        }
+                    }
+                    .accessibilityIdentifier("create.cancel")
+                    .confirmationDialog("Discard this challenge?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                        Button("Discard Challenge", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
+                }
+            }
+            .alert("Couldn't create the challenge", isPresented: $didFail) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Please try again.")
+            }
+        }
+        // Swiping down must not silently throw away what was typed.
+        .interactiveDismissDisabled(hasChanges)
+    }
+
+    // MARK: Parts
+
+    private func label(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.haraka.subheadline.weight(.semibold))
+            .foregroundStyle(.textSecondary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func field(
+        _ title: LocalizedStringKey,
+        prompt: LocalizedStringKey,
+        text: Binding<String>,
+        identifier: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            label(title)
+            TextField(title, text: text, prompt: Text(prompt))
+                .font(.haraka.body)
+                .padding(.horizontal, Spacing.cardPadding)
+                .frame(minHeight: Size.primaryButtonHeight)
+                .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(Color.border)
+                }
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var typeTiles: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.tileGap, alignment: .top)],
+            spacing: Spacing.tileGap
+        ) {
+            ForEach(ChallengeKind.allCases) { typeTile($0) }
+        }
+    }
+
+    private func typeTile(_ kind: ChallengeKind) -> some View {
+        let isSelected = draft.kind == kind
+
+        return Button {
+            draft.kind = kind
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                Label {
+                    Text(kind.title)
+                } icon: {
+                    Image(symbol: kind.symbol)
+                }
+                .font(.haraka.headline)
+                .foregroundStyle(.textPrimary)
+
+                Text(kind.subtitle)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
+            .padding(Spacing.cardGap)
+            .frame(maxWidth: .infinity, minHeight: Size.statTileHeight, alignment: .leading)
+            .background(isSelected ? Color.igniteTint : Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(isSelected ? Color.primaryAction : Color.border, lineWidth: isSelected ? 2 : 1)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("create.type.\(kind.rawValue)")
+    }
+
+    private var inviteList: some View {
+        HarakaCard {
+            VStack(spacing: Spacing.cardGap) {
+                ForEach(store.friends) { friend in
+                    let steps = friend.averageDailySteps.formatted(.number.notation(.compactName))
+                    inviteRow(
+                        name: Text(verbatim: friend.name),
+                        detail: Text("Level \(friend.level) · \(steps) steps/day"),
+                        isSelected: draft.friendIDs.contains(friend.id),
+                        identifier: "create.friend.\(friend.id)"
+                    ) {
+                        if draft.friendIDs.contains(friend.id) {
+                            draft.friendIDs.remove(friend.id)
+                        } else {
+                            draft.friendIDs.insert(friend.id)
+                        }
+                    }
+                }
+                ForEach(store.groups) { group in
+                    let members = group.memberCount.formatted(.number.notation(.compactName))
+                    inviteRow(
+                        name: Text("Group: \(group.name)"),
+                        detail: Text("\(members) members"),
+                        isSelected: draft.groupID == group.id,
+                        identifier: "create.group.\(group.id)",
+                        isGroup: true
+                    ) {
+                        draft.groupID = draft.groupID == group.id ? nil : group.id
+                    }
+                }
+            }
+        }
+    }
+
+    private func inviteRow(
+        name: Text,
+        detail: Text,
+        isSelected: Bool,
+        identifier: String,
+        isGroup: Bool = false,
+        toggle: @escaping () -> Void
+    ) -> some View {
+        Button(action: toggle) {
+            HStack(spacing: Spacing.cardGap) {
+                if isGroup {
+                    Image(symbol: .community)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textPrimary)
+                        .frame(width: Size.iconCircle, height: Size.iconCircle)
+                        .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                        .accessibilityHidden(true)
+                } else {
+                    AvatarCircle()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    name
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                    detail
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // A filled tick or an empty circle, so the choice doesn't rely on colour.
+                Image(symbol: isSelected ? .done : .notDone)
+                    .symbolVariant(isSelected ? .circle.fill : .none)
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Color.success : Color.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Size.minTouchTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func create() {
+        isWorking = true
+        Task {
+            do {
+                try await store.create(draft)
+                onCreate()
+                dismiss()
+            } catch {
+                didFail = true
+            }
+            isWorking = false
+        }
+    }
+}
+
+#Preview("Create Challenge") {
+    CreateChallengeView()
+        .environment(PreviewStores.challenges())
+}

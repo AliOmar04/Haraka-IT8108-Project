@@ -157,6 +157,64 @@ final class HarakaUITests: XCTestCase {
         }
     }
 
+    // MARK: - Friend challenges (Feature 10)
+
+    /// Community → Challenges → Steps Battle → the rank toast appears → send a cheer.
+    @MainActor
+    func testOpenALeaderboardAndSendACheer() throws {
+        signIn(as: "member")
+        openChallenges()
+
+        element("challenge.card.weekly-steps-battle").tap()
+        XCTAssertTrue(element("leaderboard.row.me").exists)
+        // The sample score change arrives a few seconds after opening.
+        XCTAssertTrue(app.descendants(matching: .any)["leaderboard.toast"].waitForExistence(timeout: 10))
+
+        // The cheer button is at the end of the content, below the bottom bar until scrolled.
+        app.scrollViews.firstMatch.swipeUp()
+        element("leaderboard.cheer").tap()
+        XCTAssertFalse(element("leaderboard.cheer").isEnabled, "One cheer per visit")
+    }
+
+    /// Community → Challenges → + → name and a friend → Create → listed under Active.
+    @MainActor
+    func testCreateAChallenge() throws {
+        signIn(as: "member")
+        openChallenges()
+
+        element("challenges.create").tap()
+        XCTAssertFalse(element("create.submit").isEnabled, "Needs a name and someone to invite")
+
+        let name = element("create.name")
+        name.tap()
+        name.typeText("Office Walk\n")
+        element("create.friend.khalid").tap()
+        element("create.submit").tap()
+
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Office Walk'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "The new challenge is listed")
+    }
+
+    /// A habit challenge → "I Did It Today" → the button is used up for the day.
+    @MainActor
+    func testLogAHabitForToday() throws {
+        signIn(as: "member")
+        openChallenges()
+
+        element("challenge.card.hydration-hero").tap()
+        element("leaderboard.log").tap()
+
+        XCTAssertFalse(element("leaderboard.log").isEnabled, "Once per day")
+    }
+
+    @MainActor
+    private func openChallenges() {
+        element("tab.member.community").tap()
+        let challenges = app.segmentedControls.buttons["Challenges"]
+        XCTAssertTrue(challenges.waitForExistence(timeout: 5))
+        challenges.tap()
+    }
+
     // MARK: - Coach programs & client feedback (Feature 13)
 
     @MainActor
