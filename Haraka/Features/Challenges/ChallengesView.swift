@@ -236,7 +236,7 @@ struct ChallengesView: View {
             } label: {
                 HarakaCard {
                     HStack(spacing: Spacing.cardGap) {
-                        Image(symbol: .suggestion)
+                        Image(symbol: .aiPlan)
                             .font(.title3)
                             .foregroundStyle(.ai)
                             .accessibilityHidden(true)

@@ -8,6 +8,8 @@ import SwiftUI
     @State private var groupActivityStore = GroupActivityStore()
     /// Friend challenges (Feature 10), shared by the list and the leaderboard.
     @State private var challengeStore = ChallengeStore()
+    /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
+    @State private var coachStore = CoachStore()
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +18,7 @@ import SwiftUI
                 .environment(workoutStore)
                 .environment(groupActivityStore)
                 .environment(challengeStore)
+                .environment(coachStore)
         }
     }
 }
