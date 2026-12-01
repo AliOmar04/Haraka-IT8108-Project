@@ -26,6 +26,7 @@ struct ClientWorkoutReviewView: View {
 
 private struct ReviewContent: View {
     @Environment(CoachStore.self) private var store
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
 
     let review: ClientWorkout
     let client: Client
@@ -58,6 +59,9 @@ private struct ReviewContent: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        // This screen is pushed under the floating tab bar, so leave room for it or the Send
+        // button can end up behind the bar.
+        .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(client.name)
@@ -68,6 +72,13 @@ private struct ReviewContent: View {
                     Label("Message \(client.name)", symbol: .messages)
                 }
                 .accessibilityIdentifier("review.message")
+            }
+            // The feedback field takes several lines, so Return adds a line. Done puts the
+            // keyboard away so the buttons below it can be reached.
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { isMessageFocused = false }
+                    .accessibilityIdentifier("review.keyboardDone")
             }
         }
         .alert("Couldn't send your feedback", isPresented: $didFail) {
