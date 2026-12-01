@@ -18,11 +18,9 @@ import SwiftUI
         // UI tests start the app with `-sampleData`, so they use the in-memory sample services and
         // don't depend on the internet or on what is saved in the database.
         if !FirebaseSetup.usesSampleData {
-            // The service asks for the signed-in member's id each time, so it follows sign-in.
-            let state = AppState()
-            _appState = State(initialValue: state)
+            // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
             _groupActivityStore = State(initialValue: GroupActivityStore(
-                service: FirestoreGroupActivityService(memberID: { state.currentUser?.id ?? "mock-member" })
+                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() })
             ))
         }
     }
