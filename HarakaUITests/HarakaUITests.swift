@@ -170,6 +170,8 @@ final class HarakaUITests: XCTestCase {
         // The sample score change arrives a few seconds after opening.
         XCTAssertTrue(app.descendants(matching: .any)["leaderboard.toast"].waitForExistence(timeout: 10))
 
+        // The cheer button is at the end of the content, below the bottom bar until scrolled.
+        app.scrollViews.firstMatch.swipeUp()
         element("leaderboard.cheer").tap()
         XCTAssertFalse(element("leaderboard.cheer").isEnabled, "One cheer per visit")
     }
