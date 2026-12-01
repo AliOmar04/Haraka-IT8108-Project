@@ -22,9 +22,11 @@ enum CoachRoute: Hashable {
         case .workoutReview:
             PlaceholderScreen(title: "Client Workout Review", screen: "13.3 Client Workout Review", feature: "F13", owner: "Tariq")
         case .programs:
-            PlaceholderScreen(title: "Programs", screen: "13.2 Program library", feature: "F13", owner: "Tariq")
-        case .program, .newProgram:
-            PlaceholderScreen(title: "Program Builder", screen: "13.2 Program Builder", feature: "F13", owner: "Tariq")
+            ProgramLibraryView()
+        case .program(let programID, let week):
+            ProgramBuilderView(programID: programID, week: week)
+        case .newProgram:
+            ProgramBuilderView(programID: nil)
         case .aiPlan(let clientName):
             PlaceholderScreen(title: "\(clientName)", screen: "2.2 AI Weekly Plan", feature: "F2", owner: "Naser")
         case .chat(let clientName):
