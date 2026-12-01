@@ -49,4 +49,5 @@ private struct SignInPlaceholderView: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(ChallengeStore())
 }
