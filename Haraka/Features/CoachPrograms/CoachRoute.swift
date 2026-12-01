@@ -19,8 +19,8 @@ enum CoachRoute: Hashable {
     @ViewBuilder
     var screen: some View {
         switch self {
-        case .workoutReview:
-            PlaceholderScreen(title: "Client Workout Review", screen: "13.3 Client Workout Review", feature: "F13", owner: "Tariq")
+        case .workoutReview(let workoutID):
+            ClientWorkoutReviewView(workoutID: workoutID)
         case .programs:
             ProgramLibraryView()
         case .program(let programID, let week):
