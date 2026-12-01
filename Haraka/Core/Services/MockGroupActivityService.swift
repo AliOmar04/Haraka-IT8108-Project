@@ -43,6 +43,19 @@ final class MockGroupActivityService: GroupActivityService {
 /// Sample activities at real places in Bahrain, for the demo and previews.
 enum SampleGroupActivities {
 
+    /// The sample activities with ids that include today's date, e.g. `corniche-5k-run-20261202`.
+    /// Firestore gets these, so a later seeding creates new documents instead of overwriting
+    /// (and resetting the spots of) activities that members already joined.
+    static func seeded(on now: Date) -> [GroupActivity] {
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let stamp = String(format: "%04d%02d%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+        return activities(around: now).map { activity in
+            var seeded = activity
+            seeded.id = "\(activity.id)-\(stamp)"
+            return seeded
+        }
+    }
+
     /// Six activities over the next three days, relative to `now`.
     static func activities(around now: Date) -> [GroupActivity] {
         let calendar = Calendar.current
