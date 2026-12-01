@@ -27,6 +27,42 @@ enum ChallengeFormat {
         }
     }
 
+    /// "Weekly" for seven days, otherwise "14 days".
+    static func length(_ challenge: Challenge) -> String {
+        challenge.durationDays == 7
+            ? String(localized: "Weekly")
+            : String(localized: "\(challenge.durationDays) days")
+    }
+
+    /// "Steps Battle · Weekly", on the challenge cards.
+    static func cardTitle(_ challenge: Challenge) -> String {
+        "\(challenge.name) · \(length(challenge))"
+    }
+
+    /// "Weekly Steps Battle", on the leaderboard. A name that already says "week" is left alone.
+    static func headline(_ challenge: Challenge) -> String {
+        guard challenge.durationDays == 7, !challenge.name.localizedStandardContains("week") else {
+            return challenge.name
+        }
+        return String(localized: "Weekly \(challenge.name)")
+    }
+
+    /// "“30-minute workouts · 7 days” · starts Saturday", on an invitation.
+    static func invitation(_ challenge: Challenge, now: Date, calendar: Calendar = .current) -> String {
+        let what = String(localized: "\(challenge.name) · \(challenge.durationDays) days")
+        let when: String
+        if challenge.phase(at: now, calendar: calendar) != .upcoming {
+            when = timeLeft(challenge, now: now, calendar: calendar)
+        } else if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+                  calendar.isDate(challenge.startDate, inSameDayAs: tomorrow) {
+            when = String(localized: "starts tomorrow")
+        } else {
+            let day = challenge.startDate.formatted(.dateTime.weekday(.wide))
+            when = String(localized: "starts \(day)")
+        }
+        return "“\(what)” · \(when)"
+    }
+
     /// "Starts tomorrow" or "Starts Saturday".
     static func startsText(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {

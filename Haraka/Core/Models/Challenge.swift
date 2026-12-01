@@ -34,7 +34,7 @@ enum ChallengeKind: String, CaseIterable, Identifiable, Hashable, Sendable, Coda
 
     var symbol: AppSymbol {
         switch self {
-        case .steps: .steps
+        case .steps: .outdoorRun
         case .activeMinutes: .duration
         case .workouts: .train
         case .habit: .water

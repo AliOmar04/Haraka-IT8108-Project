@@ -177,7 +177,6 @@ struct ChallengesView: View {
 
     private func invitationCard(_ challenge: Challenge) -> some View {
         let host = String(challenge.hostName.split(separator: " ").first ?? "")
-        let starts = ChallengeFormat.timeLeft(challenge, now: store.now)
 
         return VStack(alignment: .leading, spacing: Spacing.cardGap) {
             VStack(alignment: .leading, spacing: Spacing.small) {
@@ -189,7 +188,7 @@ struct ChallengesView: View {
                 .font(.haraka.headline)
                 .foregroundStyle(.textPrimary)
 
-                Text("\(challenge.name) · \(challenge.durationDays) days · \(starts)")
+                Text(verbatim: ChallengeFormat.invitation(challenge, now: store.now))
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
             }
@@ -223,7 +222,7 @@ struct ChallengesView: View {
         if !friends.isEmpty {
             Button {
                 var draft = ChallengeDraft()
-                draft.name = String(localized: "10K Steps Weekend")
+                draft.name = String(localized: "10K steps weekend")
                 draft.duration = .threeDays
                 draft.friendIDs = Set(friends.map(\.id))
                 newChallenge = NewChallengeRequest(draft: draft)
@@ -238,7 +237,7 @@ struct ChallengesView: View {
                             Text("Suggested for you")
                                 .font(.haraka.headline)
                                 .foregroundStyle(.textPrimary)
-                            Text("10K Steps Weekend with \(friends.count) friends at your level")
+                            Text("“10K steps weekend” with \(friends.count) friends at your level")
                                 .font(.haraka.subheadline)
                                 .foregroundStyle(.textSecondary)
                         }
@@ -285,7 +284,7 @@ private struct ChallengeCard: View {
                     Image(symbol: challenge.kind.isTeam ? .water : .record)
                         .foregroundStyle(challenge.kind.isTeam ? Color.lagoonStrong : Color.textPrimary)
                         .accessibilityHidden(true)
-                    Text(verbatim: challenge.name)
+                    Text(verbatim: ChallengeFormat.cardTitle(challenge))
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)

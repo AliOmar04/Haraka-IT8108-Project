@@ -12,6 +12,8 @@ final class MockChallengeService: ChallengeService {
     private let liveDelay: Duration?
     /// The one score change the mock "receives" while the Steps Battle leaderboard is open.
     private var pendingSteps = [SampleChallenges.stepsBattleID: 3_200]
+    /// Challenges the member created whose invited friends haven't "replied" yet.
+    private var awaitingReplies: Set<Challenge.ID> = []
 
     /// - Parameters:
     ///   - now: the clock for the sample dates (injectable for tests).
@@ -54,6 +56,9 @@ final class MockChallengeService: ChallengeService {
             participants: [ChallengeParticipant(id: member.id, name: member.name)] + invited
         )
         stored.append(challenge)
+        if !invited.isEmpty {
+            awaitingReplies.insert(challenge.id)
+        }
         return challenge
     }
 
@@ -92,11 +97,30 @@ final class MockChallengeService: ChallengeService {
                 } catch {
                     return
                 }
-                if let updated = applyPendingSteps(to: challengeID) {
+                if let updated = applyFriendReplies(to: challengeID) ?? applyPendingSteps(to: challengeID) {
                     continuation.yield(updated)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// The invited friends accept and post a first score, once.
+    private func applyFriendReplies(to challengeID: Challenge.ID) -> Challenge? {
+        guard awaitingReplies.remove(challengeID) != nil else { return nil }
+        return try? update(challengeID) { challenge in
+            let today = challenge.dayIndex(at: now(), calendar: calendar)
+            for index in challenge.participants.indices where !challenge.participants[index].hasAccepted {
+                let friendID = challenge.participants[index].id
+                guard let friend = SampleChallenges.friends.first(where: { $0.id == friendID }) else { continue }
+                let score = switch challenge.kind {
+                case .steps: friend.averageDailySteps * 6 / 10
+                case .activeMinutes: friend.level * 5
+                case .workouts, .habit: 1
+                }
+                challenge.participants[index].hasAccepted = true
+                challenge.participants[index].dailyScores = Array(repeating: 0, count: today) + [score]
+            }
         }
     }
 
@@ -155,7 +179,7 @@ enum SampleChallenges {
 
         return [
             Challenge(
-                id: stepsBattleID, name: "Weekly Steps Battle", kind: .steps,
+                id: stepsBattleID, name: "Steps Battle", kind: .steps,
                 startDate: day(-3), durationDays: 7, stakes: "Loser buys karak", habitGoal: nil,
                 hostName: "Khalid A.", invitedGroupName: nil,
                 participants: [
@@ -178,7 +202,7 @@ enum SampleChallenges {
                 ]
             ),
             Challenge(
-                id: "thirty-minute-workouts", name: "30-Minute Workouts", kind: .workouts,
+                id: "thirty-minute-workouts", name: "30-minute workouts", kind: .workouts,
                 startDate: nextSaturday, durationDays: 7, stakes: nil, habitGoal: nil,
                 hostName: "Tariq G.", invitedGroupName: nil,
                 participants: [friend("tariq"), me(hasAccepted: false)]

@@ -219,6 +219,60 @@ struct ChallengeStoreTests {
         #expect(store.challenge(id: created.id)?.participant(id: store.member.id)?.total == 60)
     }
 
+    @Test func invitedFriendsReplyWhileTheLeaderboardIsOpen() async throws {
+        let store = await Fixture.store()
+        var draft = ChallengeDraft()
+        draft.name = "Walk off"
+        draft.friendIDs = ["ali", "tariq"]
+        let created = try await store.create(draft)
+
+        await store.observe(created.id)
+
+        let updated = try #require(store.challenge(id: created.id))
+        #expect(updated.pendingParticipants.isEmpty)
+        #expect(updated.acceptedParticipants.count == 3)
+        #expect(updated.participant(id: "ali")?.total == 4_440)
+    }
+
+    @Test func loggingStepsReplacesTodaysTotal() async throws {
+        let store = await Fixture.store()
+        var draft = ChallengeDraft()
+        draft.name = "Steps"
+        draft.friendIDs = ["ali"]
+        let created = try await store.create(draft)
+
+        try await store.logToday(5_000, in: created)
+        let first = try #require(store.challenge(id: created.id))
+        try await store.logToday(6_000, in: first)
+
+        let updated = try #require(store.challenge(id: created.id))
+        #expect(store.todayScore(in: updated) == 6_000)
+        #expect(updated.participant(id: store.member.id)?.total == 6_000)
+    }
+
+    @Test func aHabitCountsOncePerDay() async throws {
+        let store = await Fixture.store()
+        let habit = try #require(store.challenge(id: "hydration-hero"))
+        #expect(store.todayScore(in: habit) == 0)
+
+        try await store.logToday(5, in: habit)
+
+        let updated = try #require(store.challenge(id: habit.id))
+        #expect(store.todayScore(in: updated) == 1)
+        #expect(updated.teamDaysMet(at: Fixture.now) == 9, "The others haven't done today yet")
+    }
+
+    @Test func workoutChallengesCannotBeLoggedByHand() async throws {
+        let store = await Fixture.store()
+        var draft = ChallengeDraft()
+        draft.name = "Gym"
+        draft.kind = .workouts
+        draft.friendIDs = ["ali"]
+        let created = try await store.create(draft)
+
+        #expect(!store.canLogToday(created))
+    }
+
     @Test func suggestionsAreTheFriendsClosestToTheMembersLevel() async {
         let store = await Fixture.store()
 
@@ -254,6 +308,19 @@ struct ChallengeFormatTests {
         #expect(text.contains("#2"))
         #expect(text.contains(4_680.formatted()))
         #expect(text.hasSuffix("behind Khalid"))
+    }
+
+    @Test func titlesFollowTheMockups() {
+        var challenge = Fixture.challenge(startingIn: 0, days: 7)
+        challenge.name = "Steps Battle"
+        #expect(ChallengeFormat.cardTitle(challenge) == "Steps Battle · Weekly")
+        #expect(ChallengeFormat.headline(challenge) == "Weekly Steps Battle")
+
+        challenge.name = "Active Week"
+        #expect(ChallengeFormat.headline(challenge) == "Active Week")
+
+        challenge.durationDays = 14
+        #expect(ChallengeFormat.cardTitle(challenge) == "Active Week · 14 days")
     }
 
     @Test func cardNamesTheFirstTwoOthersThenCountsTheRest() {

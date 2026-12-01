@@ -193,7 +193,8 @@ struct CreateChallengeView: View {
                         name: Text("Group: \(group.name)"),
                         detail: Text("\(members) members"),
                         isSelected: draft.groupID == group.id,
-                        identifier: "create.group.\(group.id)"
+                        identifier: "create.group.\(group.id)",
+                        isGroup: true
                     ) {
                         draft.groupID = draft.groupID == group.id ? nil : group.id
                     }
@@ -207,11 +208,21 @@ struct CreateChallengeView: View {
         detail: Text,
         isSelected: Bool,
         identifier: String,
+        isGroup: Bool = false,
         toggle: @escaping () -> Void
     ) -> some View {
         Button(action: toggle) {
             HStack(spacing: Spacing.cardGap) {
-                AvatarCircle()
+                if isGroup {
+                    Image(symbol: .community)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textPrimary)
+                        .frame(width: Size.iconCircle, height: Size.iconCircle)
+                        .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                        .accessibilityHidden(true)
+                } else {
+                    AvatarCircle()
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     name
                         .font(.haraka.headline)

@@ -193,6 +193,18 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "The new challenge is listed")
     }
 
+    /// A habit challenge → "I Did It Today" → the button is used up for the day.
+    @MainActor
+    func testLogAHabitForToday() throws {
+        signIn(as: "member")
+        openChallenges()
+
+        element("challenge.card.hydration-hero").tap()
+        element("leaderboard.log").tap()
+
+        XCTAssertFalse(element("leaderboard.log").isEnabled, "Once per day")
+    }
+
     @MainActor
     private func openChallenges() {
         element("tab.member.community").tap()

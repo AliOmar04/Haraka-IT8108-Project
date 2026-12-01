@@ -16,6 +16,9 @@ struct ChallengeLeaderboardView: View {
     @State private var didSendCheer = false
     @State private var isShowingCheerToast = false
     @State private var didFailToCheer = false
+    @State private var isEnteringSteps = false
+    @State private var stepsText = ""
+    @State private var didFailToLog = false
 
     var body: some View {
         if let challenge = store.challenge(id: challengeID) {
@@ -63,6 +66,9 @@ struct ChallengeLeaderboardView: View {
                     ChallengeToast(symbol: isShowingCheerToast ? .cheer : .record, message: message)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
+                if store.canLogToday(challenge) {
+                    logButton(challenge)
+                }
                 if phase == .active {
                     SecondaryButton(didSendCheer ? "Cheer sent" : "Send a Cheer", symbol: .cheer) {
                         sendCheer(challenge)
@@ -103,6 +109,23 @@ struct ChallengeLeaderboardView: View {
             if !Task.isCancelled { isShowingCheerToast = false }
         }
         .sensoryFeedback(.success, trigger: didSendCheer)
+        .alert("Today's steps", isPresented: $isEnteringSteps) {
+            TextField("Steps", text: $stepsText)
+                .keyboardType(.numberPad)
+            Button("Save") {
+                if let steps = Int(stepsText) {
+                    log(steps, in: challenge)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Enter your total steps for today.")
+        }
+        .alert("Couldn't save today's progress", isPresented: $didFailToLog) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
+        }
         .alert("Couldn't send your cheer", isPresented: $didFailToCheer) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -112,10 +135,40 @@ struct ChallengeLeaderboardView: View {
 
     // MARK: Parts
 
+    /// The screen's one primary action, for challenges the member records by hand.
+    @ViewBuilder
+    private func logButton(_ challenge: Challenge) -> some View {
+        if challenge.kind == .habit {
+            let isDone = store.todayScore(in: challenge) > 0
+            PrimaryButton(isDone ? "Done for Today" : "I Did It Today", symbol: .done) {
+                log(1, in: challenge)
+            }
+            .disabled(isDone)
+            .accessibilityIdentifier("leaderboard.log")
+        } else {
+            PrimaryButton("Log Today's Steps", symbol: .outdoorRun) {
+                let today = store.todayScore(in: challenge)
+                stepsText = today > 0 ? String(today) : ""
+                isEnteringSteps = true
+            }
+            .accessibilityIdentifier("leaderboard.log")
+        }
+    }
+
+    private func log(_ value: Int, in challenge: Challenge) {
+        Task {
+            do {
+                try await store.logToday(value, in: challenge)
+            } catch {
+                didFailToLog = true
+            }
+        }
+    }
+
     private func infoCard(_ challenge: Challenge) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                Text(verbatim: challenge.name)
+                Text(verbatim: ChallengeFormat.headline(challenge))
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,10 +302,16 @@ private struct DailyScoresChart: View {
     var body: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                Text(title)
-                    .font(.haraka.headline)
-                    .foregroundStyle(.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                    Text(title)
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    (challenge.durationDays == 7 ? Text("This week") : Text("\(challenge.durationDays) days"))
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                }
 
                 Chart(days) { day in
                     BarMark(

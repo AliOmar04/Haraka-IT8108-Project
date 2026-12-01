@@ -148,6 +148,36 @@ final class ChallengeStore {
         }
     }
 
+    /// Whether the member records today's score by hand: steps and habits, which nothing in the
+    /// app measures yet. Workouts and active minutes come from saved workouts instead.
+    func canLogToday(_ challenge: Challenge) -> Bool {
+        !challenge.kind.countsWorkouts
+            && challenge.phase(at: now) == .active
+            && challenge.participant(id: member.id)?.hasAccepted == true
+    }
+
+    /// What the member has recorded for today.
+    func todayScore(in challenge: Challenge) -> Int {
+        challenge.participant(id: member.id)?.score(onDay: challenge.dayIndex(at: now)) ?? 0
+    }
+
+    /// Sets today's score: the day's step total, or 1 when a habit's goal is met.
+    func logToday(_ value: Int, in challenge: Challenge) async throws {
+        // The latest copy: the caller's may be older than a live update.
+        guard let challenge = self.challenge(id: challenge.id), canLogToday(challenge),
+              let me = challenge.participant(id: member.id) else { return }
+
+        let today = challenge.dayIndex(at: now)
+        var scores = me.dailyScores
+        if scores.count <= today {
+            scores += Array(repeating: 0, count: today + 1 - scores.count)
+        }
+        let highest = challenge.kind == .habit ? 1 : 100_000
+        scores[today] = min(max(value, 0), highest)
+
+        apply(try await service.record(scores, for: challenge.id))
+    }
+
     func clearRankChange() {
         rankChange = nil
     }
