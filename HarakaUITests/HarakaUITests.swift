@@ -217,6 +217,125 @@ final class HarakaUITests: XCTestCase {
         challenges.tap()
     }
 
+    // MARK: - Community feed and groups (Feature 11)
+
+    /// Community → Feed shows posts → like a post → the like button is selected.
+    @MainActor
+    func testLikeAPostInTheFeed() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        let like = element("post.like.fatima-first-10k")
+        XCTAssertFalse(like.isSelected)
+        like.tap()
+        XCTAssertTrue(element("post.like.fatima-first-10k").isSelected, "The post is liked")
+    }
+
+    /// Open a post's comments → write one → it is listed.
+    @MainActor
+    func testCommentOnAPost() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("post.comment.fatima-first-10k").tap()
+        let field = element("comments.field")
+        field.tap()
+        field.typeText("Well done Fatima")
+        element("comments.send").tap()
+
+        XCTAssertTrue(app.staticTexts["Well done Fatima"].waitForExistence(timeout: 5))
+    }
+
+    /// Report another member's post → it leaves the feed.
+    @MainActor
+    func testReportAPostHidesIt() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("post.menu.fatima-first-10k").tap()
+        element("post.report.fatima-first-10k").tap()
+        app.buttons["Report Post"].tap()
+
+        let card = app.descendants(matching: .any)["post.card.fatima-first-10k"].firstMatch
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The reported post leaves the feed")
+    }
+
+    /// + → write a post → Post → it is first in the feed.
+    @MainActor
+    func testWriteAPost() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("feed.newPost").tap()
+        // The last workout is attached automatically, which is already something to post.
+        element("composer.removeWorkout").tap()
+        // Nothing left to post: Post does nothing, so the composer stays open. (XCTest doesn't
+        // report the disabled state of this toolbar button, so the test checks what happens.)
+        element("composer.post").tap()
+        XCTAssertTrue(element("composer.text").exists, "An empty post is not sent")
+        let text = element("composer.text")
+        text.tap()
+        text.typeText("Leg day done")
+        element("composer.post").tap()
+
+        XCTAssertTrue(app.staticTexts["Leg day done"].waitForExistence(timeout: 5), "The new post is listed")
+    }
+
+    /// Cancel with text asks before discarding.
+    @MainActor
+    func testCancelingAPostAsksBeforeDiscarding() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("feed.newPost").tap()
+        let text = element("composer.text")
+        text.tap()
+        text.typeText("Draft")
+        element("composer.cancel").tap()
+
+        let discard = app.buttons["Discard Post"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "Asks before throwing the text away")
+        discard.tap()
+        XCTAssertTrue(element("feed.newPost").waitForExistence(timeout: 5), "The composer closed")
+    }
+
+    /// Groups → a group page → events → join the event.
+    @MainActor
+    func testJoinAGroupEvent() throws {
+        signIn(as: "member")
+        openGroups()
+
+        element("group.row.morning-runners").tap()
+        app.segmentedControls.buttons["Events"].tap()
+        // Which event is first depends on today's date, so take the first one listed.
+        let join = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event.join.'")).firstMatch
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        join.tap()
+
+        let leave = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event.leave.'")).firstMatch
+        XCTAssertTrue(leave.waitForExistence(timeout: 5), "The member is going")
+    }
+
+    /// A group the member isn't in → Join Group → "Joined".
+    @MainActor
+    func testJoinAGroup() throws {
+        signIn(as: "member")
+        openGroups()
+
+        element("group.row.riffa-walkers").tap()
+        element("group.join").tap()
+
+        XCTAssertTrue(element("group.joined").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func openGroups() {
+        element("tab.member.community").tap()
+        let groups = app.segmentedControls.buttons["Groups"]
+        XCTAssertTrue(groups.waitForExistence(timeout: 5))
+        groups.tap()
+    }
+
     // MARK: - Coach programs & client feedback (Feature 13)
 
     @MainActor
