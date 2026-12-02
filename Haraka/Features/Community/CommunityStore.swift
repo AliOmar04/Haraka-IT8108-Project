@@ -33,6 +33,7 @@ final class CommunityStore {
         do {
             posts = try await service.posts()
             groups = try await service.groups()
+            reportedPostIDs = try await service.reportedPostIDs()
             didFailToLoad = false
         } catch {
             didFailToLoad = true

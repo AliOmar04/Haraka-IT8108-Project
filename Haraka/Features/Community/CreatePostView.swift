@@ -254,15 +254,15 @@ struct CreatePostView: View {
         }
     }
 
-    /// Adds the picked photos, shrunk so a few photos don't fill the phone's memory.
+    /// Adds the picked photos, shrunk so a post with a few photos fits in one database document.
     private func loadPhotos() async {
         let items = photoItems
         photoItems = []
         for item in items where draft.photos.count < Self.maxPhotos {
             guard let data = try? await item.loadTransferable(type: Data.self),
                   let image = UIImage(data: data),
-                  let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 1_200, height: 1_200)),
-                  let jpeg = small.jpegData(compressionQuality: 0.8) else { continue }
+                  let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 640, height: 640)),
+                  let jpeg = small.jpegData(compressionQuality: 0.6) else { continue }
             draft.photos.append(jpeg)
         }
     }

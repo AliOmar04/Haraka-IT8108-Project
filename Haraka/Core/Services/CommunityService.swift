@@ -25,10 +25,15 @@ protocol CommunityService {
 
     /// Sends harmful content to Admin moderation.
     func report(_ target: CommunityReport.Target, reason: String) async throws
+
+    /// The posts this member reported, so they stay hidden after the app is closed.
+    func reportedPostIDs() async throws -> Set<CommunityPost.ID>
 }
 
 enum CommunityError: Error, Equatable {
     case notFound
     case invalidDraft
     case emptyComment
+    /// The photos are too big to store with the post (until media storage is connected).
+    case photosTooLarge
 }

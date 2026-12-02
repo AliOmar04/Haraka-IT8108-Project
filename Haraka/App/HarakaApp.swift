@@ -24,6 +24,10 @@ import SwiftUI
             _groupActivityStore = State(initialValue: GroupActivityStore(
                 service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() })
             ))
+            // The feed and the groups are shared by every phone.
+            _communityStore = State(initialValue: CommunityStore(
+                service: FirestoreCommunityService(memberID: { DeviceMemberID.current() })
+            ))
         }
     }
 
