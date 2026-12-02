@@ -85,6 +85,8 @@ final class HarakaUITests: XCTestCase {
         foodSearch.typeText("Machboos")
         element("nutrition.food.machboos").tap()
         element("nutrition.log").tap()
+        XCTAssertTrue(app.staticTexts["First Meal"].waitForExistence(timeout: 5))
+        element("achievements.unlock.done").tap()
 
         let calories = app.staticTexts["nutrition.calories"]
         XCTAssertTrue(calories.waitForExistence(timeout: 5))
@@ -114,6 +116,11 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
         element("summary.effort.4").tap()
         element("summary.save").tap()
+        XCTAssertTrue(app.staticTexts["First Workout"].waitForExistence(timeout: 5))
+        element("achievements.unlock.done").tap()
+        if app.staticTexts["Personal Best"].waitForExistence(timeout: 2) {
+            element("achievements.unlock.done").tap()
+        }
 
         // Back on the Train Hub, the saved workout is the newest in History.
         let history = app.segmentedControls.buttons["History"]

@@ -16,7 +16,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 1 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 2 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
@@ -69,13 +69,19 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Feature | Screens | Status |
 |---|---|---|
-| F7 Meal & Nutrition Logging | 7.1 Nutrition Diary · 7.2 Meal Scan · 7.3 Food Search | ⬜ 0 / 3 |
-| F8 Nutrition Advisor Hub | 8.1 Advisor Clients · 8.2 Client Nutrition Review · 8.3 Meal Plan Builder | ⬜ 0 / 3 |
-| F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
+| F7 Meal & Nutrition Logging | 7.1 Nutrition Diary · 7.2 Meal Scan · 7.3 Food Search | 🟡 3 screens implemented on the feature branch, 0 / 3 counted until merged |
+| F8 Nutrition Advisor Hub | 8.1 Advisor Clients · 8.2 Client Nutrition Review · 8.3 Meal Plan Builder | 🟡 3 local screens built, Simulator verification and merge pending |
+| F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | 🟡 3 local screens built, Simulator verification and merge pending |
 
-**F7:** The feature branch implements the diary, searchable demo catalog, and photo/barcode input. The diary saves on the device and uses fixed demo targets until the team can connect authenticated member profiles and Firestore. The photo path uses Apple Vision to suggest one matching catalog food, with adjustable servings. Camera capture needs an iPhone. In the Simulator, import a clear banana photo and choose it under **Scan Meal → Choose Photo**. The demo barcode is `2000000000015`.
+**Verified on iPhone Simulator:** Food Search logs Chicken Machboos, the diary shows 520 kcal for one serving, and the entry survives an app restart. Entering the demo barcode `2000000000015` finds Rolled Oats.
 
-**Left:** Run F7 on Xcode and merge it into `develop` before counting its screens. Connect profile targets and Ramadan preferences, publish nutrition data to the Eat score, and integrate authenticated meal storage for advisor access. F8 and F9 remain open. F9 can award badges from saved workouts (`WorkoutStore.history`) and personal records.
+**F7 barcode lookup:** The demo barcode works offline. Other product codes use [Open Food Facts](https://world.openfoodfacts.org/). Only the barcode number goes to the catalog. The app asks members to review the portion before logging.
+
+**F8 local demo:** Log a meal as a Member, switch to Advisor, open Naser in Clients, send feedback, and assign a plan. Switch back to Member using the same Simulator and open Nutrition → Advisor Updates.
+
+**F9 local demo:** On a fresh diary, log a meal to see First Meal and check Profile → Achievements for the earned badge and XP. Saving a workout can also unlock badges. Profile and Nutrition share the local Ramadan setting. Sharing opens the iOS share sheet.
+
+**Left:** Verify meal photo recognition, barcode decoding from a package photo, live product lookup, and camera capture on an iPhone. Run the updated UI tests and verify F8 and F9 before merging. Firebase remains deferred. Profile targets and Eat score need F1 and F3. F8 still needs messaging, notifications, and live booking/verification data. F9 still needs habit and challenge activity and in-app Community sharing. Ali is also assigned to test F2, F6 and F14.
 
 ### Khalid Albuainain: F10, F11, F12 ★ (3 / 8)
 

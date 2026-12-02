@@ -143,7 +143,15 @@ final class NutritionStore {
     }
 
     var savedMeals: [SavedNutritionMeal] { diary.savedMeals }
-    var favoriteFoods: [NutritionFood] { NutritionFood.catalog.filter { isFavorite($0) } }
+    var favoriteFoods: [NutritionFood] {
+        let builtInIDs = Set(NutritionFood.catalog.map(\.id))
+        return (NutritionFood.catalog + recentFoods.filter { !builtInIDs.contains($0.id) })
+            .filter { isFavorite($0) }
+    }
+
+    var loggedDays: Set<Date> {
+        Set(diary.entries.map { Calendar.current.startOfDay(for: $0.date) })
+    }
 
     var recentFoods: [NutritionFood] {
         var seen = Set<String>()

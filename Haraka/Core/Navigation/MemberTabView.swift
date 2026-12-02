@@ -34,8 +34,20 @@ enum MemberTab: HarakaTab {
 /// `+` (Quick Log) button. Each tab owns its own NavigationStack, so its back stack survives
 /// tab switches. Quick Log opens as a sheet over whichever tab is showing.
 struct MemberTabView: View {
+    @Environment(WorkoutStore.self) private var workouts
     @State private var selection: MemberTab = .home
     @State private var isQuickLogPresented = false
+    @State private var nutrition: NutritionStore
+    @State private var achievements: AchievementStore
+    @State private var unlockedBadge: AchievementBadge?
+    let memberID: String
+
+    init(memberID: String = "preview") {
+        self.memberID = memberID
+        let defaults: UserDefaults? = FirebaseSetup.usesSampleData || memberID == "preview" ? nil : .standard
+        _nutrition = State(initialValue: NutritionStore(memberID: memberID, defaults: defaults))
+        _achievements = State(initialValue: AchievementStore(memberID: memberID, defaults: defaults))
+    }
 
     var body: some View {
         HarakaTabScaffold(selection: $selection) { tab in
@@ -48,16 +60,34 @@ struct MemberTabView: View {
         .sheet(isPresented: $isQuickLogPresented) {
             QuickLogSheet()
         }
+        .sheet(item: $unlockedBadge, onDismiss: showNextBadge) { badge in
+            BadgeUnlockedView(badge: badge) { unlockedBadge = nil }
+                .interactiveDismissDisabled()
+        }
+        .onChange(of: selection) {
+            if selection == .profile { updateAchievements() }
+        }
+    }
+
+    private func updateAchievements() {
+        achievements.record(nutritionDays: nutrition.loggedDays, workout: workouts.lastSavedWorkout)
+        showNextBadge()
+    }
+
+    private func showNextBadge() {
+        guard unlockedBadge == nil, !isQuickLogPresented, let badge = achievements.pending.first else { return }
+        achievements.acknowledge(badge)
+        unlockedBadge = badge
     }
 
     @ViewBuilder
     private func root(for tab: MemberTab) -> some View {
         switch tab {
         case .home: HomeRootView()
-        case .train: TrainRootView()
-        case .nutrition: NutritionRootView()
+        case .train: TrainRootView(onWorkoutDismissed: updateAchievements)
+        case .nutrition: NutritionRootView(store: nutrition, memberID: memberID, onLoggingDismissed: updateAchievements)
         case .community: CommunityRootView()
-        case .profile: ProfileRootView()
+        case .profile: ProfileRootView(achievements: achievements, nutrition: nutrition, workouts: workouts)
         }
     }
 }

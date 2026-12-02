@@ -6,6 +6,7 @@ import SwiftUI
 /// organise the content. Starting any workout opens Active Workout (4.2) full screen.
 struct TrainRootView: View {
     @Environment(WorkoutStore.self) private var store
+    var onWorkoutDismissed: () -> Void = {}
 
     @State private var segment: TrainSegment = .forYou
     @State private var searchText = ""
@@ -47,7 +48,7 @@ struct TrainRootView: View {
         .navigationDestination(for: TrainDestination.self) { destination in
             destination.screen
         }
-        .fullScreenCover(item: $activeWorkout) { plan in
+        .fullScreenCover(item: $activeWorkout, onDismiss: onWorkoutDismissed) { plan in
             ActiveWorkoutFlow(plan: plan)
         }
     }

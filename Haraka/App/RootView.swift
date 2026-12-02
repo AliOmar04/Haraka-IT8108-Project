@@ -14,7 +14,7 @@ struct RootView: View {
             SignInPlaceholderView()
             #endif
         case .signedIn(.member):
-            MemberTabView()
+            MemberTabView(memberID: appState.currentUser?.id ?? "preview")
         case .signedIn(.coach):
             CoachTabView()
         case .signedIn(.advisor):

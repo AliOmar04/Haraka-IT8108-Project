@@ -11,6 +11,8 @@ final class WorkoutStore {
     private(set) var exercises: [Exercise] = []
     /// Completed workouts, newest first.
     private(set) var history: [CompletedWorkout] = []
+    /// A workout saved in this session, excluding preloaded sample history.
+    private(set) var lastSavedWorkout: CompletedWorkout?
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
@@ -48,6 +50,7 @@ final class WorkoutStore {
     func save(_ workout: CompletedWorkout) async throws {
         try await service.save(workout)
         history.insert(workout, at: 0)
+        lastSavedWorkout = workout
     }
 
     /// Workouts and exercises whose name or muscle group contains `query`

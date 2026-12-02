@@ -14,6 +14,7 @@ struct NutritionLoggingView: View {
     @State private var scanStatus: String?
     @State private var scanning = false
     @State private var barcode = ""
+    @State private var manualBarcodeRequest: String?
 
     let store: NutritionStore
     let date: Date
@@ -120,6 +121,15 @@ struct NutritionLoggingView: View {
                 await scan { cameraImage }
                 if !Task.isCancelled { self.cameraImage = nil }
             }
+            .task(id: manualBarcodeRequest) {
+                guard let code = manualBarcodeRequest else { return }
+                scanning = true
+                defer {
+                    scanning = false
+                    manualBarcodeRequest = nil
+                }
+                await lookUpBarcode(code)
+            }
             .onChange(of: source) {
                 scanStatus = nil
             }
@@ -182,7 +192,7 @@ struct NutritionLoggingView: View {
         } header: {
             Text(source.title)
         } footer: {
-            Text("Nutrition values are estimates from the built-in demo catalog.")
+            Text("Review the nutrition values and serving before logging.")
         }
     }
 
@@ -218,7 +228,7 @@ struct NutritionLoggingView: View {
                 .disabled(scanning)
             if source == .barcode {
                 TextField("Enter barcode", text: $barcode).keyboardType(.numberPad)
-                Button("Look Up Barcode") { lookUpBarcode(barcode) }
+                Button("Look Up Barcode") { manualBarcodeRequest = barcode }
                     .disabled(barcode.isEmpty || scanning)
             }
             if scanning {
@@ -232,6 +242,7 @@ struct NutritionLoggingView: View {
                 Text("Photo recognition suggests one catalog food. Check the suggestion and set the portion before logging.")
             } else {
                 Text("The demo catalog includes barcode 2000000000015.")
+                Link("Packaged food data from Open Food Facts", destination: URL(string: "https://world.openfoodfacts.org/")!)
             }
         }
     }
@@ -246,12 +257,25 @@ struct NutritionLoggingView: View {
         servings.append(NutritionServing(food: food))
     }
 
-    private func lookUpBarcode(_ code: String) {
-        if let food = NutritionFood.matching(barcode: code) {
+    private func lookUpBarcode(_ code: String) async {
+        scanStatus = String(localized: "Looking up barcode \(code)…")
+        do {
+            let food = try await ProductBarcodeLookup.food(for: code)
+            guard !Task.isCancelled else { return }
+            guard let food else {
+                scanStatus = String(localized: "Barcode \(code) was read, but the product isn’t listed. Try Food Search.")
+                return
+            }
             add(food)
-            scanStatus = String(localized: "Barcode matched. Review the serving above.")
-        } else {
-            scanStatus = String(localized: "Barcode missing from the demo catalog. Try Food Search.")
+            scanStatus = String(localized: "Found \(food.name). Review the serving above.")
+        } catch ProductBarcodeLookup.LookupError.invalidBarcode {
+            scanStatus = String(localized: "Enter the 8, 12, 13, or 14 digits printed on the package.")
+        } catch ProductBarcodeLookup.LookupError.incompleteNutrition {
+            scanStatus = String(localized: "The catalog entry for \(code) is missing nutrition details. Try Food Search.")
+        } catch {
+            if !Task.isCancelled {
+                scanStatus = String(localized: "Couldn’t reach the product catalog. Check your connection and try again.")
+            }
         }
     }
 
@@ -271,7 +295,7 @@ struct NutritionLoggingView: View {
             if scanSource == .barcode {
                 if let code = result.first?.label {
                     barcode = code
-                    lookUpBarcode(code)
+                    await lookUpBarcode(code)
                 } else {
                     scanStatus = String(localized: "No barcode found. Try a clearer photo or enter the code.")
                 }

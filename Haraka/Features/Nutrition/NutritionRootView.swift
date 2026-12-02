@@ -1,17 +1,10 @@
 import SwiftUI
 
 struct NutritionRootView: View {
-    @Environment(AppState.self) private var appState
-
-    var body: some View {
-        let memberID = appState.currentUser?.id ?? "preview"
-        NutritionDiaryView(memberID: memberID)
-            .id(memberID)
-    }
-}
-
-private struct NutritionDiaryView: View {
-    @State private var store: NutritionStore
+    let store: NutritionStore
+    let memberID: String
+    var onLoggingDismissed: () -> Void = {}
+    @State private var advisorHub = AdvisorHubStore()
     @State private var date = Date.now
     @State private var logging: LoggingRoute?
     @State private var slotToSave: NutritionMealSlot?
@@ -26,12 +19,6 @@ private struct NutritionDiaryView: View {
             case .scan: "scan"
             }
         }
-    }
-
-    init(memberID: String) {
-        _store = State(initialValue: NutritionStore(
-            memberID: memberID, defaults: FirebaseSetup.usesSampleData || memberID == "preview" ? nil : .standard
-        ))
     }
 
     private var suggestedSlot: NutritionMealSlot { .suggested(ramadan: store.ramadan) }
@@ -51,6 +38,7 @@ private struct NutritionDiaryView: View {
                 PrimaryButton("Search Food") { logging = .search(suggestedSlot) }
                     .accessibilityIdentifier("nutrition.search")
                 SecondaryButton("Scan Meal") { logging = .scan(suggestedSlot) }
+                advisorUpdates
             } trailing: {
                 ForEach(visibleSlots) { slot in
                     mealGroup(slot)
@@ -61,7 +49,7 @@ private struct NutritionDiaryView: View {
         }
         .background(.appBackground)
         .navigationTitle("Nutrition")
-        .sheet(item: $logging) { route in
+        .sheet(item: $logging, onDismiss: onLoggingDismissed) { route in
             switch route {
             case .search(let slot):
                 NutritionLoggingView(store: store, date: date, slot: slot, startsWithScan: false, onSave: didSave)
@@ -90,6 +78,41 @@ private struct NutritionDiaryView: View {
             guard confirmation != nil else { return }
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { confirmation = nil }
+        }
+    }
+
+    @ViewBuilder
+    private var advisorUpdates: some View {
+        let feedback = advisorHub.feedback(for: memberID)
+        let plans = advisorHub.plans(for: memberID)
+        if !feedback.isEmpty || !plans.isEmpty {
+            NavigationLink {
+                List {
+                    Section("Feedback") {
+                        if feedback.isEmpty { Text("No feedback yet").foregroundStyle(.secondary) }
+                        ForEach(feedback) { note in
+                            VStack(alignment: .leading) {
+                                Text(note.text)
+                                Text(note.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    ForEach(plans) { plan in
+                        Section(plan.name) {
+                            ForEach(plan.items.sorted { $0.day < $1.day }) { item in
+                                VStack(alignment: .leading) {
+                                    Text(item.serving.food.name)
+                                    Text("Day \(item.day + 1) · \(Text(item.slot.title)) · \(item.serving.count, format: .number) × \(item.serving.food.portion)")
+                                        .font(.caption)
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("Advisor Updates")
+            } label: {
+                Label("Advisor Updates", systemImage: "person.crop.rectangle")
+            }
         }
     }
 
@@ -213,6 +236,7 @@ private struct NutritionDiaryView: View {
 }
 
 #Preview {
-    NavigationStack { NutritionRootView() }
-        .environment(AppState())
+    NavigationStack {
+        NutritionRootView(store: NutritionStore(memberID: "preview", defaults: nil), memberID: "preview")
+    }
 }
