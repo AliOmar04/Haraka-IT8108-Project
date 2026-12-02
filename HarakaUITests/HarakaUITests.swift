@@ -69,6 +69,101 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("wellness.range").waitForExistence(timeout: 5), "Home kept Wellness Score pushed")
     }
 
+    // MARK: - Sign in and onboarding (Feature 1)
+
+    /// Sign In with the in-memory sample account opens the member's Home.
+    @MainActor
+    func testSignInWithEmail() throws {
+        launchSignInFlow()
+
+        type("naser@example.com", into: "signIn.email")
+        type("Haraka123", into: "signIn.password")
+        element("signIn.submit").tap()
+
+        XCTAssertTrue(element("home.wellnessScore").exists, "Signed in to Home")
+    }
+
+    /// A wrong password shows an inline error and stays on Sign In.
+    @MainActor
+    func testWrongPasswordShowsAnError() throws {
+        launchSignInFlow()
+
+        type("naser@example.com", into: "signIn.email")
+        type("not-my-password", into: "signIn.password")
+        element("signIn.submit").tap()
+
+        XCTAssertTrue(element("signIn.error").exists)
+        XCTAssertTrue(element("signIn.submit").exists, "Still on Sign In")
+    }
+
+    /// Create Account → Goals → Quick Tour → Home, for a new member.
+    @MainActor
+    func testCreateAMemberAccountAndFinishOnboarding() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Fatima K.", into: "createAccount.name")
+        type("fatima@example.com", into: "createAccount.email")
+        type("Runner2026", into: "createAccount.password")
+        element("createAccount.continue").tap()
+
+        element("health.goal.sleepBetter").tap()
+        XCTAssertTrue(element("health.goal.sleepBetter").isSelected)
+        element("health.continue").tap()
+
+        element("tour.next").tap()
+        element("tour.next").tap()
+        element("tour.done").tap()
+
+        XCTAssertTrue(element("home.wellnessScore").exists, "Onboarding ends on Home")
+    }
+
+    /// An email that is already registered shows the error and a way back to Sign In.
+    @MainActor
+    func testRegisteredEmailCannotSignUpAgain() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Naser", into: "createAccount.name")
+        type("naser@example.com", into: "createAccount.email")
+        type("Haraka2026", into: "createAccount.password")
+        element("createAccount.continue").tap()
+
+        element("createAccount.signInInstead").tap()
+        XCTAssertTrue(element("signIn.submit").exists, "Back on Sign In")
+    }
+
+    /// Coaches skip the member onboarding and land in the coach workspace.
+    @MainActor
+    func testCoachSignUpOpensTheCoachWorkspace() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Reem A.", into: "createAccount.name")
+        type("reem@example.com", into: "createAccount.email")
+        type("Coaching2026", into: "createAccount.password")
+        element("createAccount.role.coach").tap()
+        element("createAccount.continue").tap()
+
+        XCTAssertTrue(element("tab.coach.clients").exists, "Coach tab bar")
+    }
+
+    /// Relaunches on the real Sign In, still with the in-memory sample accounts.
+    @MainActor
+    private func launchSignInFlow() {
+        app.terminate()
+        app.launchArguments = ["-sampleData", "-signInFlow"]
+        app.launch()
+    }
+
+    /// Taps a text field and types into it.
+    @MainActor
+    private func type(_ text: String, into identifier: String) {
+        let field = element(identifier)
+        field.tap()
+        field.typeText(text)
+    }
+
     // MARK: - Home, Wellness Score & Quick Log (Feature 3)
 
     /// Quick Log → Water: a toast confirms the glass, and Undo takes it back.
