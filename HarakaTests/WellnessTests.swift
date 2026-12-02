@@ -158,6 +158,31 @@ struct QuickLogParserTests {
         #expect(steps == 20 * QuickLogParser.stepsPerWalkingMinute)
     }
 
+    @Test func hoursAndMinutesAreAddedTogether() {
+        #expect(QuickLogParser.parse("slept 7 hours 30 minutes") == .sleep(minutes: 450))
+        guard case .walk(_, let minutes, _) = QuickLogParser.parse("walked 1 hour 30 minutes") else {
+            Issue.record("Expected a walk")
+            return
+        }
+        #expect(minutes == 90)
+    }
+
+    @Test(arguments: ["I took a nap", "played badminton"])
+    func moodWordsInsideOtherWordsAreIgnored(_ text: String) {
+        #expect(QuickLogParser.parse(text) == nil)
+    }
+
+    @Test func notGoodIsNotLoggedAsGood() {
+        #expect(QuickLogParser.parse("feeling not good") != .mood(.good))
+        #expect(QuickLogParser.parse("feeling not good") == .mood(.low))
+        #expect(QuickLogParser.parse("not bad") == .mood(.okay))
+    }
+
+    @Test func numbersStuckToTheirUnitAreRead() {
+        #expect(QuickLogParser.parse("slept 7.5hrs") == .sleep(minutes: 450))
+        #expect(QuickLogParser.parse("I drank 2 glasses.") == .water(glasses: 2))
+    }
+
     @Test(arguments: ["", "hello", "slept well", "500 glasses", "steps"])
     func ignoresWhatItCannotUnderstand(_ text: String) {
         // "slept well" has no number, "500 glasses" is not a realistic amount.
