@@ -67,7 +67,7 @@ struct FeedView: View {
                 Text("Share a workout or say something positive to get things started.")
             }
         }
-        CardGrid {
+        MasonryGrid {
             ForEach(posts) { PostCard(post: $0) }
             suggestionCard
         }
