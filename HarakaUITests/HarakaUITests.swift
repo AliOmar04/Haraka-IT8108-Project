@@ -41,8 +41,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "member")
 
         element("quickLog.button").tap()
-        let body = element("quickLog.body")
-        XCTAssertEqual(body.label, "Quick Log — Screen 3.3 · Feature 3 · Owner: Naser")
+        let body = element("quickLog.tile.water")
 
         // Drag the sheet down by its title bar, like a person swiping it away.
         let titleBar = app.navigationBars["Quick Log"]
@@ -59,15 +58,155 @@ final class HarakaUITests: XCTestCase {
     func testTabsKeepIndependentNavigationStacks() throws {
         signIn(as: "member")
 
-        // Push a detail in Home, switch to Nutrition and back: the detail is still shown.
-        element("placeholder.pushDetail").tap()
-        XCTAssertTrue(element("placeholder.detail").exists)
+        // Push Wellness Score in Home, switch to Train and back: Wellness Score is still shown.
+        element("home.wellnessScore").tap()
+        XCTAssertTrue(element("wellness.range").exists)
 
-        element("tab.member.nutrition").tap()
-        XCTAssertTrue(element("placeholder.pushDetail").waitForExistence(timeout: 5), "Nutrition shows its own root")
+        element("tab.member.train").tap()
+        XCTAssertTrue(element("train.segment").waitForExistence(timeout: 5), "Train shows its own root")
 
         element("tab.member.home").tap()
-        XCTAssertTrue(element("placeholder.detail").waitForExistence(timeout: 5), "Home kept its pushed detail")
+        XCTAssertTrue(element("wellness.range").waitForExistence(timeout: 5), "Home kept Wellness Score pushed")
+    }
+
+    // MARK: - Sign in and onboarding (Feature 1)
+
+    /// Sign In with the in-memory sample account opens the member's Home.
+    @MainActor
+    func testSignInWithEmail() throws {
+        launchSignInFlow()
+
+        type("naser@example.com", into: "signIn.email")
+        type("Haraka123", into: "signIn.password")
+        element("signIn.submit").tap()
+
+        XCTAssertTrue(element("home.wellnessScore").exists, "Signed in to Home")
+    }
+
+    /// A wrong password shows an inline error and stays on Sign In.
+    @MainActor
+    func testWrongPasswordShowsAnError() throws {
+        launchSignInFlow()
+
+        type("naser@example.com", into: "signIn.email")
+        type("not-my-password", into: "signIn.password")
+        element("signIn.submit").tap()
+
+        XCTAssertTrue(element("signIn.error").exists)
+        XCTAssertTrue(element("signIn.submit").exists, "Still on Sign In")
+    }
+
+    /// Create Account → Goals → Quick Tour → Home, for a new member.
+    @MainActor
+    func testCreateAMemberAccountAndFinishOnboarding() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Fatima K.", into: "createAccount.name")
+        type("fatima@example.com", into: "createAccount.email")
+        type("Runner2026", into: "createAccount.password")
+        element("createAccount.continue").tap()
+
+        element("health.goal.sleepBetter").tap()
+        XCTAssertTrue(element("health.goal.sleepBetter").isSelected)
+        element("health.continue").tap()
+
+        element("tour.next").tap()
+        element("tour.next").tap()
+        element("tour.done").tap()
+
+        XCTAssertTrue(element("home.wellnessScore").exists, "Onboarding ends on Home")
+    }
+
+    /// An email that is already registered shows the error and a way back to Sign In.
+    @MainActor
+    func testRegisteredEmailCannotSignUpAgain() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Naser", into: "createAccount.name")
+        type("naser@example.com", into: "createAccount.email")
+        type("Haraka2026", into: "createAccount.password")
+        element("createAccount.continue").tap()
+
+        element("createAccount.signInInstead").tap()
+        XCTAssertTrue(element("signIn.submit").exists, "Back on Sign In")
+    }
+
+    /// Coaches skip the member onboarding and land in the coach workspace.
+    @MainActor
+    func testCoachSignUpOpensTheCoachWorkspace() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Reem A.", into: "createAccount.name")
+        type("reem@example.com", into: "createAccount.email")
+        type("Coaching2026", into: "createAccount.password")
+        element("createAccount.role.coach").tap()
+        element("createAccount.continue").tap()
+
+        XCTAssertTrue(element("tab.coach.clients").exists, "Coach tab bar")
+    }
+
+    /// Relaunches on the real Sign In, still with the in-memory sample accounts.
+    @MainActor
+    private func launchSignInFlow() {
+        app.terminate()
+        app.launchArguments = ["-sampleData", "-signInFlow"]
+        app.launch()
+    }
+
+    /// Taps a text field and types into it.
+    @MainActor
+    private func type(_ text: String, into identifier: String) {
+        let field = element(identifier)
+        field.tap()
+        field.typeText(text)
+    }
+
+    // MARK: - Home, Wellness Score & Quick Log (Feature 3)
+
+    /// Quick Log → Water: a toast confirms the glass, and Undo takes it back.
+    @MainActor
+    func testQuickLogWaterAndUndo() throws {
+        signIn(as: "member")
+
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+
+        let toast = element("quickLog.toast")
+        XCTAssertTrue(toast.label.contains("6 of 8"), "Toast says \(toast.label)")
+
+        element("quickLog.undo").tap()
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 5), "Undo hides the toast")
+
+        // Logging a sentence works too.
+        let field = element("quickLog.say")
+        field.tap()
+        field.typeText("slept 8 hours\n")
+        XCTAssertTrue(element("quickLog.toast").label.contains("8h"), "Sleep was logged")
+    }
+
+    /// Home's Start opens the Active Workout of today's program workout (Feature 4).
+    @MainActor
+    func testHomeStartsTodaysWorkout() throws {
+        signIn(as: "member")
+
+        element("home.today.start").tap()
+        XCTAssertTrue(element("workout.timer").exists)
+    }
+
+    /// Wellness Score's Eat row sends the member to the Nutrition tab.
+    @MainActor
+    func testWellnessScorePillarOpensItsTab() throws {
+        signIn(as: "member")
+
+        element("home.wellnessScore").tap()
+        element("wellness.range").buttons["Month"].tap()
+        XCTAssertTrue(element("wellness.chart").exists)
+
+        element("wellness.pillar.eat").tap()
+        XCTAssertTrue(element("tab.member.nutrition").isSelected, "Eat opens the Nutrition tab")
     }
 
     // MARK: - Workout tracking (Feature 4)
