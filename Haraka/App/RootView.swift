@@ -1,45 +1,48 @@
 import SwiftUI
 
-/// Top-level router. Shows the sign-in flow when signed out, otherwise the signed-in
-/// role's tab bar. In DEBUG builds the sign-in flow is the developer role picker.
+/// Top-level router. Shows the sign-in flow (Feature 1) when signed out, otherwise the signed-in
+/// role's tab bar. While the app checks whether someone is still signed in, it shows the logo.
+///
+/// UI tests start with `-sampleData` and get the Debug developer role picker instead of Sign In,
+/// so their sign-in step stays one tap. Adding `-signInFlow` shows the real Sign In with the
+/// in-memory accounts (sample account: naser@example.com / Haraka123).
 struct RootView: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        switch appState.phase {
-        case .signedOut:
-            #if DEBUG
-            DevLauncherView()
-            #else
-            SignInPlaceholderView()
-            #endif
-        case .signedIn(.member):
-            MemberTabView()
-        case .signedIn(.coach):
-            CoachTabView()
-        case .signedIn(.advisor):
-            AdvisorTabView()
-        case .signedIn(.admin):
-            AdminTabView()
+        Group {
+            switch appState.phase {
+            case .signedOut:
+                if appState.isRestoringSession {
+                    LaunchView()
+                } else if showsDeveloperLauncher {
+                    #if DEBUG
+                    DevLauncherView()
+                    #endif
+                } else {
+                    OnboardingFlow()
+                }
+            case .signedIn(.member):
+                MemberTabView()
+            case .signedIn(.coach):
+                CoachTabView()
+            case .signedIn(.advisor):
+                AdvisorTabView()
+            case .signedIn(.admin):
+                AdminTabView()
+            }
+        }
+        .task {
+            await appState.restoreSession()
         }
     }
-}
 
-/// Release-build stand-in for Sign In until Feature 1 is built.
-private struct SignInPlaceholderView: View {
-    var body: some View {
-        VStack(spacing: Spacing.small) {
-            Image(.harakaLogo)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 96, height: 96)
-                .accessibilityHidden(true)
-            Text(verbatim: "Sign In — Feature 1")
-                .font(.haraka.title)
-                .foregroundStyle(.textPrimary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.appBackground)
+    private var showsDeveloperLauncher: Bool {
+        #if DEBUG
+        return FirebaseSetup.usesSampleData && !CommandLine.arguments.contains("-signInFlow")
+        #else
+        return false
+        #endif
     }
 }
 
@@ -52,4 +55,5 @@ private struct SignInPlaceholderView: View {
         .environment(ChallengeStore())
         .environment(CommunityStore())
         .environment(CoachStore())
+        .environment(WellnessStore())
 }

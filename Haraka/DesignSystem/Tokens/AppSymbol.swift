@@ -99,6 +99,29 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Swap an exercise for another one.
     case swap = "arrow.triangle.2.circlepath"
 
+    // MARK: Home, Wellness Score and Quick Log (Feature 3)
+
+    case notifications = "bell"
+    /// Daily habits (Feature 6), e.g. the Home habits card.
+    case habits = "checklist"
+    /// Scan a meal with the camera (Feature 7's AI Meal Scan).
+    case camera = "camera"
+    /// Heat warnings (the "Feels like 41 °C" banner).
+    case heat = "sun.max"
+    /// Undo the latest Quick Log entry.
+    case undo = "arrow.uturn.backward"
+    /// "How is my score calculated?" and other explanations.
+    case info = "info.circle"
+
+    // MARK: Sign in and onboarding (Feature 1)
+
+    case showPassword = "eye"
+    case hidePassword = "eye.slash"
+    /// Sign in with Apple.
+    case apple = "apple.logo"
+    /// A form error, e.g. under an email field.
+    case warning = "exclamationmark.triangle"
+
     // MARK: Community (Feature 11). The heart already means Mind, so a like is a thumbs-up.
 
     /// Like a post. Use `.symbolVariant(.fill)` once the member has liked it.

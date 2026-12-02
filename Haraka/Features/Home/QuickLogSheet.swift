@@ -2,30 +2,347 @@ import SwiftUI
 
 /// Quick Log sheet — Screen 3.3 · Feature 3 · Owner: Naser.
 /// Presented from every Member tab by the `+` button in `MemberTabView`.
-/// Foundation placeholder: the feature owner replaces this view's content (keep Cancel).
+///
+/// The fastest way to log anything: six large, colour-coded tiles (each in its pillar's colour),
+/// a typed or dictated sentence, and one-tap "Log again" for recent entries. Logging keeps the
+/// sheet open and shows a toast with Undo, so mistakes are easy to fix.
 struct QuickLogSheet: View {
+    @Environment(WellnessStore.self) private var store
+    @Environment(WorkoutStore.self) private var workoutStore
     @Environment(\.dismiss) private var dismiss
+
+    @State private var typedEntry = ""
+    @State private var didNotUnderstand = false
+    @State private var isAskingMood = false
+    @State private var isAskingSleep = false
+    @State private var destination: QuickLogDestination?
+    /// The workout started from the Workout tile (Feature 4's Active Workout flow).
+    @State private var activeWorkout: WorkoutPlan?
+    @State private var errorMessage: LocalizedStringResource?
 
     var body: some View {
         NavigationStack {
-            Text(verbatim: "Quick Log — Screen 3.3 · Feature 3 · Owner: Naser")
-                .font(.haraka.body)
-                .foregroundStyle(.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(Spacing.screenMargin)
-                .accessibilityIdentifier("quickLog.body")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.appBackground)
-                .navigationTitle("Quick Log")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
-                            dismiss()
-                        }
-                        .accessibilityIdentifier("quickLog.cancel")
-                    }
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                    tiles
+                    typedField
+                    logAgain
                 }
+                .screenMargins()
+                .padding(.vertical, Spacing.small)
+            }
+            .background(.appBackground)
+            .safeAreaInset(edge: .bottom) {
+                toast
+            }
+            .animation(.snappy, value: store.lastLogged?.id)
+            .navigationTitle("Quick Log")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("quickLog.cancel")
+                }
+            }
+            .navigationDestination(item: $destination) { destination in
+                destination.screen
+            }
+        }
+        .task {
+            if !store.hasLoaded { await store.load() }
+            if !workoutStore.hasLoaded { await workoutStore.load() }
+        }
+        .onAppear {
+            // A toast from an earlier visit shouldn't come back.
+            store.clearLastLogged()
+        }
+        .sensoryFeedback(.success, trigger: store.lastLogged?.id)
+        .confirmationDialog("How do you feel?", isPresented: $isAskingMood, titleVisibility: .visible) {
+            ForEach(Mood.allCases.reversed()) { mood in
+                Button {
+                    log(.mood(mood))
+                } label: {
+                    Text(mood.title)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("How long did you sleep last night?", isPresented: $isAskingSleep, titleVisibility: .visible) {
+            ForEach(Array(stride(from: 300, through: 540, by: 30)), id: \.self) { minutes in
+                Button(HomeFormat.sleep(minutes)) {
+                    log(.sleep(minutes: minutes))
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .fullScreenCover(item: $activeWorkout, onDismiss: { dismiss() }) { plan in
+            ActiveWorkoutFlow(plan: plan)
+        }
+        .alert(
+            Text("Couldn't save"),
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let errorMessage { Text(errorMessage) }
+        }
+    }
+
+    // MARK: Tiles
+
+    private var tiles: some View {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.tileGap), count: 3),
+            spacing: Spacing.tileGap
+        ) {
+            tile("water", .water, "Water", "+1 glass", tint: Pillar.mind) { log(.water(glasses: 1)) }
+            tile("meal", .camera, "Meal", "Scan or search", tint: Pillar.eat) { destination = .mealScan }
+            tile("workout", .train, "Workout", "Start now", tint: Pillar.move) { startWorkout() }
+            tile("mood", .mind, "Mood", "How do you feel?", tint: Pillar.mind) { isAskingMood = true }
+            tile("sleep", .rest, "Sleep", "Last night", tint: Pillar.rest) { isAskingSleep = true }
+            tile("askAI", .aiPlan, "Ask AI", "Haraka AI", tint: Pillar.rest) { destination = .aiCoach }
+        }
+    }
+
+    private func tile(
+        _ id: String,
+        _ symbol: AppSymbol,
+        _ title: LocalizedStringKey,
+        _ subtitle: LocalizedStringKey,
+        tint pillar: Pillar,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: Spacing.small) {
+                Image(symbol: symbol)
+                    .font(.title3)
+                    .foregroundStyle(pillar.strong)
+                    .frame(width: Size.iconCircle + 8, height: Size.iconCircle + 8)
+                    .background(pillar.tint, in: .circle)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                Text(subtitle)
+                    .font(.haraka.caption)
+                    .foregroundStyle(.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.vertical, Spacing.cardGap)
+            .padding(.horizontal, Spacing.xSmall)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(.border)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("quickLog.tile.\(id)")
+    }
+
+    // MARK: Typed or dictated entry
+
+    private var typedField: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            TextField("Or just say it: “I drank 2 glasses”", text: $typedEntry)
+                .font(.haraka.body)
+                .submitLabel(.done)
+                .padding(.horizontal, Spacing.cardGap)
+                .frame(minHeight: Size.minTouchTarget)
+                .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(.border)
+                }
+                .onSubmit(logTypedEntry)
+                .onChange(of: typedEntry) { didNotUnderstand = false }
+                .accessibilityIdentifier("quickLog.say")
+
+            if didNotUnderstand {
+                Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes” or “feeling great”.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.alert)
+                    .accessibilityIdentifier("quickLog.say.hint")
+            }
+        }
+    }
+
+    private func logTypedEntry() {
+        guard let kind = QuickLogParser.parse(typedEntry) else {
+            didNotUnderstand = !typedEntry.trimmingCharacters(in: .whitespaces).isEmpty
+            return
+        }
+        typedEntry = ""
+        log(kind)
+    }
+
+    // MARK: Log again
+
+    @ViewBuilder
+    private var logAgain: some View {
+        if !store.context.logAgain.isEmpty {
+            Text("Log again")
+                .font(.haraka.subheadline.weight(.semibold))
+                .foregroundStyle(.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, Spacing.xSmall)
+
+            VStack(spacing: 0) {
+                ForEach(Array(store.context.logAgain.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 {
+                        Divider().padding(.leading, Spacing.cardPadding + Size.iconCircle + Spacing.cardGap)
+                    }
+                    logAgainRow(entry, index: index)
+                }
+            }
+            .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(.border)
+            }
+        }
+    }
+
+    private func logAgainRow(_ entry: QuickLogEntry, index: Int) -> some View {
+        HStack(spacing: Spacing.cardGap) {
+            Image(symbol: entry.pillar.icon)
+                .foregroundStyle(entry.pillar.strong)
+                .frame(width: Size.iconCircle, height: Size.iconCircle)
+                .background(entry.pillar.tint, in: .circle)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                logAgainTitle(entry)
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                logAgainSubtitle(entry)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            PillButton("+ Add", style: .emphasized) {
+                // A fresh copy, so each log gets its own toast and Undo.
+                log(entry.kind)
+            }
+            .accessibilityLabel(Text("Add \(logAgainTitle(entry))"))
+            .accessibilityIdentifier("quickLog.logAgain.\(index)")
+        }
+        .padding(.horizontal, Spacing.cardPadding)
+        .padding(.vertical, Spacing.small)
+    }
+
+    private func logAgainTitle(_ entry: QuickLogEntry) -> Text {
+        switch entry.kind {
+        case .food(let name, _, _), .walk(let name, _, _):
+            Text(verbatim: name)
+        case .water(let glasses):
+            Text("Water · \(glasses) glasses")
+        case .sleep(let minutes):
+            Text("Sleep · \(HomeFormat.sleep(minutes))")
+        case .mood(let mood):
+            Text("Mood · \(Text(mood.title))")
+        case .steps(let steps):
+            Text("\(HomeFormat.count(steps)) steps")
+        }
+    }
+
+    private func logAgainSubtitle(_ entry: QuickLogEntry) -> Text {
+        switch entry.kind {
+        case .food(_, let calories, _):
+            Text("Snack · \(calories) kcal")
+        case .walk(_, _, let steps):
+            Text("Move · \(HomeFormat.count(steps)) steps")
+        default:
+            Text(entry.pillar.title)
+        }
+    }
+
+    // MARK: Toast
+
+    @ViewBuilder
+    private var toast: some View {
+        if let entry = store.lastLogged {
+            HStack(spacing: Spacing.small) {
+                Image(symbol: .done)
+                    .foregroundStyle(.mintBase)
+                    .accessibilityHidden(true)
+                HomeFormat.logged(entry, today: store.today, targets: store.targets)
+                    .font(.haraka.subheadline.weight(.semibold))
+                    .foregroundStyle(.surface)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("quickLog.toast")
+                Button {
+                    Task {
+                        do { try await store.undoLastLog() } catch { errorMessage = "Your last entry couldn't be undone. Try again." }
+                    }
+                } label: {
+                    Label("Undo", symbol: .undo)
+                        .labelStyle(.titleOnly)
+                        .font(.haraka.subheadline.weight(.bold))
+                        .foregroundStyle(.surface)
+                        .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("quickLog.undo")
+            }
+            .padding(.horizontal, Spacing.cardPadding)
+            .padding(.vertical, Spacing.xSmall)
+            .background(.textPrimary, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .screenMargins()
+            .padding(.bottom, Spacing.small)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            // Hides itself after a few seconds, unless a newer entry replaced it.
+            .task(id: entry.id) {
+                try? await Task.sleep(for: .seconds(4))
+                if store.lastLogged?.id == entry.id {
+                    store.clearLastLogged()
+                }
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private func log(_ kind: QuickLogEntry.Kind) {
+        Task {
+            do {
+                try await store.log(QuickLogEntry(kind: kind))
+            } catch {
+                errorMessage = "Your entry couldn't be saved. Try again."
+            }
+        }
+    }
+
+    /// Starts the member's next program workout, or a strength workout if they have no program.
+    private func startWorkout() {
+        activeWorkout = workoutStore.program?.nextWorkout ?? workoutStore.quickStart(.strength)
+    }
+}
+
+/// Screens pushed inside the Quick Log sheet. Both belong to other features and are placeholders
+/// until those features are built.
+enum QuickLogDestination: Hashable, Identifiable {
+    /// Screen 7.2 AI Meal Scan (Feature 7).
+    case mealScan
+    /// Screen 2.1 AI Coach Chat (Feature 2).
+    case aiCoach
+
+    var id: Self { self }
+
+    @ViewBuilder
+    var screen: some View {
+        switch self {
+        case .mealScan:
+            PlaceholderScreen(title: "Scan Meal", screen: "7.2 AI Meal Scan", feature: "F7", owner: "Ali")
+        case .aiCoach:
+            HomeDestination.aiCoach.screen
         }
     }
 }
@@ -35,4 +352,6 @@ struct QuickLogSheet: View {
         .sheet(isPresented: .constant(true)) {
             QuickLogSheet()
         }
+        .environment(WellnessStore())
+        .environment(WorkoutStore())
 }

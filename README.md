@@ -22,12 +22,12 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
-| Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
+| Naser Alrayes | F1, F2 ★, F3 | 7 / 10 | 70% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 6 / 8 | 75% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **14 / 44** | **32%** | |
+| **Team** | 15 features | **21 / 44** | **48%** | |
 
 ★ = advanced feature.
 
@@ -38,22 +38,28 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Xcode project, design system, role-based tab bars, tests (the foundation every feature is built on) | Tariq | ✅ Done |
 | Liquid Glass tab bar, dark mode, iPad support and adaptive layouts (`AdaptiveColumns`, `CardGrid`), `StatTile`, `SecondaryButton` | Mohammed | ✅ Done |
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
-| Firebase Auth (real sign-in), tied to F1 | Naser | ⬜ Not started |
+| Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
 | Firestore security rules (the test rules expire on 15 Jan 2027) | Mohammed | ⬜ Not started |
 | Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
-### Naser Alrayes: F1, F2 ★, F3 (0 / 10)
+### Naser Alrayes: F1, F2 ★, F3 (7 / 10)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F1 Onboarding & Health Profile | 1.1 Sign In · 1.2 Create Account · 1.3 Goals & Health Profile · 1.4 Quick Tour | ⬜ 0 / 4 |
+| F1 Onboarding & Health Profile | 1.1 Sign In ✅ · 1.2 Create Account ✅ · 1.3 Goals & Health Profile ✅ · 1.4 Quick Tour ✅ | ✅ 4 / 4 (Firebase Authentication and Firestore) |
 | F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat · 2.2 AI Weekly Plan · 2.3 AI Settings | ⬜ 0 / 3 |
-| F3 Home, Wellness Score & Quick Log | 3.1 Home · 3.2 Wellness Score · 3.3 Quick Log | ⬜ 0 / 3 (Home and Quick Log are placeholders) |
+| F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 
-**Left:** everything. F1 sign-in is needed before the app can use real accounts. Home can use `StatTile` for the stat row, and its "Start" button should open the Active Workout from F4.
+**Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). All on sample data in `WellnessStore` (`WellnessService` + `MockWellnessService`), with unit tests (`WellnessTests`) and UI tests.
+
+**How the Wellness Score works:** each pillar is scored 0–100 against the member's daily targets, and the score is their average, 25% each (`WellnessMath`). Move = steps and active minutes; Eat = calories close to the target, protein and water; Rest = sleep; Mind = mood check-in and mindful minutes. Workouts saved today (F4) count as active minutes.
+
+**Done (F1):** Sign In with email and password (inline errors, Forgot password, Sign in with Apple note), Create Account with a password strength label and role choice (Member, Fitness Coach, Nutrition Advisor), Goals & Health Profile (goal chips, age, height, weight, activity level, Apple Health, Ramadan Mode, accessibility), and a three-card Quick Tour. Real accounts use Firebase Authentication, and the app remembers who is signed in. Unit tests (`AccountTests`) and UI tests run on the in-memory accounts.
+
+**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile opens F7's 7.2 placeholder; Ask Haraka AI opens F2's 2.1 placeholder.
 
 ### Mohammed Jaffar: F4, F5 ★, F6 (5 / 8)
 
@@ -79,7 +85,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Feature | Screens | Status |
 |---|---|---|
-| F10 Friend Challenges | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
+| F10 Friend Challenges | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ | ✅ 3 / 3 (saved in Firestore per phone; friends are sample friends) |
 | F11 Community Groups & Progress Feed | 11.1 Community Feed ✅ · 11.2 Group Page ✅ · 11.3 Create Post ✅ | ✅ 3 / 3 (saved in Firestore; friends are sample friends) |
 | F12 Real-time Group Chat ★ | 12.1 Messages · 12.2 Group Chat | ⬜ 0 / 2 |
 
@@ -114,6 +120,9 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Config:** `Haraka/GoogleService-Info.plist` holds the project settings. `HarakaApp` calls `FirebaseSetup.configure()` once when the app starts.
 - **Check it works:** in a Debug build the role picker shows **Firebase: connected ✓** at the bottom. It writes one small document (`_health/ping`) and reads it back from the server.
 - **Already on Firestore:** group activities (F5). The activities are in `groupActivities`, who joined is in `groupActivities/{id}/participants`, and each member's joins are in `members/{id}/joinedActivities`. `FirestoreGroupActivityService` adds a set of sample activities (their ids end with the date) the first time, and again when fewer than three are still to come, so there is always something to join; it never overwrites an activity that already exists. Joining and leaving run in a database transaction, so the last spot can't be taken twice. Until real sign-in exists, each phone is its own member (`DeviceMemberID`). If Firestore doesn't answer within 10 seconds (no internet), the map shows "Couldn't load activities" with a Try again button.
+- **Sign-in (Feature 1):** Firebase Authentication with email and password (product `FirebaseAuth`). Each user has a document `users/{uid}` with `name`, `email`, `role` (`member`, `coach`, `advisor` or `admin`), `createdAt`, `verification` (`pending` for new coaches and advisors, until an Admin approves them in F15) and `healthProfile` (Screen 1.3). `FirebaseSessionService` does this behind the `SessionService` protocol; the app remembers who is signed in and opens their tab bar on launch. Admin accounts are made by the team: create the user in the app or console, then set `role` to `admin` in their document. **Email/Password must be enabled** in the console (Authentication → Sign-in method). Now that members have real ids (`appState.currentUser?.id`), features can use them instead of `DeviceMemberID`, and the Firestore rules can check them.
+- **Debug role picker:** a normal Debug run opens the real Sign In, with a small "Developer: choose a role" button that opens the role picker (offline sample users, as before). UI tests start with `-sampleData` and still get the role picker first; add `-signInFlow` to test the real Sign In with in-memory accounts (sample: `naser@example.com` / `Haraka123`).
+- **Also on Firestore:** friend challenges (F10). Each phone's challenges are in `members/{id}/challenges/{challengeID}` (with `cheers` under each one), and `members/{id}` has `challengesSeededAt`. `FirestoreChallengeService` adds the sample challenges the first time, and again when none is running or coming up. The sample friends answer for themselves while a leaderboard is open: they accept invitations, and the Steps Battle gets one step update (remembered in the `stepsSynced` field so it is added only once). Real friends and a shared `challenges` collection come with sign-in (F1).
 - **Also on Firestore:** the community (F11). Posts are in `communityPosts` (likes are a count plus `members/{id}/likedPosts`, comments are inside the post), groups are in `communityGroups` (with their members and events), and reports are in `reports`, so every phone sees the same feed and groups. Each member's own records are under `members/{id}`: `likedPosts`, `joinedGroups`, `goingEvents`, `reportedPosts` and `deletedPosts`. `FirestoreCommunityService` adds the sample posts when they are missing or older than about a day, adds missing sample groups, and gives a group a fresh set of dated events when none is left. Counts change in transactions. Photos are stored inside the post for now (Cloudinary replaces that). "Friends" posts written on other phones are hidden until there are real friends (F1).
 - **UI tests use sample data:** they start the app with `-sampleData`, so features use their in-memory sample services and the role picker skips the connection check. The tests never read or write the real database. Add the same launch argument to any new UI test setup.
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
@@ -140,7 +149,7 @@ The Design Document allows the design to evolve as long as every change is docum
 | Activity host (5.2) | "Verified coach · 4.8 ★" | Same for coaches. Members who host show "Member", and only verified coaches link to a profile (Feature 14) | The Design Document allows members as well as coaches to host activities |
 | New Challenge "Create" (10.2) | "Create" in the top bar and "Create Challenge" at the bottom | "Create Challenge" only | The two did the same thing. One primary action per screen |
 | Inviting a group (10.2) | Group row with a chevron | The group row is ticked like a friend | The whole group is invited, so there is no further screen to open |
-| Challenge scores (10.3) | Live steps from everyone's phones | Friends and their scores are sample data: invited friends "accept" a few seconds after the leaderboard opens, and one step update arrives in the Steps Battle. The member's saved workouts count in Workouts and Active minutes challenges | Live data needs Firebase and HealthKit. The service protocol already streams updates, so a Firestore listener can replace the sample |
+| Challenge scores (10.3) | Live steps from everyone's phones | Friends and their scores are sample data: invited friends "accept" a few seconds after the leaderboard opens, and one step update arrives in the Steps Battle. The member's saved workouts count in Workouts and Active minutes challenges | Steps need HealthKit, and other people's scores need real friends (F1). The challenges and scores are saved in Firestore, and the open leaderboard follows the database with a snapshot listener, so a friend's real update will arrive the same way |
 | Logging steps and habits (10.3) | No button | "Log Today's Steps" and "I Did It Today" on the leaderboard | Nothing in the app measures steps or a challenge habit yet, so without this those challenges could never progress |
 | Invite selection (10.2) | Grey tick beside selected friends | A filled tick when selected, an empty circle when not | The choice doesn't rely on colour alone |
 | Community `+` (10.1) | Round `+` beside the title | `+` in the navigation bar | The standard iOS place for it with a large title |
@@ -168,3 +177,20 @@ The Design Document allows the design to evolve as long as every change is docum
 | Form-check video (13.3) | A playable video of the client's set | A card naming the recorded exercise, with "Video playback is coming soon" | The app can't record or upload video yet |
 | Send Feedback (13.3) | Sends feedback to the client | Saves the feedback with the workout and marks it reviewed; the client isn't notified yet | Notifications need Firebase |
 | Feedback keyboard (13.3) | Not shown | A Done button above the keyboard | The feedback field takes several lines, so Return adds a line. Done puts the keyboard away so Send can be reached |
+| Sign in with Apple (1.1) | "Sign in with Apple" signs in | The button shows "coming soon" and asks to use email | It needs the Sign in with Apple capability on the team's paid Apple Developer membership |
+| Field icons (1.1, 1.2) | Envelope and lock icons inside the fields | Labels above the fields, no icons; the password field has a show/hide button | The envelope already means "invitation" in the app's symbol list (one symbol per meaning), and labels are clearer for VoiceOver |
+| Sign-up steps (1.2) | "Step 1 of 3" for everyone | Members see 3 steps; coaches and advisors have 1 and go straight to their workspace | Goals, the health profile and the pillar tour are about the member's own wellness |
+| Back on Goals (1.3) | Back button | No Back; "Skip for now" instead | The account is already created at this point, so going back to Create Account could only fail with "already registered" |
+| Apple Health (1.3) | Connects Apple Health | Saves the member's choice; the data import isn't built yet | Reading HealthKit needs the HealthKit capability and a real iPhone; the Simulator demo has no health data |
+| Password strength (1.2) | "Strong" label | Too short / Weak / Fair / Strong, from length and the kinds of characters | Tells the member how to improve it; Firebase itself only needs 6 characters, the app asks for 8 |
+| Quick Tour (1.4) | The last of three cards | All three cards: what Haraka is, the Quick Log `+`, and the four pillars, with Next, Skip and page dots | The Design Document describes a three-card tour |
+| Home greeting (3.1) | Greeting, date and bell/profile buttons in the screen content | The greeting is the navigation title and the date its subtitle; the bell and profile buttons are in the navigation bar. Profile switches to the Profile tab | The standard iOS large title, like the other tabs. The Design Document gives the bell a screen that isn't designed yet, so it opens a placeholder |
+| Today's workout (3.1) | "30 min · from your AI plan · 7:30 PM" | "45 min · from Coach Sara's program" | The card shows the member's real next workout from Feature 4. AI plans (Feature 2) aren't built yet |
+| Habits card (3.1) | "Today's habits · 4 of 5 done" | Same, from sample data | Habits are Feature 6, not built yet. The card links to its placeholder |
+| Heat banner (3.1) | "Feels like 41°C" from the weather | Sample temperature; shown from 38 °C | Real weather needs WeatherKit |
+| Wellness Score formula (3.2) | Not specified | Average of the four pillars, 25% each, against daily targets (see Naser's section) | Fair and easy to explain, as answered in the Tutor Interview (question 5) |
+| Wellness Score chart (3.2) | One trend line for every range | Day shows today's four pillars as bars; Week and Month show the daily score trend | One day has only one score, so a line wouldn't show anything |
+| Pillar rows (3.2) | Each row opens "the related screen" | Move opens Train, Eat opens Nutrition, Rest and Mind open Habits (6.1) | Where each pillar is improved |
+| Quick Log voice (3.3) | "Or just say it" processed by Haraka AI | A text field that understands short sentences ("2 glasses", "slept 7 hours", "walked 20 minutes", "feeling great"); the keyboard's dictation button speaks them | Haraka AI (Feature 2) isn't built yet. The sentence reader works offline and can later be replaced by the AI |
+| Quick Log Mood and Sleep (3.3) | Tiles only | Mood and Sleep ask with an action sheet (five moods; 5 h to 9 h) | One more tap, but the amount is right |
+| Quick Log Workout (3.3) | "Start now" | Starts the next program workout (or a Strength workout without a program); closing it also closes Quick Log | The same Active Workout as the Train Hub (Feature 4) |

@@ -1,0 +1,277 @@
+import Foundation
+import Testing
+@testable import Haraka
+
+// Unit tests for Feature 3 · Home, Wellness Score & Quick Log: the pillar scores, the AI tip,
+// the Quick Log sentence reader and the shared wellness store (logging and Undo).
+
+/// A fixed clock (8 PM, so the greeting is "evening") and stores that use it.
+@MainActor
+private enum Fixture {
+    static let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 20)) ?? .now
+
+    static func store() async -> WellnessStore {
+        let store = WellnessStore(service: MockWellnessService(now: now), now: { now })
+        await store.load()
+        return store
+    }
+
+    /// A day that meets every target exactly.
+    static var perfectDay: WellnessDay {
+        let targets = WellnessTargets.standard
+        return WellnessDay(
+            date: Calendar.current.startOfDay(for: now),
+            steps: targets.steps,
+            activeMinutes: targets.activeMinutes,
+            caloriesEaten: targets.calories,
+            proteinGrams: targets.proteinGrams,
+            waterGlasses: targets.waterGlasses,
+            sleepMinutes: targets.sleepMinutes,
+            mood: .great,
+            mindfulMinutes: targets.mindfulMinutes
+        )
+    }
+}
+
+@MainActor
+struct WellnessMathTests {
+
+    @Test func meetingEveryTargetScores100() {
+        let scores = WellnessMath.scores(for: Fixture.perfectDay)
+
+        #expect(scores == PillarScores(move: 100, eat: 100, rest: 100, mind: 100))
+        #expect(scores.overall == 100)
+    }
+
+    @Test func anEmptyDayScoresZero() {
+        let scores = WellnessMath.scores(for: WellnessDay(date: Fixture.now))
+
+        #expect(scores.overall == 0)
+    }
+
+    @Test func overallIsTheAverageOfTheFourPillars() {
+        // 25% each: (85 + 74 + 68 + 80) / 4 = 76.75, rounded to 77.
+        #expect(PillarScores(move: 85, eat: 74, rest: 68, mind: 80).overall == 77)
+    }
+
+    @Test func goingOverATargetDoesNotScoreMoreThan100() {
+        var day = Fixture.perfectDay
+        day.steps = 30_000
+        day.sleepMinutes = 720
+
+        let scores = WellnessMath.scores(for: day)
+
+        #expect(scores.move == 100)
+        #expect(scores.rest == 100)
+    }
+
+    @Test func eatingFarAboveTheCalorieTargetLowersTheEatScore() {
+        #expect(WellnessMath.calorieCloseness(1_950, target: 1_950) == 1)
+        #expect(WellnessMath.calorieCloseness(2_925, target: 1_950) == 0.5)
+        #expect(WellnessMath.calorieCloseness(3_900, target: 1_950) == 0)
+    }
+
+    @Test func moveIsHalfStepsHalfActiveMinutes() {
+        var day = WellnessDay(date: Fixture.now)
+        day.steps = 4_000 // half the 8,000 target
+        day.activeMinutes = 30 // the whole target
+
+        #expect(WellnessMath.scores(for: day).move == 75)
+    }
+
+    @Test func mindUsesMindfulMinutesUntilTheMemberChecksIn() {
+        var day = WellnessDay(date: Fixture.now)
+        day.mindfulMinutes = 10
+
+        #expect(WellnessMath.scores(for: day).mind == 100)
+
+        day.mood = .awful
+        #expect(WellnessMath.scores(for: day).mind == 50)
+    }
+
+    @Test func todaysSavedWorkoutsCountTowardsMove() {
+        let day = WellnessDay(date: Calendar.current.startOfDay(for: Fixture.now))
+        let todayWorkout = CompletedWorkout(
+            name: "Upper Body A", kind: .strength, startedAt: Fixture.now.addingTimeInterval(-3_600),
+            duration: 1_800, calories: 210, exercises: []
+        )
+        let yesterdayWorkout = CompletedWorkout(
+            name: "Run", kind: .outdoorRun, startedAt: Fixture.now.addingTimeInterval(-86_400),
+            duration: 2_400, calories: 300, exercises: []
+        )
+
+        let counted = WellnessMath.including([todayWorkout, yesterdayWorkout], in: day)
+
+        #expect(counted.activeMinutes == 30)
+        #expect(counted.caloriesBurned == 210)
+    }
+
+    @Test func theTipTargetsTheWeakestPillar() {
+        var day = Fixture.perfectDay
+        day.sleepMinutes = 400 // 50 minutes short of 7 h 30 m
+
+        let tip = WellnessMath.tip(for: day)
+
+        #expect(tip.pillar == .rest)
+        // At most half an hour earlier: 30 of 450 minutes ≈ 7 points.
+        #expect(String(localized: tip.message).contains("30 minutes"))
+        #expect(String(localized: tip.message).contains("7 points"))
+    }
+
+    @Test func greetingFollowsTheTimeOfDay() {
+        let calendar = Calendar.current
+        func at(_ hour: Int) -> Date {
+            calendar.date(bySettingHour: hour, minute: 0, second: 0, of: Fixture.now) ?? Fixture.now
+        }
+
+        #expect(WellnessMath.dayPart(at: at(8)) == .morning)
+        #expect(WellnessMath.dayPart(at: at(13)) == .afternoon)
+        #expect(WellnessMath.dayPart(at: at(20)) == .evening)
+        #expect(WellnessMath.dayPart(at: at(2)) == .evening)
+    }
+}
+
+@MainActor
+struct QuickLogParserTests {
+
+    @Test(arguments: [
+        ("I drank 2 glasses", QuickLogEntry.Kind.water(glasses: 2)),
+        ("one glass of water", .water(glasses: 1)),
+        ("water", .water(glasses: 1)),
+        ("slept 7.5 hours", .sleep(minutes: 450)),
+        ("Slept 7h", .sleep(minutes: 420)),
+        ("slept 45 minutes", .sleep(minutes: 45)),
+        ("8,000 steps", .steps(8_000)),
+        ("feeling great", .mood(.great)),
+        ("I feel tired", .mood(.low)),
+    ])
+    func understandsShortSentences(_ text: String, _ expected: QuickLogEntry.Kind) {
+        #expect(QuickLogParser.parse(text) == expected)
+    }
+
+    @Test func aWalkEstimatesItsSteps() {
+        guard case .walk(_, let minutes, let steps) = QuickLogParser.parse("walked 20 minutes") else {
+            Issue.record("Expected a walk")
+            return
+        }
+        #expect(minutes == 20)
+        #expect(steps == 20 * QuickLogParser.stepsPerWalkingMinute)
+    }
+
+    @Test func hoursAndMinutesAreAddedTogether() {
+        #expect(QuickLogParser.parse("slept 7 hours 30 minutes") == .sleep(minutes: 450))
+        guard case .walk(_, let minutes, _) = QuickLogParser.parse("walked 1 hour 30 minutes") else {
+            Issue.record("Expected a walk")
+            return
+        }
+        #expect(minutes == 90)
+    }
+
+    @Test(arguments: ["I took a nap", "played badminton"])
+    func moodWordsInsideOtherWordsAreIgnored(_ text: String) {
+        #expect(QuickLogParser.parse(text) == nil)
+    }
+
+    @Test func notGoodIsNotLoggedAsGood() {
+        #expect(QuickLogParser.parse("feeling not good") != .mood(.good))
+        #expect(QuickLogParser.parse("feeling not good") == .mood(.low))
+        #expect(QuickLogParser.parse("not bad") == .mood(.okay))
+        // The iPhone keyboard's curly apostrophe.
+        #expect(QuickLogParser.parse("I don’t feel good") == .mood(.low))
+        #expect(QuickLogParser.parse("I don't feel good") == .mood(.low))
+    }
+
+    @Test func numbersStuckToTheirUnitAreRead() {
+        #expect(QuickLogParser.parse("slept 7.5hrs") == .sleep(minutes: 450))
+        #expect(QuickLogParser.parse("I drank 2 glasses.") == .water(glasses: 2))
+    }
+
+    @Test(arguments: ["", "hello", "slept well", "500 glasses", "steps"])
+    func ignoresWhatItCannotUnderstand(_ text: String) {
+        // "slept well" has no number, "500 glasses" is not a realistic amount.
+        #expect(QuickLogParser.parse(text) == nil)
+    }
+}
+
+@MainActor
+struct WellnessStoreTests {
+
+    @Test func loadsThirtyDaysEndingToday() async {
+        let store = await Fixture.store()
+
+        #expect(store.days.count == 30)
+        #expect(Calendar.current.isDate(store.today.date, inSameDayAs: Fixture.now))
+        #expect(store.today.steps == 6_240)
+        #expect(store.trend(.week, including: []).count == 7)
+        #expect(store.dayPart == .evening)
+        #expect(store.isHot)
+    }
+
+    @Test func loggingWaterAddsAGlassAndUndoRemovesIt() async throws {
+        let store = await Fixture.store()
+        let before = store.today.waterGlasses
+
+        try await store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        #expect(store.today.waterGlasses == before + 1)
+        #expect(store.lastLogged != nil)
+
+        try await store.undoLastLog()
+        #expect(store.today.waterGlasses == before)
+        #expect(store.lastLogged == nil)
+    }
+
+    @Test func undoOnlyReversesTheLatestEntry() async throws {
+        let store = await Fixture.store()
+        let water = store.today.waterGlasses
+
+        try await store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        try await store.log(QuickLogEntry(kind: .mood(.great)))
+        try await store.undoLastLog()
+
+        #expect(store.today.waterGlasses == water + 1, "The first entry stays logged")
+        #expect(store.today.mood == .good, "The sample mood comes back")
+
+        // Nothing left to undo.
+        try await store.undoLastLog()
+        #expect(store.today.waterGlasses == water + 1)
+    }
+
+    @Test func loggedEntriesAreSaved() async throws {
+        let service = MockWellnessService(now: Fixture.now)
+        let store = WellnessStore(service: service, now: { Fixture.now })
+        await store.load()
+
+        try await store.log(QuickLogEntry(kind: .sleep(minutes: 480)))
+
+        // A new store reading the same service sees the change.
+        let reloaded = WellnessStore(service: service, now: { Fixture.now })
+        await reloaded.load()
+        #expect(reloaded.today.sleepMinutes == 480)
+    }
+
+    @Test func loggingRaisesTheScore() async throws {
+        let store = await Fixture.store()
+        let before = store.scores(for: store.today).overall
+
+        try await store.log(QuickLogEntry(kind: .walk(name: "Walk", minutes: 30, steps: 2_000)))
+
+        #expect(store.scores(for: store.today).overall > before)
+    }
+
+    @Test func aFailedLoadCanBeRetried() async {
+        let store = WellnessStore(service: FailingWellnessService(), now: { Fixture.now })
+        await store.load()
+
+        #expect(store.hasLoaded)
+        #expect(store.didFailToLoad)
+    }
+}
+
+/// A service that always fails, for the error state.
+private struct FailingWellnessService: WellnessService {
+    struct Failure: Error {}
+
+    func days(endingAt date: Date, count: Int) async throws -> [WellnessDay] { throw Failure() }
+    func context(at date: Date) async throws -> WellnessContext { throw Failure() }
+    func save(_ day: WellnessDay) async throws { throw Failure() }
+}
