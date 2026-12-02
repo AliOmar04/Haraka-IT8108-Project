@@ -6,4 +6,6 @@ struct User: Identifiable, Hashable, Sendable {
     let id: String
     var name: String
     var role: UserRole
+    /// The sign-in email, when the user signed in with one (not for the Debug role picker).
+    var email: String? = nil
 }
