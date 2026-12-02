@@ -129,17 +129,6 @@ struct PostCard: View {
     private var media: some View {
         if !post.photos.isEmpty {
             PostPhotos(photos: post.photos, author: post.authorName)
-        } else if post.hasSampleMedia {
-            // Stand-in for a route map or photo until media storage (Cloudinary) is connected.
-            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-                .fill(Color.border)
-                .frame(height: 140)
-                .overlay {
-                    Label("Route map / photo", symbol: .photo)
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
-                }
-                .accessibilityHidden(true)
         }
     }
 
