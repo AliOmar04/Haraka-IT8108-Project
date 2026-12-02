@@ -58,7 +58,9 @@ enum QuickLogParser {
     /// Lower-cased whole words. A number stuck to its unit is split: "7h" → "7", "h";
     /// "7.5hrs" → "7.5", "hrs". Commas inside numbers are removed: "8,000" → "8000".
     static func words(in text: String) -> [String] {
-        let pieces = text.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "." || $0 == "," || $0 == "'") }
+        // The iPhone keyboard types a curly apostrophe ("don’t"); treat it like a straight one.
+        let text = text.lowercased().replacingOccurrences(of: "’", with: "'")
+        let pieces = text.split { !($0.isLetter || $0.isNumber || $0 == "." || $0 == "," || $0 == "'") }
         var words: [String] = []
         for piece in pieces {
             // Trailing punctuation: "glasses." or "steps,".
@@ -89,7 +91,7 @@ enum QuickLogParser {
     }
 
     static func firstNumber(in words: [String]) -> Double? {
-        words.lazy.compactMap(number).first
+        words.compactMap { number($0) }.first
     }
 
     /// Adds up every number with the unit after it, in minutes: "1 hour 30 minutes" → 90.

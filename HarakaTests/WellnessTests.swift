@@ -176,6 +176,9 @@ struct QuickLogParserTests {
         #expect(QuickLogParser.parse("feeling not good") != .mood(.good))
         #expect(QuickLogParser.parse("feeling not good") == .mood(.low))
         #expect(QuickLogParser.parse("not bad") == .mood(.okay))
+        // The iPhone keyboard's curly apostrophe.
+        #expect(QuickLogParser.parse("I don’t feel good") == .mood(.low))
+        #expect(QuickLogParser.parse("I don't feel good") == .mood(.low))
     }
 
     @Test func numbersStuckToTheirUnitAreRead() {
