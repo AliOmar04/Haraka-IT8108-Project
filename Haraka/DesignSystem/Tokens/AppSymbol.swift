@@ -122,6 +122,18 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// A form error, e.g. under an email field.
     case warning = "exclamationmark.triangle"
 
+    // MARK: Community (Feature 11). The heart already means Mind, so a like is a thumbs-up.
+
+    /// Like a post. Use `.symbolVariant(.fill)` once the member has liked it.
+    case like = "hand.thumbsup"
+    case comment = "bubble.left"
+    /// Add or show a photo.
+    case photo = "photo"
+    /// Community guidelines and privacy notices.
+    case guidelines = "shield"
+    /// A private group.
+    case privateGroup = "lock"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.
