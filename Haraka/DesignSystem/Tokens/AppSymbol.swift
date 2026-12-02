@@ -99,6 +99,20 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Swap an exercise for another one.
     case swap = "arrow.triangle.2.circlepath"
 
+    // MARK: Home, Wellness Score and Quick Log (Feature 3)
+
+    case notifications = "bell"
+    /// Daily habits (Feature 6), e.g. the Home habits card.
+    case habits = "checklist"
+    /// Scan a meal with the camera (Feature 7's AI Meal Scan).
+    case camera = "camera"
+    /// Heat warnings (the "Feels like 41 °C" banner).
+    case heat = "sun.max"
+    /// Undo the latest Quick Log entry.
+    case undo = "arrow.uturn.backward"
+    /// "How is my score calculated?" and other explanations.
+    case info = "info.circle"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.

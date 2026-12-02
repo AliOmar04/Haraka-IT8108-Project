@@ -16,18 +16,18 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 1 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 2 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
-| Naser Alrayes | F1, F2 ★, F3 | 0 / 10 | 0% | – |
+| Naser Alrayes | F1, F2 ★, F3 | 3 / 10 | 30% | Tab switching from any Member screen (`openMemberTab`), shared `ProgressBar` and `IconRowCard` |
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 3 / 8 | 38% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **11 / 44** | **25%** | |
+| **Team** | 15 features | **14 / 44** | **32%** | |
 
 ★ = advanced feature.
 
@@ -45,15 +45,19 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
-### Naser Alrayes: F1, F2 ★, F3 (0 / 10)
+### Naser Alrayes: F1, F2 ★, F3 (3 / 10)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F1 Onboarding & Health Profile | 1.1 Sign In · 1.2 Create Account · 1.3 Goals & Health Profile · 1.4 Quick Tour | ⬜ 0 / 4 |
 | F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat · 2.2 AI Weekly Plan · 2.3 AI Settings | ⬜ 0 / 3 |
-| F3 Home, Wellness Score & Quick Log | 3.1 Home · 3.2 Wellness Score · 3.3 Quick Log | ⬜ 0 / 3 (Home and Quick Log are placeholders) |
+| F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 
-**Left:** everything. F1 sign-in is needed before the app can use real accounts. Home can use `StatTile` for the stat row, and its "Start" button should open the Active Workout from F4.
+**Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). All on sample data in `WellnessStore` (`WellnessService` + `MockWellnessService`), with unit tests (`WellnessTests`) and UI tests.
+
+**How the Wellness Score works:** each pillar is scored 0–100 against the member's daily targets, and the score is their average, 25% each (`WellnessMath`). Move = steps and active minutes; Eat = calories close to the target, protein and water; Rest = sleep; Mind = mood check-in and mindful minutes. Workouts saved today (F4) count as active minutes.
+
+**Left:** F1 and F2, and saving F3's days to Firestore. F1 sign-in is needed before the app can use real accounts. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile opens F7's 7.2 placeholder; Ask Haraka AI opens F2's 2.1 placeholder.
 
 ### Mohammed Jaffar: F4, F5 ★, F6 (5 / 8)
 
@@ -158,3 +162,13 @@ The Design Document allows the design to evolve as long as every change is docum
 | Form-check video (13.3) | A playable video of the client's set | A card naming the recorded exercise, with "Video playback is coming soon" | The app can't record or upload video yet |
 | Send Feedback (13.3) | Sends feedback to the client | Saves the feedback with the workout and marks it reviewed; the client isn't notified yet | Notifications need Firebase |
 | Feedback keyboard (13.3) | Not shown | A Done button above the keyboard | The feedback field takes several lines, so Return adds a line. Done puts the keyboard away so Send can be reached |
+| Home greeting (3.1) | Greeting, date and bell/profile buttons in the screen content | The greeting is the navigation title and the date its subtitle; the bell and profile buttons are in the navigation bar. Profile switches to the Profile tab | The standard iOS large title, like the other tabs. The Design Document gives the bell a screen that isn't designed yet, so it opens a placeholder |
+| Today's workout (3.1) | "30 min · from your AI plan · 7:30 PM" | "45 min · from Coach Sara's program" | The card shows the member's real next workout from Feature 4. AI plans (Feature 2) aren't built yet |
+| Habits card (3.1) | "Today's habits · 4 of 5 done" | Same, from sample data | Habits are Feature 6, not built yet. The card links to its placeholder |
+| Heat banner (3.1) | "Feels like 41°C" from the weather | Sample temperature; shown from 38 °C | Real weather needs WeatherKit |
+| Wellness Score formula (3.2) | Not specified | Average of the four pillars, 25% each, against daily targets (see Naser's section) | Fair and easy to explain, as answered in the Tutor Interview (question 5) |
+| Wellness Score chart (3.2) | One trend line for every range | Day shows today's four pillars as bars; Week and Month show the daily score trend | One day has only one score, so a line wouldn't show anything |
+| Pillar rows (3.2) | Each row opens "the related screen" | Move opens Train, Eat opens Nutrition, Rest and Mind open Habits (6.1) | Where each pillar is improved |
+| Quick Log voice (3.3) | "Or just say it" processed by Haraka AI | A text field that understands short sentences ("2 glasses", "slept 7 hours", "walked 20 minutes", "feeling great"); the keyboard's dictation button speaks them | Haraka AI (Feature 2) isn't built yet. The sentence reader works offline and can later be replaced by the AI |
+| Quick Log Mood and Sleep (3.3) | Tiles only | Mood and Sleep ask with an action sheet (five moods; 5 h to 9 h) | One more tap, but the amount is right |
+| Quick Log Workout (3.3) | "Start now" | Starts the next program workout (or a Strength workout without a program); closing it also closes Quick Log | The same Active Workout as the Train Hub (Feature 4) |

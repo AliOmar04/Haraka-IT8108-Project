@@ -41,8 +41,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "member")
 
         element("quickLog.button").tap()
-        let body = element("quickLog.body")
-        XCTAssertEqual(body.label, "Quick Log — Screen 3.3 · Feature 3 · Owner: Naser")
+        let body = element("quickLog.tile.water")
 
         // Drag the sheet down by its title bar, like a person swiping it away.
         let titleBar = app.navigationBars["Quick Log"]
@@ -59,15 +58,60 @@ final class HarakaUITests: XCTestCase {
     func testTabsKeepIndependentNavigationStacks() throws {
         signIn(as: "member")
 
-        // Push a detail in Home, switch to Nutrition and back: the detail is still shown.
-        element("placeholder.pushDetail").tap()
-        XCTAssertTrue(element("placeholder.detail").exists)
+        // Push Wellness Score in Home, switch to Train and back: Wellness Score is still shown.
+        element("home.wellnessScore").tap()
+        XCTAssertTrue(element("wellness.range").exists)
 
-        element("tab.member.nutrition").tap()
-        XCTAssertTrue(element("placeholder.pushDetail").waitForExistence(timeout: 5), "Nutrition shows its own root")
+        element("tab.member.train").tap()
+        XCTAssertTrue(element("train.segment").waitForExistence(timeout: 5), "Train shows its own root")
 
         element("tab.member.home").tap()
-        XCTAssertTrue(element("placeholder.detail").waitForExistence(timeout: 5), "Home kept its pushed detail")
+        XCTAssertTrue(element("wellness.range").waitForExistence(timeout: 5), "Home kept Wellness Score pushed")
+    }
+
+    // MARK: - Home, Wellness Score & Quick Log (Feature 3)
+
+    /// Quick Log → Water: a toast confirms the glass, and Undo takes it back.
+    @MainActor
+    func testQuickLogWaterAndUndo() throws {
+        signIn(as: "member")
+
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+
+        let toast = element("quickLog.toast")
+        XCTAssertTrue(toast.label.contains("6 of 8"), "Toast says \(toast.label)")
+
+        element("quickLog.undo").tap()
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 5), "Undo hides the toast")
+
+        // Logging a sentence works too.
+        let field = element("quickLog.say")
+        field.tap()
+        field.typeText("slept 8 hours\n")
+        XCTAssertTrue(element("quickLog.toast").label.contains("8h"), "Sleep was logged")
+    }
+
+    /// Home's Start opens the Active Workout of today's program workout (Feature 4).
+    @MainActor
+    func testHomeStartsTodaysWorkout() throws {
+        signIn(as: "member")
+
+        element("home.today.start").tap()
+        XCTAssertTrue(element("workout.timer").exists)
+    }
+
+    /// Wellness Score's Eat row sends the member to the Nutrition tab.
+    @MainActor
+    func testWellnessScorePillarOpensItsTab() throws {
+        signIn(as: "member")
+
+        element("home.wellnessScore").tap()
+        element("wellness.range").buttons["Month"].tap()
+        XCTAssertTrue(element("wellness.chart").exists)
+
+        element("wellness.pillar.eat").tap()
+        XCTAssertTrue(element("tab.member.nutrition").isSelected, "Eat opens the Nutrition tab")
     }
 
     // MARK: - Workout tracking (Feature 4)

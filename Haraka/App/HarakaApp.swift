@@ -10,6 +10,9 @@ import SwiftUI
     @State private var challengeStore = ChallengeStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
+    /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
+    /// the Wellness Score screen and the Quick Log sheet.
+    @State private var wellnessStore = WellnessStore()
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -33,6 +36,7 @@ import SwiftUI
                 .environment(groupActivityStore)
                 .environment(challengeStore)
                 .environment(coachStore)
+                .environment(wellnessStore)
         }
     }
 }
