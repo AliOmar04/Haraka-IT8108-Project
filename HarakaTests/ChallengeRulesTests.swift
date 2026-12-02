@@ -26,6 +26,7 @@ private enum Fixture {
     }
 }
 
+@MainActor
 struct MakeChallengeTests {
 
     @Test func startsTodayWithTheMemberAcceptedAndFriendsPending() {
@@ -72,6 +73,7 @@ struct MakeChallengeTests {
     }
 }
 
+@MainActor
 struct SampleFriendTests {
 
     @Test func invitedSampleFriendsAcceptAndPostAFirstScore() {
@@ -130,6 +132,7 @@ struct SampleFriendTests {
     }
 }
 
+@MainActor
 struct SampleSetTests {
 
     @Test func theFirstTimeAddsTheSampleSet() {
