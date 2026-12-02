@@ -11,7 +11,7 @@ final class MockChallengeService: ChallengeService {
     private let calendar: Calendar
     private let liveDelay: Duration?
     /// The one score change the mock "receives" while the Steps Battle leaderboard is open.
-    private var pendingSteps = [SampleChallenges.stepsBattleID: 3_200]
+    private var pendingSteps = [SampleChallenges.stepsBattleID: SampleChallenges.syncedSteps]
     /// Challenges the member created whose invited friends haven't "replied" yet.
     private var awaitingReplies: Set<Challenge.ID> = []
 
@@ -38,29 +38,9 @@ final class MockChallengeService: ChallengeService {
     func create(_ draft: ChallengeDraft) async throws -> Challenge {
         guard draft.isValid else { throw ChallengeError.invalidDraft }
 
-        // Friends picked one by one, plus the members of an invited group.
-        let groupMembers = draft.groupID.flatMap { SampleChallenges.groupMembers[$0] } ?? []
-        let invitedIDs = draft.friendIDs.union(groupMembers)
-        let invited = SampleChallenges.friends
-            .filter { invitedIDs.contains($0.id) }
-            .map { ChallengeParticipant(id: $0.id, name: $0.name, hasAccepted: false) }
-        let stakes = draft.stakes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let habitGoal = draft.habitGoal.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let challenge = Challenge(
-            id: UUID().uuidString,
-            name: draft.trimmedName,
-            kind: draft.kind,
-            startDate: calendar.startOfDay(for: now()),
-            durationDays: draft.duration.rawValue,
-            stakes: stakes.isEmpty ? nil : stakes,
-            habitGoal: draft.kind == .habit && !habitGoal.isEmpty ? habitGoal : nil,
-            hostName: member.name,
-            invitedGroupName: SampleChallenges.groups.first { $0.id == draft.groupID }?.name,
-            participants: [ChallengeParticipant(id: member.id, name: member.name)] + invited
-        )
+        let challenge = SampleChallenges.makeChallenge(from: draft, member: member, now: now(), calendar: calendar)
         stored.append(challenge)
-        if !invited.isEmpty {
+        if SampleChallenges.hasFriendRepliesWaiting(in: challenge) {
             awaitingReplies.insert(challenge.id)
         }
         return challenge
@@ -113,18 +93,7 @@ final class MockChallengeService: ChallengeService {
     private func applyFriendReplies(to challengeID: Challenge.ID) -> Challenge? {
         guard awaitingReplies.remove(challengeID) != nil else { return nil }
         return try? update(challengeID) { challenge in
-            let today = challenge.dayIndex(at: now(), calendar: calendar)
-            for index in challenge.participants.indices where !challenge.participants[index].hasAccepted {
-                let friendID = challenge.participants[index].id
-                guard let friend = SampleChallenges.friends.first(where: { $0.id == friendID }) else { continue }
-                let score = switch challenge.kind {
-                case .steps: friend.averageDailySteps * 6 / 10
-                case .activeMinutes: friend.level * 5
-                case .workouts, .habit: 1
-                }
-                challenge.participants[index].hasAccepted = true
-                challenge.participants[index].dailyScores = Array(repeating: 0, count: today) + [score]
-            }
+            challenge = SampleChallenges.applyingFriendReplies(to: challenge, now: now(), calendar: calendar)
         }
     }
 
@@ -132,10 +101,11 @@ final class MockChallengeService: ChallengeService {
     private func applyPendingSteps(to challengeID: Challenge.ID) -> Challenge? {
         guard let steps = pendingSteps.removeValue(forKey: challengeID) else { return nil }
         return try? update(challengeID) { challenge in
-            let today = challenge.dayIndex(at: now(), calendar: calendar)
-            guard let index = challenge.participants.firstIndex(where: { $0.id == member.id }),
-                  challenge.participants[index].dailyScores.indices.contains(today) else { return }
-            challenge.participants[index].dailyScores[today] += steps
+            if let updated = SampleChallenges.addingSyncedSteps(
+                steps, to: challenge, memberID: member.id, now: now(), calendar: calendar
+            ) {
+                challenge = updated
+            }
         }
     }
 
