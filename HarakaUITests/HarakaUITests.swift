@@ -64,10 +64,31 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("placeholder.detail").exists)
 
         element("tab.member.nutrition").tap()
-        XCTAssertTrue(element("placeholder.pushDetail").waitForExistence(timeout: 5), "Nutrition shows its own root")
+        XCTAssertTrue(app.navigationBars["Nutrition"].waitForExistence(timeout: 5), "Nutrition shows its own root")
 
         element("tab.member.home").tap()
         XCTAssertTrue(element("placeholder.detail").waitForExistence(timeout: 5), "Home kept its pushed detail")
+    }
+
+    @MainActor
+    func testLogFoodAndUpdateDiaryCalories() {
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        let search = element("nutrition.search")
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        if !search.isHittable { app.swipeUp() }
+        search.tap()
+
+        let foodSearch = app.textFields["nutrition.foodSearch"]
+        XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
+        foodSearch.tap()
+        foodSearch.typeText("Machboos")
+        element("nutrition.food.machboos").tap()
+        element("nutrition.log").tap()
+
+        let calories = app.staticTexts["nutrition.calories"]
+        XCTAssertTrue(calories.waitForExistence(timeout: 5))
+        XCTAssertEqual(calories.label, "520")
     }
 
     // MARK: - Workout tracking (Feature 4)
