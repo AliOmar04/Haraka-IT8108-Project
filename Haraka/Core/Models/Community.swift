@@ -1,0 +1,150 @@
+import Foundation
+
+// Community models (Feature 11 · Community Groups & Progress Feed). Plain value types, `Codable`
+// so they can be stored in Firestore later without changes.
+
+/// Who can see a post (Screen 11.3 "Who can see this?").
+enum PostAudience: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case everyone
+    case friends
+    case group
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .everyone: "Everyone"
+        case .friends: "Friends"
+        case .group: "Group"
+        }
+    }
+}
+
+/// A workout summary attached to a post: shared by hand or generated when a workout is saved.
+struct WorkoutAttachment: Hashable, Sendable, Codable {
+    var name: String
+    var kind: WorkoutKind
+    var minutes: Int
+    var calories: Int
+    /// "Bench 40 kg" when the workout set a personal record.
+    var personalRecord: String?
+}
+
+/// A post in the feed. Story posts hold text and photos; achievement posts are built from a workout.
+struct CommunityPost: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var authorID: String
+    var authorName: String
+    var groupID: String?
+    var groupName: String?
+    var createdAt: Date
+    var text: String
+    var attachment: WorkoutAttachment?
+    /// Photos picked in the composer. Kept in memory until media storage (Cloudinary) is connected.
+    var photos: [Data] = []
+    /// A sample route or photo block for posts the sample data says have media.
+    var hasSampleMedia = false
+    var likeCount: Int
+    var isLikedByMember = false
+    var comments: [PostComment] = []
+    var audience: PostAudience = .everyone
+    /// Number of comments the post had before the member opened it (sample data).
+    var baseCommentCount = 0
+
+    var commentCount: Int { baseCommentCount + comments.count }
+
+    /// An automatically built post: a workout or a personal record, with no text of the member's.
+    var isAchievement: Bool { attachment != nil && text.isEmpty }
+}
+
+struct PostComment: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var authorName: String
+    var text: String
+    var createdAt: Date
+}
+
+/// The composer's fields before the post exists (Screen 11.3).
+struct PostDraft: Equatable, Sendable {
+    var text = ""
+    var attachment: WorkoutAttachment?
+    var photos: [Data] = []
+    var audience: PostAudience = .friends
+    var groupID: CommunityGroup.ID?
+
+    static let maxLength = 500
+
+    var trimmedText: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// A post needs something to say or show, and a group when it is meant for one.
+    var isValid: Bool {
+        let hasContent = !trimmedText.isEmpty || attachment != nil || !photos.isEmpty
+        let hasGroup = audience != .group || groupID != nil
+        return hasContent && hasGroup && text.count <= Self.maxLength
+    }
+}
+
+enum GroupEventDifficulty: String, Hashable, Sendable, Codable {
+    case easy
+    case moderate
+    case hard
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .easy: "Easy"
+        case .moderate: "Moderate"
+        case .hard: "Hard"
+        }
+    }
+}
+
+/// An upcoming event of a group, such as a Saturday run. Joining one adds it to the member's plans.
+struct GroupEvent: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var title: String
+    var startDate: Date
+    var difficulty: GroupEventDifficulty
+    var goingCount: Int
+    var isMemberGoing = false
+}
+
+struct GroupMember: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var name: String
+    var isHost = false
+}
+
+/// A community group: a public or private space for people with shared interests or places.
+struct CommunityGroup: Identifiable, Hashable, Sendable, Codable {
+    let id: String
+    var name: String
+    var isPublic: Bool
+    var memberCount: Int
+    var location: String
+    var about: String
+    var rules: [String]
+    var isJoined: Bool
+    var events: [GroupEvent]
+    /// A few of the members, enough for the Members tab.
+    var members: [GroupMember]
+
+    /// Joining or leaving moves the member count with the member.
+    mutating func setJoined(_ joined: Bool) {
+        guard joined != isJoined else { return }
+        isJoined = joined
+        memberCount += joined ? 1 : -1
+    }
+}
+
+/// A post or group someone reported. Admin Moderation (Feature 15) reads these.
+struct CommunityReport: Identifiable, Hashable, Sendable, Codable {
+    enum Target: Hashable, Sendable, Codable {
+        case post(CommunityPost.ID)
+        case group(CommunityGroup.ID)
+    }
+
+    let id: String
+    var target: Target
+    var reason: String
+    var createdAt: Date
+}

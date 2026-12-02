@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Member › Community tab root. Holds the Feed / Challenges / Groups control that every
 /// Community screen shares. Owner: Khalid.
-/// Feed is Screen 11.1 (Feature F11), Challenges is Screen 10.1 (Feature F10).
+/// Feed is Screen 11.1 and Groups lead to Screen 11.2 (Feature F11), Challenges is Screen 10.1 (Feature F10).
 /// The tab view wraps it in its own NavigationStack, so this tab's routes are declared here.
 struct CommunityRootView: View {
     @State private var section: CommunitySection = .feed
+    /// How far the floating tab bar reaches up the screen, so the last card can scroll clear of it.
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
 
     var body: some View {
         ScrollView {
@@ -21,30 +23,33 @@ struct CommunityRootView: View {
 
                 switch section {
                 case .feed:
-                    comingSoon("11.1 Community Feed")
+                    FeedView { section = .groups }
                 case .challenges:
                     ChallengesView()
                 case .groups:
-                    comingSoon("11.2 Group Page")
+                    GroupsView()
                 }
             }
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
         .background(.appBackground)
         .navigationTitle("Community")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: CommunityRoute.messages) {
+                    Label("Messages", symbol: .messages)
+                }
+                .accessibilityIdentifier("community.messages")
+            }
+        }
         .navigationDestination(for: ChallengeRoute.self) { route in
             route.screen
         }
-    }
-
-    /// Stand-in for the Feature 11 screens until they are built.
-    private func comingSoon(_ screen: String) -> some View {
-        HarakaCard {
-            Text(verbatim: "\(screen) — Feature F11 · Owner: Khalid")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
+        .navigationDestination(for: CommunityRoute.self) { route in
+            route.screen
         }
     }
 }
@@ -71,5 +76,6 @@ enum CommunitySection: String, CaseIterable, Identifiable {
         CommunityRootView()
     }
     .environment(ChallengeStore())
+    .environment(CommunityStore())
     .environment(WorkoutStore())
 }

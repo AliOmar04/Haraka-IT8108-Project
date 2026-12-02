@@ -99,6 +99,18 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Swap an exercise for another one.
     case swap = "arrow.triangle.2.circlepath"
 
+    // MARK: Community (Feature 11). The heart already means Mind, so a like is a thumbs-up.
+
+    /// Like a post. Use `.symbolVariant(.fill)` once the member has liked it.
+    case like = "hand.thumbsup"
+    case comment = "bubble.left"
+    /// Add or show a photo.
+    case photo = "photo"
+    /// Community guidelines and privacy notices.
+    case guidelines = "shield"
+    /// A private group.
+    case privateGroup = "lock"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.

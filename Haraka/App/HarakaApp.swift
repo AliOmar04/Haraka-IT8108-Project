@@ -8,6 +8,8 @@ import SwiftUI
     @State private var groupActivityStore = GroupActivityStore()
     /// Friend challenges (Feature 10), shared by the list and the leaderboard.
     @State private var challengeStore = ChallengeStore()
+    /// Posts, groups and events (Feature 11), shared by the feed, the group pages and the composer.
+    @State private var communityStore = CommunityStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
 
@@ -32,6 +34,7 @@ import SwiftUI
                 .environment(workoutStore)
                 .environment(groupActivityStore)
                 .environment(challengeStore)
+                .environment(communityStore)
                 .environment(coachStore)
         }
     }
