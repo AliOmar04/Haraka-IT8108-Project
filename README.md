@@ -25,9 +25,9 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Naser Alrayes | F1, F2 ★, F3 | 7 / 10 | 70% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
-| Khalid Albuainain | F10, F11, F12 ★ | 3 / 8 | 38% | – |
+| Khalid Albuainain | F10, F11, F12 ★ | 6 / 8 | 75% | – |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **18 / 44** | **41%** | |
+| **Team** | 15 features | **21 / 44** | **48%** | |
 
 ★ = advanced feature.
 
@@ -81,15 +81,15 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** everything. F9 can award badges from saved workouts (`WorkoutStore.history`) and personal records.
 
-### Khalid Albuainain: F10, F11, F12 ★ (3 / 8)
+### Khalid Albuainain: F10, F11, F12 ★ (6 / 8)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F10 Friend Challenges | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F11 Community Groups & Progress Feed | 11.1 Community Feed · 11.2 Group Page · 11.3 Create Post | ⬜ 0 / 3 |
+| F11 Community Groups & Progress Feed | 11.1 Community Feed ✅ · 11.2 Group Page ✅ · 11.3 Create Post ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 | F12 Real-time Group Chat ★ | 12.1 Messages · 12.2 Group Chat | ⬜ 0 / 2 |
 
-**Left:** F11 and F12. F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button opens a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 can use.
+**Left:** F12, and saving F11's posts, likes, comments and group joins to Firebase (photos need Cloudinary). F10's live scores, invitations and cheers need Firebase (they use sample data), and its challenge chat button and the group chat tab open a placeholder until F12. F12 needs Firebase for real-time messages. F11 already turns a workout saved with "Share to Community feed" into a feed post.
 
 ### Tariq Ahmed Guthyan: F13, F14, F15 (3 / 9)
 
@@ -157,6 +157,15 @@ The Design Document allows the design to evolve as long as every change is docum
 | Suggested challenge (10.1) | "10K steps weekend" | Opens a filled-in 3-day Steps challenge that starts today | Challenges start on the day they are created; there is no step target yet |
 | Rank changes (10.3) | "Rank-change notifications" | A message on the leaderboard while it is open | Push notifications need Firebase Cloud Messaging |
 | Send a Cheer icon (10.3) | Heart | Clapping hands | The app uses one symbol per meaning, and the heart already means Mind |
+| Like icon (11.1) | Heart | Thumbs-up | The app uses one symbol per meaning, and the heart already means Mind |
+| Messages and New Post (11.1) | Two round buttons beside the large title | Messages (all three Community sections) and a pencil for New Post (Feed only) in the navigation bar | The standard iOS place for them with a large title |
+| Photos in posts (11.1, 11.3) | Photo and Add tiles, camera and location icons | Up to four photos from the library, kept in memory only. No camera or location button | Photos can't be saved until Cloudinary is connected. The Simulator has no camera, and the app has no location sharing for posts |
+| Attached workout (11.3) | Workout card attached from the last session | Same, with an "Attach last workout" button to add it back after removing it with the X | Removing it by mistake shouldn't be permanent |
+| Reporting a post (11.1) | "Report" in the "…" menu | "Report" asks for confirmation, sends the report to moderation and hides the post from the member's feed. Members get "Delete" on their own posts | The member sees the result straight away; Admin Moderation (Feature 15) reads the reports later |
+| Comments (11.1) | A comment count | Tapping the count opens a sheet with the comments and a field to add one | The count is only useful if comments can be read and written |
+| Private groups (11.2) | Not shown | A private group shows a lock and keeps its posts, events and members hidden until the member joins | The Design Document gives groups a public or private setting |
+| Join Event (11.2) | Adds the event to the calendar and the live map | The button changes to "You're Going" and the member's count goes up. Only members can join, and leaving the group leaves its events | Calendar and live-map links need the Live Group Activities service (Feature 5) |
+| Group chat tab (11.2) | The group's chat | Opens the chat placeholder until Feature 12 | The chat is Feature 12, which isn't built yet |
 | Coach Dashboard numbers (13.1) | Fixed numbers in the mockup | Active clients, To review and Sessions today are counted from the coach's sample data, and change as the coach reviews workouts | The numbers stay true to what the screen lists |
 | Coach name and role (13.1) | Small line under the "Clients" title | The iOS 26 navigation subtitle ("Fitness Coach · Coach …") | The system subtitle sits in the navigation bar, matches the rest of iOS and scales with Dynamic Type |
 | Session Join (13.1) | "Join" opens the video call | "Join" shows "Video sessions are coming soon" | The app has no video calls yet |

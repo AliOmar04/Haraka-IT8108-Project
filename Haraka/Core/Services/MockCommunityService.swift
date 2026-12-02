@@ -1,0 +1,228 @@
+import Foundation
+
+/// In-memory community service with sample data based on the mockups (Screens 11.1–11.3).
+/// Changes are kept until the app quits.
+final class MockCommunityService: CommunityService {
+
+    let memberID: String
+    let memberName: String
+
+    private var storedPosts: [CommunityPost]
+    private var storedGroups: [CommunityGroup]
+    private(set) var reports: [CommunityReport] = []
+    private let now: () -> Date
+
+    init(now: @escaping () -> Date = { .now }, calendar: Calendar = .current) {
+        self.now = now
+        let user = MockSessionService.sampleUser(for: .member)
+        memberID = user.id
+        memberName = user.name
+        storedPosts = SampleCommunity.posts(around: now())
+        storedGroups = SampleCommunity.groups(around: now(), calendar: calendar)
+    }
+
+    func posts() async throws -> [CommunityPost] { storedPosts }
+
+    func groups() async throws -> [CommunityGroup] { storedGroups }
+
+    func publish(_ draft: PostDraft) async throws -> CommunityPost {
+        guard draft.isValid else { throw CommunityError.invalidDraft }
+
+        let group = draft.audience == .group ? storedGroups.first { $0.id == draft.groupID } : nil
+        if draft.audience == .group, group == nil { throw CommunityError.notFound }
+
+        let post = CommunityPost(
+            id: UUID().uuidString,
+            authorID: memberID,
+            authorName: memberName,
+            groupID: group?.id,
+            groupName: group?.name,
+            createdAt: now(),
+            text: draft.trimmedText,
+            attachment: draft.attachment,
+            photos: draft.photos,
+            likeCount: 0,
+            audience: draft.audience
+        )
+        storedPosts.insert(post, at: 0)
+        return post
+    }
+
+    func publish(_ post: CommunityPost) async throws -> CommunityPost {
+        if let existing = storedPosts.first(where: { $0.id == post.id }) { return existing }
+        storedPosts.insert(post, at: 0)
+        return post
+    }
+
+    func delete(postID: CommunityPost.ID) async throws {
+        guard let index = storedPosts.firstIndex(where: { $0.id == postID }) else {
+            throw CommunityError.notFound
+        }
+        storedPosts.remove(at: index)
+    }
+
+    func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost {
+        try updatePost(postID) { post in
+            guard post.isLikedByMember != liked else { return }
+            post.isLikedByMember = liked
+            post.likeCount += liked ? 1 : -1
+        }
+    }
+
+    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw CommunityError.emptyComment }
+
+        return try updatePost(postID) { post in
+            post.comments.append(PostComment(id: UUID().uuidString, authorName: memberName, text: trimmed, createdAt: now()))
+        }
+    }
+
+    func setJoined(_ joined: Bool, groupID: CommunityGroup.ID) async throws -> CommunityGroup {
+        try updateGroup(groupID) { group in
+            group.setJoined(joined)
+            // The Members tab follows the member in and out.
+            group.members.removeAll { $0.id == memberID }
+            if joined { group.members.append(GroupMember(id: memberID, name: memberName)) }
+            // Leaving a group also drops the member's places in its events.
+            if !joined {
+                for index in group.events.indices where group.events[index].isMemberGoing {
+                    group.events[index].isMemberGoing = false
+                    group.events[index].goingCount -= 1
+                }
+            }
+        }
+    }
+
+    func setGoing(_ going: Bool, eventID: GroupEvent.ID, groupID: CommunityGroup.ID) async throws -> CommunityGroup {
+        try updateGroup(groupID) { group in
+            // Only members can join a group's events.
+            guard group.isJoined, let index = group.events.firstIndex(where: { $0.id == eventID }),
+                  group.events[index].isMemberGoing != going else { return }
+            group.events[index].isMemberGoing = going
+            group.events[index].goingCount += going ? 1 : -1
+        }
+    }
+
+    func report(_ target: CommunityReport.Target, reason: String) async throws {
+        switch target {
+        case .post(let id):
+            guard storedPosts.contains(where: { $0.id == id }) else { throw CommunityError.notFound }
+        case .group(let id):
+            guard storedGroups.contains(where: { $0.id == id }) else { throw CommunityError.notFound }
+        }
+        reports.append(CommunityReport(id: UUID().uuidString, target: target, reason: reason, createdAt: now()))
+    }
+
+    private func updatePost(_ id: CommunityPost.ID, _ change: (inout CommunityPost) -> Void) throws -> CommunityPost {
+        guard let index = storedPosts.firstIndex(where: { $0.id == id }) else { throw CommunityError.notFound }
+        change(&storedPosts[index])
+        return storedPosts[index]
+    }
+
+    private func updateGroup(_ id: CommunityGroup.ID, _ change: (inout CommunityGroup) -> Void) throws -> CommunityGroup {
+        guard let index = storedGroups.firstIndex(where: { $0.id == id }) else { throw CommunityError.notFound }
+        change(&storedGroups[index])
+        return storedGroups[index]
+    }
+}
+
+/// Sample posts and groups, for the demo and previews.
+enum SampleCommunity {
+
+    static let morningRunnersID = "morning-runners"
+
+    /// Dates are relative to `now`, so the sample data never goes stale.
+    static func posts(around now: Date) -> [CommunityPost] {
+        func ago(hours: Double) -> Date { now.addingTimeInterval(-hours * 3_600) }
+
+        return [
+            CommunityPost(
+                id: "fatima-first-10k", authorID: "fatima", authorName: "Fatima K.",
+                groupID: morningRunnersID, groupName: "Bahrain Morning Runners", createdAt: ago(hours: 2),
+                text: "First 10 km ever! Thanks to everyone at Saturday's run.",
+                likeCount: 48, baseCommentCount: 12
+            ),
+            CommunityPost(
+                id: "ahmed-upper-body", authorID: "ahmed", authorName: "Ahmed R.",
+                createdAt: ago(hours: 1),
+                text: "",
+                attachment: WorkoutAttachment(
+                    name: "Upper Body A", kind: .strength, minutes: 42, calories: 312, personalRecord: "Bench 40 kg"
+                ),
+                likeCount: 17, audience: .friends, baseCommentCount: 3
+            ),
+            CommunityPost(
+                id: "mariam-yoga", authorID: "mariam", authorName: "Mariam H.",
+                groupID: "women-strength", groupName: "Women Strength Club", createdAt: ago(hours: 5),
+                text: "Ten minutes of mobility before work made my whole day better. Try it this week!",
+                likeCount: 29, baseCommentCount: 5
+            ),
+            CommunityPost(
+                id: "yusuf-walk", authorID: "yusuf", authorName: "Yusuf T.",
+                groupID: "riffa-walkers", groupName: "Riffa Walkers", createdAt: ago(hours: 20),
+                text: "Evening walk with the group: 6 km and a very good sunset.",
+                likeCount: 22, baseCommentCount: 4
+            ),
+        ]
+    }
+
+    static func groups(around now: Date, calendar: Calendar) -> [CommunityGroup] {
+        func next(weekday: Int, hour: Int) -> Date {
+            calendar.nextDate(
+                after: now, matching: DateComponents(hour: hour, minute: 0, weekday: weekday), matchingPolicy: .nextTime
+            ) ?? now
+        }
+        let rules = [
+            "Be kind",
+            "No diet pills promotion",
+            "Respect privacy",
+        ]
+
+        return [
+            CommunityGroup(
+                id: morningRunnersID, name: "Bahrain Morning Runners", isPublic: true, memberCount: 1_240,
+                location: "Seef", about: "Early runs around Seef and the Corniche, for every level.",
+                rules: rules, isJoined: true,
+                events: [
+                    GroupEvent(id: "seef-7k", title: "Seef Corniche 7 km group run", startDate: next(weekday: 7, hour: 6),
+                               difficulty: .easy, goingCount: 34),
+                    GroupEvent(id: "tempo-5k", title: "Tempo 5 km at the Bahrain Bay", startDate: next(weekday: 4, hour: 5),
+                               difficulty: .hard, goingCount: 12),
+                ],
+                members: [
+                    GroupMember(id: "mohammed", name: "Mohammed J.", isHost: true),
+                    GroupMember(id: "fatima", name: "Fatima K."),
+                    GroupMember(id: "khalid", name: "Khalid A."),
+                    GroupMember(id: "mock-member", name: "Naser"),
+                ]
+            ),
+            CommunityGroup(
+                id: "riffa-walkers", name: "Riffa Walkers", isPublic: true, memberCount: 860,
+                location: "Riffa", about: "Relaxed group walks in the evening, with tea afterwards.",
+                rules: rules, isJoined: false,
+                events: [
+                    GroupEvent(id: "riffa-sunset", title: "Riffa Views sunset walk 5 km", startDate: next(weekday: 6, hour: 17),
+                               difficulty: .easy, goingCount: 21),
+                ],
+                members: [
+                    GroupMember(id: "yusuf", name: "Yusuf T.", isHost: true),
+                    GroupMember(id: "ali", name: "Ali S."),
+                ]
+            ),
+            CommunityGroup(
+                id: "women-strength", name: "Women Strength Club", isPublic: false, memberCount: 420,
+                location: "Manama", about: "A supportive space to learn lifting and share progress.",
+                rules: rules, isJoined: false,
+                events: [
+                    GroupEvent(id: "strength-101", title: "Strength basics workshop", startDate: next(weekday: 2, hour: 18),
+                               difficulty: .moderate, goingCount: 18),
+                ],
+                members: [
+                    GroupMember(id: "mariam", name: "Mariam H.", isHost: true),
+                    GroupMember(id: "sara", name: "Sara M."),
+                ]
+            ),
+        ]
+    }
+}
