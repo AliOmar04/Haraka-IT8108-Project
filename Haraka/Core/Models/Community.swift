@@ -42,8 +42,6 @@ struct CommunityPost: Identifiable, Hashable, Sendable, Codable {
     var attachment: WorkoutAttachment?
     /// Photos picked in the composer. Kept in memory until media storage (Cloudinary) is connected.
     var photos: [Data] = []
-    /// A sample route or photo block for posts the sample data says have media.
-    var hasSampleMedia = false
     var likeCount: Int
     var isLikedByMember = false
     var comments: [PostComment] = []

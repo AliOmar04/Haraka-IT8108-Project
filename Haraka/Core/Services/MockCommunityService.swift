@@ -147,7 +147,7 @@ enum SampleCommunity {
                 id: "fatima-first-10k", authorID: "fatima", authorName: "Fatima K.",
                 groupID: morningRunnersID, groupName: "Bahrain Morning Runners", createdAt: ago(hours: 2),
                 text: "First 10 km ever! Thanks to everyone at Saturday's run.",
-                hasSampleMedia: true, likeCount: 48, baseCommentCount: 12
+                likeCount: 48, baseCommentCount: 12
             ),
             CommunityPost(
                 id: "ahmed-upper-body", authorID: "ahmed", authorName: "Ahmed R.",
@@ -168,7 +168,7 @@ enum SampleCommunity {
                 id: "yusuf-walk", authorID: "yusuf", authorName: "Yusuf T.",
                 groupID: "riffa-walkers", groupName: "Riffa Walkers", createdAt: ago(hours: 20),
                 text: "Evening walk with the group: 6 km and a very good sunset.",
-                hasSampleMedia: true, likeCount: 22, baseCommentCount: 4
+                likeCount: 22, baseCommentCount: 4
             ),
         ]
     }
