@@ -29,7 +29,7 @@ enum WellnessGoal: String, CaseIterable, Identifiable, Hashable, Sendable, Codab
 }
 
 /// How active the member is now; sets the starting difficulty of workouts and step targets.
-enum ActivityLevel: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+enum MemberActivityLevel: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
     case low
     case moderate
     case high
@@ -69,7 +69,7 @@ struct HealthProfile: Hashable, Sendable, Codable {
     var age: Int?
     var heightCm: Int?
     var weightKg: Double?
-    var activityLevel: ActivityLevel = .low
+    var activityLevel: MemberActivityLevel = .low
     /// The member's choice to import steps, workouts and sleep from Apple Health.
     var connectsAppleHealth = false
     var ramadanMode = false

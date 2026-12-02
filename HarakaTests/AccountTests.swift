@@ -136,6 +136,38 @@ struct OnboardingAppStateTests {
         #expect(appState.currentUser == user)
     }
 
+    @Test func aMemberWhoLeftDuringOnboardingGoesBackToIt() async throws {
+        let session = MockSessionService()
+        let appState = AppState(session: session)
+        let draft = AccountDraft(name: "Huda K.", email: "huda@example.com", password: "Haraka2026")
+        let user = try await appState.createAccount(draft)
+        #expect(user.needsOnboarding)
+
+        // The app closed before the Quick Tour; signing in again resumes onboarding.
+        try await appState.signIn(email: "huda@example.com", password: "Haraka2026")
+        #expect(appState.phase == .signedOut)
+        #expect(appState.onboardingUser?.id == user.id)
+
+        await appState.finishOnboarding(for: user)
+        #expect(appState.phase == .signedIn(.member))
+        #expect(appState.onboardingUser == nil)
+        #expect(appState.currentUser?.needsOnboarding == false)
+
+        // Finished for good: the next sign-in goes straight in.
+        try await appState.signOut()
+        try await appState.signIn(email: "huda@example.com", password: "Haraka2026")
+        #expect(appState.phase == .signedIn(.member))
+    }
+
+    @Test func coachesSkipMemberOnboarding() async throws {
+        let appState = AppState(session: MockSessionService())
+        let draft = AccountDraft(name: "Reem A.", email: "reem@example.com", password: "Haraka2026", role: .coach)
+
+        let user = try await appState.createAccount(draft)
+
+        #expect(!user.needsOnboarding)
+    }
+
     @Test func aRememberedUserIsSignedInAtLaunch() async {
         let remembered = User(id: "uid-1", name: "Sara M.", role: .coach, email: "sara@example.com")
         let appState = AppState(session: RememberingSessionService(user: remembered))

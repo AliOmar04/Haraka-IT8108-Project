@@ -54,9 +54,9 @@ struct HomeRootView: View {
         }
     }
 
-    /// "Good evening, Naser".
+    /// "Good evening, Naser": the first name only, so a long name isn't cut off.
     private var greeting: Text {
-        if let name = appState.currentUser?.name {
+        if let name = appState.currentUser?.name.split(separator: " ").first.map(String.init) {
             Text("\(Text(store.dayPart.greeting)), \(name)")
         } else {
             Text(store.dayPart.greeting)

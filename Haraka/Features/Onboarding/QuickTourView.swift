@@ -46,7 +46,7 @@ struct QuickTourView: View {
     }
 
     private func finish() {
-        appState.completeSignIn(as: user)
+        Task { await appState.finishOnboarding(for: user) }
     }
 
     // MARK: Cards
@@ -156,4 +156,12 @@ struct QuickTourView: View {
         QuickTourView(user: MockSessionService.sampleUser(for: .member))
     }
     .environment(AppState())
+}
+
+#Preview("Quick Tour — Dark") {
+    NavigationStack {
+        QuickTourView(user: MockSessionService.sampleUser(for: .member))
+    }
+    .environment(AppState())
+    .preferredColorScheme(.dark)
 }

@@ -42,13 +42,22 @@ final class MockSessionService: SessionService {
         guard accounts[draft.trimmedEmail] == nil else { throw SessionError.emailAlreadyInUse }
         guard draft.isValid else { throw SessionError.unknown }
 
-        let user = User(id: "mock-\(UUID().uuidString)", name: draft.trimmedName, role: draft.role, email: draft.trimmedEmail)
+        let user = User(
+            id: "mock-\(UUID().uuidString)", name: draft.trimmedName, role: draft.role,
+            email: draft.trimmedEmail, needsOnboarding: draft.role == .member
+        )
         accounts[draft.trimmedEmail] = Account(user: user, password: draft.password)
         return user
     }
 
     func saveHealthProfile(_ profile: HealthProfile, for user: User) async throws {
         healthProfiles[user.id] = profile
+    }
+
+    func finishOnboarding(for user: User) async throws {
+        guard let email = user.email, var account = accounts[email] else { return }
+        account.user.needsOnboarding = false
+        accounts[email] = account
     }
 
     func sendPasswordReset(to email: String) async throws {

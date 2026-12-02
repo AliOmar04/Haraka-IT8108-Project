@@ -4,6 +4,7 @@ import SwiftUI
 /// (1.2), Goals & Health Profile (1.3) and the Quick Tour (1.4) are pushed on one stack, so
 /// Back always retraces the path.
 struct OnboardingFlow: View {
+    @Environment(AppState.self) private var appState
     @State private var path: [OnboardingRoute] = []
 
     var body: some View {
@@ -19,6 +20,10 @@ struct OnboardingFlow: View {
                         QuickTourView(user: user)
                     }
                 }
+        }
+        // A member who closed the app during onboarding goes back to Goals (1.3).
+        .onChange(of: appState.onboardingUser, initial: true) { _, user in
+            if let user { path = [.healthProfile(user)] }
         }
     }
 }
@@ -166,7 +171,7 @@ struct ChipFlowLayout: Layout {
 }
 
 /// A selectable chip: Ignite Tint with an Ignite border when selected, like the challenge filters.
-struct SelectableChip: View {
+struct OnboardingChip: View {
     let title: LocalizedStringResource
     let isSelected: Bool
     let action: () -> Void

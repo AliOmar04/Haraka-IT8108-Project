@@ -35,7 +35,7 @@ struct HealthProfileView: View {
 
                 ChipFlowLayout {
                     ForEach(WellnessGoal.allCases) { goal in
-                        SelectableChip(title: goal.title, isSelected: profile.goals.contains(goal)) {
+                        OnboardingChip(title: goal.title, isSelected: profile.goals.contains(goal)) {
                             if profile.goals.contains(goal) {
                                 profile.goals.remove(goal)
                             } else {
@@ -57,7 +57,7 @@ struct HealthProfileView: View {
                         .font(.haraka.subheadline.weight(.semibold))
                         .foregroundStyle(.textSecondary)
                     Picker("Current activity level", selection: $profile.activityLevel) {
-                        ForEach(ActivityLevel.allCases) { level in
+                        ForEach(MemberActivityLevel.allCases) { level in
                             Text(level.title).tag(level)
                         }
                     }
@@ -79,7 +79,7 @@ struct HealthProfileView: View {
                     .accessibilityIdentifier("health.continue")
 
                 Button("Skip for now") {
-                    appState.completeSignIn(as: user)
+                    Task { await appState.finishOnboarding(for: user) }
                 }
                 .font(.haraka.body)
                 .foregroundStyle(.textSecondary)
@@ -229,4 +229,12 @@ struct HealthProfileView: View {
         HealthProfileView(user: MockSessionService.sampleUser(for: .member), path: .constant([]))
     }
     .environment(AppState())
+}
+
+#Preview("Goals & Health Profile — Dark") {
+    NavigationStack {
+        HealthProfileView(user: MockSessionService.sampleUser(for: .member), path: .constant([]))
+    }
+    .environment(AppState())
+    .preferredColorScheme(.dark)
 }

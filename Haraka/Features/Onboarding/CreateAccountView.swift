@@ -108,7 +108,8 @@ struct CreateAccountView: View {
 
         return LabeledField(label: "Password", error: error) {
             HStack(spacing: Spacing.small) {
-                PasswordField(prompt: "At least 8 characters", text: $draft.password, isNewPassword: true)
+                // UI tests (`-sampleData`) skip the "Use Strong Password?" sheet, which would swallow the typed password.
+                PasswordField(prompt: "At least 8 characters", text: $draft.password, isNewPassword: !FirebaseSetup.usesSampleData)
                     .accessibilityIdentifier("createAccount.password")
                 if !draft.password.isEmpty {
                     Text(strength.title)
@@ -219,4 +220,12 @@ struct CreateAccountView: View {
         CreateAccountView(path: .constant([]))
     }
     .environment(AppState())
+}
+
+#Preview("Create Account — Dark") {
+    NavigationStack {
+        CreateAccountView(path: .constant([]))
+    }
+    .environment(AppState())
+    .preferredColorScheme(.dark)
 }

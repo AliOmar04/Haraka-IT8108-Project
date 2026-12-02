@@ -10,11 +10,16 @@ import Foundation
 ///
 /// Document fields: `name`, `email`, `role` ("member", "coach", "advisor" or "admin"),
 /// `createdAt`, `verification` ("pending" for new coaches and advisors, until an Admin approves
-/// them in Feature 15) and `healthProfile` (Screen 1.3). Admin accounts are made by the team:
+/// them in Feature 15), `onboardingComplete` (members: `false` until they finish or skip
+/// Screens 1.3–1.4) and `healthProfile` (Screen 1.3). Admin accounts are made by the team:
 /// create the user, then set `role` to "admin" in the console.
 final class FirebaseSessionService: SessionService {
 
     private var users: CollectionReference { Firestore.firestore().collection("users") }
+
+    /// Firestore waits for the network forever (e.g. with no internet), so saves and reads give
+    /// up after this long and the member sees "No connection" instead of a spinner that never stops.
+    static let timeout: Duration = .seconds(10)
 
     // MARK: Developer role picker
 
@@ -45,7 +50,10 @@ final class FirebaseSessionService: SessionService {
         guard draft.isValid else { throw SessionError.unknown }
         do {
             let result = try await Auth.auth().createUser(withEmail: draft.trimmedEmail, password: draft.password)
-            let user = User(id: result.user.uid, name: draft.trimmedName, role: draft.role, email: draft.trimmedEmail)
+            let user = User(
+                id: result.user.uid, name: draft.trimmedName, role: draft.role,
+                email: draft.trimmedEmail, needsOnboarding: draft.role == .member
+            )
 
             var data: [String: Any] = [
                 "name": user.name,
@@ -56,7 +64,19 @@ final class FirebaseSessionService: SessionService {
             if user.role == .coach || user.role == .advisor {
                 data["verification"] = "pending"
             }
-            try await users.document(user.id).setData(data)
+            if user.role == .member {
+                data["onboardingComplete"] = false
+            }
+            do {
+                let document = users.document(user.id)
+                let fields = data
+                try await withDeadline(Self.timeout) { try await document.setData(fields) }
+            } catch {
+                // Without its document the account has no role. Remove it, so the member can
+                // simply try again instead of being told the email is already registered.
+                try? await result.user.delete()
+                throw error
+            }
 
             // The name also goes on the Auth account, so it shows in the Firebase console.
             let change = result.user.createProfileChangeRequest()
@@ -72,7 +92,21 @@ final class FirebaseSessionService: SessionService {
     func saveHealthProfile(_ profile: HealthProfile, for user: User) async throws {
         do {
             let encoded = try Firestore.Encoder().encode(profile)
-            try await users.document(user.id).setData(["healthProfile": encoded], merge: true)
+            let document = users.document(user.id)
+            try await withDeadline(Self.timeout) {
+                try await document.setData(["healthProfile": encoded], merge: true)
+            }
+        } catch {
+            throw Self.sessionError(for: error)
+        }
+    }
+
+    func finishOnboarding(for user: User) async throws {
+        do {
+            let document = users.document(user.id)
+            try await withDeadline(Self.timeout) {
+                try await document.setData(["onboardingComplete": true], merge: true)
+            }
         } catch {
             throw Self.sessionError(for: error)
         }
@@ -104,21 +138,26 @@ final class FirebaseSessionService: SessionService {
     /// Reads the user's document. A user without one (e.g. made in the console) is a member
     /// named after their email until they complete their profile.
     private func loadUser(_ authUser: FirebaseAuth.User) async throws -> User {
-        let snapshot = try await users.document(authUser.uid).getDocument()
+        let document = users.document(authUser.uid)
+        let snapshot = try await withDeadline(Self.timeout) { try await document.getDocument() }
         let data = snapshot.data() ?? [:]
         let email = authUser.email
         let fallbackName = authUser.displayName ?? email?.split(separator: "@").first.map(String.init) ?? ""
+        let role = (data["role"] as? String).flatMap(UserRole.init(rawValue:)) ?? .member
         return User(
             id: authUser.uid,
             name: data["name"] as? String ?? fallbackName,
-            role: (data["role"] as? String).flatMap(UserRole.init(rawValue:)) ?? .member,
-            email: email
+            role: role,
+            email: email,
+            // Only a member whose document says so; older accounts without the field are done.
+            needsOnboarding: role == .member && (data["onboardingComplete"] as? Bool) == false
         )
     }
 
     /// Turns a Firebase error into a message the member can act on.
     static func sessionError(for error: Error) -> SessionError {
         if let error = error as? SessionError { return error }
+        if error is DeadlineError { return .network }
         let nsError = error as NSError
         guard nsError.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: nsError.code) else {
             return nsError.domain == NSURLErrorDomain ? .network : .unknown

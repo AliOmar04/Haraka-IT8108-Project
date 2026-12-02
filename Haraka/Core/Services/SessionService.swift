@@ -17,6 +17,9 @@ protocol SessionService {
     /// Saves the member's goals and health profile (Screen 1.3).
     func saveHealthProfile(_ profile: HealthProfile, for user: User) async throws
 
+    /// Records that the member finished (or skipped) onboarding, so it isn't shown again.
+    func finishOnboarding(for user: User) async throws
+
     /// Emails a link to reset the password ("Forgot password?").
     func sendPasswordReset(to email: String) async throws
 
@@ -32,6 +35,7 @@ extension SessionService {
     func signIn(email: String, password: String) async throws -> User { throw SessionError.unsupported }
     func createAccount(_ draft: AccountDraft) async throws -> User { throw SessionError.unsupported }
     func saveHealthProfile(_ profile: HealthProfile, for user: User) async throws {}
+    func finishOnboarding(for user: User) async throws {}
     func sendPasswordReset(to email: String) async throws { throw SessionError.unsupported }
     func restoredUser() async -> User? { nil }
 }
