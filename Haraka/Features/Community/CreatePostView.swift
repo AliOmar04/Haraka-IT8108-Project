@@ -131,11 +131,15 @@ struct CreatePostView: View {
         HStack(spacing: Spacing.cardGap) {
             ForEach(Array(draft.photos.enumerated()), id: \.offset) { index, data in
                 if let image = UIImage(data: data) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
+                    // Equal squares, so the row looks the same with one photo or four.
+                    Color.clear
+                        .aspectRatio(1, contentMode: .fit)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 90)
+                        .overlay {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                        }
                         .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
                         .overlay(alignment: .topTrailing) {
                             Button {
@@ -157,14 +161,33 @@ struct CreatePostView: View {
                 PhotosPicker(
                     selection: $photoItems, maxSelectionCount: Self.maxPhotos - draft.photos.count, matching: .images
                 ) {
-                    Label("Add photo", symbol: .photo)
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: 90)
-                        .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                    addPhotoTile
                 }
                 .accessibilityIdentifier("composer.addPhoto")
             }
+        }
+    }
+
+    /// The "Add photo" tile: wide while there are no photos, a square beside them afterwards.
+    @ViewBuilder
+    private var addPhotoTile: some View {
+        if draft.photos.isEmpty {
+            Label("Add photo", symbol: .photo)
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 90)
+                .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        } else {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    Image(symbol: .photo)
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textSecondary)
+                }
+                .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                .accessibilityLabel("Add photo")
         }
     }
 

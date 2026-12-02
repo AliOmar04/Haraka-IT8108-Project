@@ -128,21 +128,7 @@ struct PostCard: View {
     @ViewBuilder
     private var media: some View {
         if !post.photos.isEmpty {
-            ScrollView(.horizontal) {
-                HStack(spacing: Spacing.small) {
-                    ForEach(Array(post.photos.enumerated()), id: \.offset) { _, data in
-                        if let image = UIImage(data: data) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 220, height: 160)
-                                .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
-                                .accessibilityLabel("Photo from \(post.authorName)")
-                        }
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
+            PostPhotos(photos: post.photos, author: post.authorName)
         } else if post.hasSampleMedia {
             // Stand-in for a route map or photo until media storage (Cloudinary) is connected.
             RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
@@ -370,6 +356,52 @@ private struct ContentUnavailable: View {
             Label("No comments yet", symbol: .comment)
         } description: {
             Text("Be the first to encourage them.")
+        }
+    }
+}
+
+/// The photos of a post, filling the card width like the feeds of other apps: one photo in a 4:3
+/// frame, two or more in a grid of two columns of squares (an odd last photo spans both, in 2:1).
+/// The shape stays the same at any card width, so on an iPad the photos grow with their card
+/// instead of being stretched or left small. Each photo is cropped to fill its frame.
+struct PostPhotos: View {
+    let photos: [Data]
+    let author: String
+
+    var body: some View {
+        Grid(horizontalSpacing: Spacing.small, verticalSpacing: Spacing.small) {
+            ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { start in
+                GridRow {
+                    if start + 1 < photos.count {
+                        photo(photos[start], ratio: 1)
+                        photo(photos[start + 1], ratio: 1)
+                    } else if photos.count == 1 {
+                        photo(photos[start], ratio: 4 / 3)
+                    } else {
+                        photo(photos[start], ratio: 2).gridCellColumns(2)
+                    }
+                }
+            }
+        }
+        // A single photo is the only cell, so it takes the whole width.
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func photo(_ data: Data, ratio: CGFloat) -> some View {
+        if let image = UIImage(data: data) {
+            // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
+            // wide photo can't change the size of the card.
+            Color.clear
+                .aspectRatio(ratio, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+                .accessibilityLabel("Photo from \(author)")
         }
     }
 }

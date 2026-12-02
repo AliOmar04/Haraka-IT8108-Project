@@ -201,7 +201,7 @@ struct GroupPageView: View {
                     Text("Posts shared with this group appear here.")
                 }
             }
-            CardGrid {
+            MasonryGrid {
                 ForEach(posts) { PostCard(post: $0) }
             }
         case .events:
