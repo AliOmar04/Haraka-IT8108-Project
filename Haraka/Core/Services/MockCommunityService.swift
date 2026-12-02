@@ -114,6 +114,12 @@ final class MockCommunityService: CommunityService {
         reports.append(CommunityReport(id: UUID().uuidString, target: target, reason: reason, createdAt: now()))
     }
 
+    func reportedPostIDs() async throws -> Set<CommunityPost.ID> {
+        Set(reports.compactMap { report in
+            if case .post(let id) = report.target { id } else { nil }
+        })
+    }
+
     private func updatePost(_ id: CommunityPost.ID, _ change: (inout CommunityPost) -> Void) throws -> CommunityPost {
         guard let index = storedPosts.firstIndex(where: { $0.id == id }) else { throw CommunityError.notFound }
         change(&storedPosts[index])

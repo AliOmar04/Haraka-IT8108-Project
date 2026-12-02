@@ -29,6 +29,10 @@ import SwiftUI
             _groupActivityStore = State(initialValue: GroupActivityStore(
                 service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() })
             ))
+            // The feed and the groups are shared by every phone.
+            _communityStore = State(initialValue: CommunityStore(
+                service: FirestoreCommunityService(memberID: { DeviceMemberID.current() })
+            ))
             // Challenges are saved per phone for now, with the sample friends.
             _challengeStore = State(initialValue: ChallengeStore(
                 service: FirestoreChallengeService(memberID: { DeviceMemberID.current() })

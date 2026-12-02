@@ -8,10 +8,12 @@ import Foundation
 /// when the app is closed and opened again.
 enum DeviceMemberID {
     private static let key = "haraka.deviceMemberID"
+    /// Every phone's member id starts with this, which tells it from a sample member's id.
+    static let prefix = "device-"
 
     static func current(defaults: UserDefaults = .standard) -> String {
         if let saved = defaults.string(forKey: key) { return saved }
-        let new = "device-\(UUID().uuidString)"
+        let new = "\(prefix)\(UUID().uuidString)"
         defaults.set(new, forKey: key)
         return new
     }
