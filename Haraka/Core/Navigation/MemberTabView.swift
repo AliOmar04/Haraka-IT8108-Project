@@ -48,6 +48,11 @@ struct MemberTabView: View {
         .sheet(isPresented: $isQuickLogPresented) {
             QuickLogSheet()
         }
+        // Lets a screen send the member to another tab, e.g. Wellness Score's Eat row → Nutrition.
+        .environment(\.openMemberTab, { tab in
+            isQuickLogPresented = false
+            selection = tab
+        })
     }
 
     @ViewBuilder
@@ -60,6 +65,12 @@ struct MemberTabView: View {
         case .profile: ProfileRootView()
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Switches the Member tab bar to a tab (and closes Quick Log if it is open). Set by
+    /// `MemberTabView`; does nothing outside it, e.g. in a screen's own preview.
+    @Entry var openMemberTab: (MemberTab) -> Void = { _ in }
 }
 
 /// Orange Liquid Glass circle with a white `+`, beside the tab bar (Member only).
@@ -95,6 +106,7 @@ private struct QuickLogButton: View {
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
         .environment(ChallengeStore())
+        .environment(WellnessStore())
 }
 
 #Preview("Member — RTL") {
@@ -103,5 +115,6 @@ private struct QuickLogButton: View {
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
         .environment(ChallengeStore())
+        .environment(WellnessStore())
         .environment(\.layoutDirection, .rightToLeft)
 }
