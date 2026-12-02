@@ -125,7 +125,7 @@ enum ScoreRange: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// A short, actionable suggestion for the weakest pillar (the "Tip from Haraka AI").
-struct WellnessTip: Hashable, Sendable {
+struct WellnessTip: Equatable, Sendable {
     var pillar: Pillar
     var message: LocalizedStringResource
 }

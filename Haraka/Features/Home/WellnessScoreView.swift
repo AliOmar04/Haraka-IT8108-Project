@@ -9,7 +9,7 @@ import SwiftUI
 struct WellnessScoreView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
-    @Environment(\.openMemberTab) private var openMemberTab
+    @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
 
     @State private var range: ScoreRange = .week
     @State private var isShowingExplanation = false
@@ -202,8 +202,8 @@ struct WellnessScoreView: View {
     /// Move opens Train, Eat opens Nutrition; Rest and Mind are habits (sleep, mood, breathing).
     private func open(_ pillar: Pillar) {
         switch pillar {
-        case .move: openMemberTab(.train)
-        case .eat: openMemberTab(.nutrition)
+        case .move: router?.open(.train)
+        case .eat: router?.open(.nutrition)
         case .rest, .mind: isShowingHabits = true
         }
     }

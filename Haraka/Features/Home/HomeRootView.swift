@@ -10,7 +10,7 @@ struct HomeRootView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
     @Environment(AppState.self) private var appState
-    @Environment(\.openMemberTab) private var openMemberTab
+    @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
 
     /// The workout shown in the full-screen Active Workout flow (Feature 4), if one is running.
     @State private var activeWorkout: WorkoutPlan?
@@ -35,7 +35,7 @@ struct HomeRootView: View {
                 .accessibilityIdentifier("home.notifications")
 
                 Button {
-                    openMemberTab(.profile)
+                    router?.open(.profile)
                 } label: {
                     Label("Profile", symbol: .profile)
                 }
