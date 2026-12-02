@@ -113,6 +113,15 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// "How is my score calculated?" and other explanations.
     case info = "info.circle"
 
+    // MARK: Sign in and onboarding (Feature 1)
+
+    case showPassword = "eye"
+    case hidePassword = "eye.slash"
+    /// Sign in with Apple.
+    case apple = "apple.logo"
+    /// A form error, e.g. under an email field.
+    case warning = "exclamationmark.triangle"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.
