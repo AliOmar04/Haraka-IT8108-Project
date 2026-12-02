@@ -108,7 +108,9 @@ struct PasswordField: View {
                     SecureField(prompt, text: $text)
                 }
             }
-            .textContentType(isNewPassword ? .newPassword : .password)
+            // UI tests (`-sampleData`): any password content type makes iOS offer "Use Strong Password?",
+            // which covers the field and swallows the typed text. One-time code doesn't, so tests can type.
+            .textContentType(isNewPassword ? .newPassword : (FirebaseSetup.usesSampleData ? .oneTimeCode : .password))
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
 
