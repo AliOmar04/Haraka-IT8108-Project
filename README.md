@@ -39,7 +39,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Liquid Glass tab bar, dark mode, iPad support and adaptive layouts (`AdaptiveColumns`, `CardGrid`), `StatTile`, `SecondaryButton` | Mohammed | ✅ Done |
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
-| Firestore security rules (the test rules expire on 15 Jan 2027) | Mohammed | ⬜ Not started |
+| Firestore security rules (the test rules expire on 15 Feb 2027) | Mohammed | ⬜ Not started |
 | Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
@@ -126,7 +126,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Also on Firestore:** the community (F11). Posts are in `communityPosts` (likes are a count plus `members/{id}/likedPosts`, comments are inside the post), groups are in `communityGroups` (with their members and events), and reports are in `reports`, so every phone sees the same feed and groups. Each member's own records are under `members/{id}`: `likedPosts`, `joinedGroups`, `goingEvents`, `reportedPosts` and `deletedPosts`. `FirestoreCommunityService` adds the sample posts when they are missing or older than about a day, adds missing sample groups, and gives a group a fresh set of dated events when none is left. Counts change in transactions. Photos are stored inside the post for now (Cloudinary replaces that). "Friends" posts written on other phones are hidden until there are real friends (F1).
 - **UI tests use sample data:** they start the app with `-sampleData`, so features use their in-memory sample services and the role picker skips the connection check. The tests never read or write the real database. Add the same launch argument to any new UI test setup.
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
-- **Rules:** the database is in test mode, which lets anyone with the project read and write. The date in the rule was moved to **15 Jan 2027**. The rules are kept in `firestore.rules`, and the console must match that file. Real rules come when sign-in (F1) exists. Don't change the rules in the console without telling Mohammed.
+- **Rules:** the database is in test mode, which lets anyone with the project read and write. The date in the rule was moved to **15 Feb 2027**. The rules are kept in `firestore.rules`, and the console must match that file. Real rules come when sign-in (F1) exists. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine to commit: it only says which project to talk to. What protects the data is the Firestore rules, not hiding this file.
 
 ## Design decisions
