@@ -118,6 +118,7 @@ private struct QuickLogButton: View {
         .environment(ChallengeStore())
         .environment(WellnessStore())
         .environment(CommunityStore())
+        .environment(ExpertStore())
 }
 
 #Preview("Member — RTL") {
@@ -128,5 +129,6 @@ private struct QuickLogButton: View {
         .environment(ChallengeStore())
         .environment(WellnessStore())
         .environment(CommunityStore())
+        .environment(ExpertStore())
         .environment(\.layoutDirection, .rightToLeft)
 }

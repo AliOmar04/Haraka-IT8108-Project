@@ -125,6 +125,7 @@ enum TrainDestination: Hashable {
     }
     .environment(WorkoutStore())
     .environment(GroupActivityStore())
+    .environment(ExpertStore())
 }
 
 #Preview("Train Hub — Dark") {
@@ -133,5 +134,6 @@ enum TrainDestination: Hashable {
     }
     .environment(WorkoutStore())
     .environment(GroupActivityStore())
+    .environment(ExpertStore())
     .preferredColorScheme(.dark)
 }

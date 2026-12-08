@@ -55,5 +55,6 @@ struct RootView: View {
         .environment(ChallengeStore())
         .environment(CommunityStore())
         .environment(CoachStore())
+        .environment(ExpertStore())
         .environment(WellnessStore())
 }
