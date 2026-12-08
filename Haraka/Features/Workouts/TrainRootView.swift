@@ -114,7 +114,7 @@ enum TrainDestination: Hashable {
         case .findExpert:
             FindExpertView()
         case .expertProfile(let name):
-            PlaceholderScreen(title: "\(name)", screen: "14.2 Expert Profile", feature: "F14", owner: "Tariq")
+            ExpertProfileView(name: name)
         }
     }
 }
