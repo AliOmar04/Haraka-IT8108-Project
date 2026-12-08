@@ -562,6 +562,57 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.label.contains("1 client enrolled"))
     }
 
+    // MARK: - Find & book an expert (Feature 14)
+
+    @MainActor
+    func testFindAnExpertByKindAndFilter() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        let kind = element("findExpert.kind")
+        XCTAssertTrue(kind.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("findExpert.row.expert-lina").waitForExistence(timeout: 5), "Fitness coaches are shown first")
+
+        // Switch to nutrition advisors: only Dr. Yousef N. is listed.
+        kind.buttons["Nutrition Advisors"].tap()
+        XCTAssertTrue(element("findExpert.row.expert-yousef").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["findExpert.row.expert-lina"].waitForNonExistence(timeout: 5))
+
+        // Back to coaches, then keep only female coaches who speak Arabic.
+        kind.buttons["Fitness Coaches"].tap()
+        element("findExpert.filter.female").tap()
+        element("findExpert.filter.arabic").tap()
+        XCTAssertTrue(element("findExpert.row.expert-lina").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["findExpert.row.expert-jassim"].waitForNonExistence(timeout: 5), "Jassim is not female")
+    }
+
+    @MainActor
+    func testBookASessionWithAnExpert() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        let book = element("expert.book")
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        book.tap()
+
+        // Tomorrow at 15:00 is free for Lina (she is busy at 12:00, 13:00 and 18:00).
+        element("book.day.1").tap()
+        let slot = element("book.slot.15")
+        XCTAssertTrue(slot.waitForExistence(timeout: 5))
+        slot.tap()
+        XCTAssertTrue(element("book.summary").label.contains("Total: 12 BD"))
+        element("book.confirm").tap()
+
+        let alert = app.alerts["Booking confirmed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5), "The profile shows the booked session")
+    }
+
     // MARK: - Other roles
 
     @MainActor

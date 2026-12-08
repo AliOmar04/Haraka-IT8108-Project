@@ -97,11 +97,12 @@ struct BookSessionSheet: View {
     private var dateStrip: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Spacing.small) {
-                ForEach(store.bookableDays(), id: \.self) { candidate in
+                ForEach(Array(store.bookableDays().enumerated()), id: \.offset) { index, candidate in
                     SelectableChip(Text(candidate.formatted(.dateTime.weekday(.abbreviated).day())), isSelected: Calendar.current.isDate(candidate, inSameDayAs: day)) {
                         day = candidate
                         start = nil
                     }
+                    .accessibilityIdentifier("book.day.\(index)")
                 }
             }
         }
