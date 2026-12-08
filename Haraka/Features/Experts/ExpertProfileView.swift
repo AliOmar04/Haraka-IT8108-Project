@@ -36,6 +36,9 @@ struct ExpertProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
                 header(for: expert)
+                if let next = store.bookings(for: expert.id).first {
+                    nextBooking(next)
+                }
                 stats(for: expert)
                 about(for: expert)
                 reviews(for: expert)
@@ -46,6 +49,9 @@ struct ExpertProfileView: View {
         .background(.appBackground)
         .navigationTitle(expert.name)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isBooking) {
+            BookSessionSheet(expert: expert, firstDay: store.bookableDays().first ?? .now)
+        }
         .safeAreaBar(edge: .bottom) {
             actions(for: expert)
                 .frame(maxWidth: Size.controlMaxWidth)
@@ -128,6 +134,28 @@ struct ExpertProfileView: View {
             }
         }
         .scrollIndicators(.hidden)
+    }
+
+    /// The member's earliest booking with this expert, shown once a session has been booked.
+    private func nextBooking(_ booking: Booking) -> some View {
+        HarakaCard {
+            HStack(spacing: Spacing.cardGap) {
+                Image(symbol: .schedule)
+                    .foregroundStyle(.success)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your next session")
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                    Text(verbatim: "\(booking.start.formatted(date: .abbreviated, time: .shortened)) · \(booking.mode == .online ? "Online video" : "In person")")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("expert.nextBooking")
     }
 
     private func stats(for expert: Expert) -> some View {
