@@ -16,7 +16,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 2 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 8 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
@@ -26,8 +26,8 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 6 / 8 | 75% | – |
-| Tariq Ahmed Guthyan | F13, F14, F15 | 3 / 9 | 33% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **21 / 44** | **48%** | |
+| Tariq Ahmed Guthyan | F13, F14, F15 | 6 / 9 | 67% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| **Team** | 15 features | **24 / 44** | **55%** | |
 
 ★ = advanced feature.
 
@@ -91,12 +91,12 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** F12. F11's posts, likes, comments, groups, events and reports are saved in Firestore (the feed and groups are shared by every phone), but photos are stored inside the post until Cloudinary is connected, and "Friends" posts of other phones are hidden until there are real friends (F1). F10's challenges are saved in Firestore per phone with the sample friends (see Firebase below), and its challenge chat button and the group chat tab open a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 turns into a feed post.
 
-### Tariq Ahmed Guthyan: F13, F14, F15 (3 / 9)
+### Tariq Ahmed Guthyan: F13, F14, F15 (6 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F14 Find & Book an Expert | 14.1 Find an Expert · 14.2 Expert Profile · 14.3 Book Session | ⬜ 0 / 3 |
+| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 (sample data; bookings not saved to Firebase or the calendar yet) |
 | F15 Admin Moderation & Expert Verification | 15.1 Admin Overview · 15.2 Review Report · 15.3 Expert Verification | ⬜ 0 / 3 |
 
 **Done (shared foundation, used by every feature):**
@@ -107,6 +107,8 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 - Tests: unit tests for role routing and UI tests for tab navigation.
 - Fixed a flaky UI test: signing in now waits up to 15 seconds for the role picker, because the first launch on a fresh Simulator can be slow.
 - `PillButtonStyle` is now shared, so other buttons can use the pill look.
+
+**Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), and the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation). All on sample data in `ExpertStore`, with 14 unit tests and 2 UI tests.
 
 **Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). All on sample data in `CoachStore`, with unit tests (`CoachTests`) and UI tests.
 
@@ -194,3 +196,11 @@ The Design Document allows the design to evolve as long as every change is docum
 | Quick Log voice (3.3) | "Or just say it" processed by Haraka AI | A text field that understands short sentences ("2 glasses", "slept 7 hours", "walked 20 minutes", "feeling great"); the keyboard's dictation button speaks them | Haraka AI (Feature 2) isn't built yet. The sentence reader works offline and can later be replaced by the AI |
 | Quick Log Mood and Sleep (3.3) | Tiles only | Mood and Sleep ask with an action sheet (five moods; 5 h to 9 h) | One more tap, but the amount is right |
 | Quick Log Workout (3.3) | "Start now" | Starts the next program workout (or a Strength workout without a program); closing it also closes Quick Log | The same Active Workout as the Train Hub (Feature 4) |
+| Expert list filters (14.1) | Filters by session type, coach gender, language, level and price | Five chips (Online, In person, Female coach, Arabic, Beginner) and Up to 10 BD. Several can be on at once, and an expert must match all of them | Each filter is a clear yes/no rule, so the result is easy to predict |
+| Verified badge (14.1, 14.2) | Shield shown for experts an Admin has verified | Sample experts carry a verified flag. Unverified experts are not listed | Verification is Feature 15's job; until it exists, the flag is set in the sample data |
+| Expert pricing (14.1, 14.3) | Price shown per expert | Price is per 60-minute session, in Bahraini dinars (BD) | The app's currency for Bahrain; one fixed session length keeps booking simple |
+| Time slots (14.3) | Time slot grid with unavailable slots dashed | Hourly slots from 08:00 to 20:00 over the next seven days. Past hours, the expert's busy hours and booked hours are dashed and disabled | Matches the prototype; members can't book a time that is already taken |
+| Booking saved in the app (14.3) | Booking added to the calendar and the coach's schedule | Bookings are kept in the app for this version. The member calendar and the coach's Schedule tab are not built yet | Those features belong to other screens; the booking flow itself works now |
+| Message button (14.2) | Message opens a chat with the expert | Opens the chat placeholder (Feature 12) | Chat is not built yet |
+| Expert profile link (14.2) | Profile opens from the expert in the list | Opened by the expert's name, because the activity host link (Feature 5) only knows the name | Keeps Feature 5's code unchanged; move to an expert id once Firebase stores experts |
+| Expert names and photos (14.1, 14.2) | Real photos | Fictional names and initials instead of photos | No real expert data yet |
