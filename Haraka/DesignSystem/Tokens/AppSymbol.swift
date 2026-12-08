@@ -52,6 +52,8 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case notDone = "circle"
     case timer = "timer"
     case duration = "clock"
+    /// Price of a session (Feature 14).
+    case price = "banknote"
     /// Heart rate (from Apple Watch).
     case heartRate = "waveform.path.ecg"
     /// Personal records.
