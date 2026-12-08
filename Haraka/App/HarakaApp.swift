@@ -12,6 +12,8 @@ import SwiftUI
     @State private var communityStore = CommunityStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
+    /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
+    @State private var expertStore = ExpertStore()
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
@@ -49,6 +51,7 @@ import SwiftUI
                 .environment(challengeStore)
                 .environment(communityStore)
                 .environment(coachStore)
+                .environment(expertStore)
                 .environment(wellnessStore)
         }
     }
