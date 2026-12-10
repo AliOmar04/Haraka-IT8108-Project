@@ -151,6 +151,8 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
     @State private var bottomSafeArea: CGFloat = 0
     /// Measured height of the bar (it can grow a little with Dynamic Type).
     @State private var barHeight: CGFloat = Size.tabBarHeight
+    /// A pushed screen can hide the bar while it shows (see `hidesFloatingTabBar()`), e.g. a chat.
+    @State private var isBarHidden = false
 
     /// How far the bar reaches above the bottom safe area (home indicator).
     private var heightAboveSafeArea: CGFloat {
@@ -168,19 +170,22 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
                 }
             }
         }
-        .environment(\.floatingTabBarHeight, heightAboveSafeArea)
+        .environment(\.floatingTabBarHeight, isBarHidden ? 0 : heightAboveSafeArea)
+        .environment(\.tabBarIsHidden, $isBarHidden)
         .safeAreaBar(edge: .bottom) {
-            HarakaBottomBar(selection: $selection) {
-                trailing
+            if !isBarHidden {
+                HarakaBottomBar(selection: $selection) {
+                    trailing
+                }
+                .onGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.size.height
+                } action: { height in
+                    barHeight = height
+                }
+                // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
+                // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
+                .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
             }
-            .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.size.height
-            } action: { height in
-                barHeight = height
-            }
-            // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
-            // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
-            .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
         }
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.safeAreaInsets.bottom
@@ -197,6 +202,28 @@ extension EnvironmentValues {
     /// the bottom (a map card, a bottom button), so it isn't hidden behind the bar. Screens shown
     /// as a sheet or full screen cover the tab bar, so they must not add it.
     @Entry var floatingTabBarHeight: CGFloat = 0
+
+    /// Set by a tab scaffold so a pushed screen can hide the floating tab bar (`hidesFloatingTabBar()`).
+    /// `nil` outside a tab scaffold.
+    @Entry var tabBarIsHidden: Binding<Bool>? = nil
+}
+
+extension View {
+    /// Hides the floating tab bar while this screen is showing. For a screen with its own bar at
+    /// the bottom, such as the message bar of a chat, which the tab bar would sit on top of.
+    func hidesFloatingTabBar() -> some View {
+        modifier(HidesFloatingTabBarModifier())
+    }
+}
+
+private struct HidesFloatingTabBarModifier: ViewModifier {
+    @Environment(\.tabBarIsHidden) private var isHidden
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { isHidden?.wrappedValue = true }
+            .onDisappear { isHidden?.wrappedValue = false }
+    }
 }
 
 extension HarakaTabScaffold where Trailing == EmptyView {

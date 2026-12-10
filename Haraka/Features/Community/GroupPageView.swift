@@ -218,7 +218,7 @@ struct GroupPageView: View {
                 ForEach(group.members) { memberRow($0) }
             }
         case .chat:
-            NavigationLink(value: CommunityRoute.chat(name: group.name)) {
+            NavigationLink(value: CommunityRoute.chat(.group(id: group.id, name: group.name))) {
                 HarakaCard {
                     HStack(spacing: Spacing.cardGap) {
                         Image(symbol: .messages)
@@ -229,7 +229,7 @@ struct GroupPageView: View {
                             Text("Group chat")
                                 .font(.haraka.headline)
                                 .foregroundStyle(.textPrimary)
-                            Text("Real-time messages arrive with the chat feature.")
+                            Text("Messages arrive in real time.")
                                 .font(.haraka.subheadline)
                                 .foregroundStyle(.textSecondary)
                         }

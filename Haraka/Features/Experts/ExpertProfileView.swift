@@ -226,7 +226,7 @@ struct ExpertProfileView: View {
     private func actions(for expert: Expert) -> some View {
         HStack(spacing: Spacing.cardGap) {
             NavigationLink {
-                PlaceholderScreen(title: "Message", screen: "12.2 Group Chat", feature: "F12", owner: "Khalid")
+                ChatRoomView(target: .contact(id: expert.id, name: expert.name))
             } label: {
                 Text("Message")
                     .frame(maxWidth: .infinity)

@@ -97,7 +97,7 @@ struct ChallengeLeaderboardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: ChallengeRoute.chat(name: challenge.name)) {
+                NavigationLink(value: ChallengeRoute.chat(.challenge(id: challenge.id, name: challenge.name))) {
                     Label("Challenge chat", symbol: .messages)
                 }
                 .accessibilityIdentifier("leaderboard.chat")
