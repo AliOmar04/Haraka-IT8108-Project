@@ -209,6 +209,27 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("tab.member.nutrition").isSelected, "Eat opens the Nutrition tab")
     }
 
+    @MainActor
+    func testLogFoodAndUpdateDiaryCalories() {
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        let search = element("nutrition.search")
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        if !search.isHittable { app.swipeUp() }
+        search.tap()
+
+        let foodSearch = app.textFields["nutrition.foodSearch"]
+        XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
+        foodSearch.tap()
+        foodSearch.typeText("Machboos")
+        element("nutrition.food.machboos").tap()
+        element("nutrition.log").tap()
+
+        let calories = app.staticTexts["nutrition.calories"]
+        XCTAssertTrue(calories.waitForExistence(timeout: 5))
+        XCTAssertEqual(calories.label, "520")
+    }
+
     // MARK: - Workout tracking (Feature 4)
 
     /// Train Hub → Start Workout → tick a set → End → Summary → Save → shown first in History.

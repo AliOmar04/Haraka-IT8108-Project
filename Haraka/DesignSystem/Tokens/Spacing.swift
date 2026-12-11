@@ -31,6 +31,9 @@ enum Spacing {
 }
 
 enum Size {
+    static let calorieRing: CGFloat = 88
+    static let calorieRingStroke: CGFloat = 7
+
     /// Minimum hit area for any tappable element. Confirmed (44 × 44).
     static let minTouchTarget: CGFloat = 44
 
