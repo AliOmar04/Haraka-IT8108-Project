@@ -176,6 +176,17 @@ final class MockChatService: ChatService {
         presenceSubscribers[chatID]?.publish(presenceList(chatID))
     }
 
+    func leaveMembership(of chatID: String) async {
+        await leave(chatID)
+        guard var chat = chats[chatID], chat.kind != .direct else { return }
+        chat.memberIDs.removeAll { $0 == memberID }
+        chat.adminIDs.removeAll { $0 == memberID }
+        chat.memberNames[memberID] = nil
+        chat.unread[memberID] = nil
+        chat.reads[memberID] = nil
+        save(chat)
+    }
+
     // MARK: Moderation
 
     func setPinned(_ text: String?, in chatID: String) async throws {

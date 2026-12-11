@@ -258,6 +258,21 @@ final class FirestoreChatService: ChatService {
         try? await queued { try await reference.setData(fields, merge: true) }
     }
 
+    func leaveMembership(of chatID: String) async {
+        await leave(chatID)
+        let reference = chatsCollection.document(chatID)
+        let member = memberID
+        // An update, so a chat that doesn't exist is left alone instead of being created.
+        let fields: [String: Any] = [
+            "memberIDs": FieldValue.arrayRemove([member]),
+            "adminIDs": FieldValue.arrayRemove([member]),
+            "memberNames.\(member)": FieldValue.delete(),
+            "unread.\(member)": FieldValue.delete(),
+            "reads.\(member)": FieldValue.delete(),
+        ]
+        try? await queued { try await reference.updateData(fields) }
+    }
+
     // MARK: ChatService: moderation
 
     func setPinned(_ text: String?, in chatID: String) async throws {

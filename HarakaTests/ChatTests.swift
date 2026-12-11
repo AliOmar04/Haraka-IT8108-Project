@@ -357,6 +357,43 @@ struct ChatLogicTests {
 @MainActor
 struct MockChatServiceTests {
 
+    @Test func leavingAGroupTakesTheMemberOutOfItsChat() async throws {
+        let service = Fixture.service()
+        let runners = ChatTarget.group(id: SampleCommunity.morningRunnersID, name: "Bahrain Morning Runners").id
+        let before = try #require(await Fixture.current(service.conversations()))
+        #expect(before.contains { $0.id == runners })
+
+        await service.leaveMembership(of: runners)
+
+        let after = try #require(await Fixture.current(service.conversations()))
+        #expect(!after.contains { $0.id == runners })
+        #expect(after.count == before.count - 1)
+    }
+
+    @Test func openingAChatAgainAfterLeavingJoinsItAgain() async throws {
+        let service = Fixture.service()
+        let runners = ChatTarget.group(id: SampleCommunity.morningRunnersID, name: "Bahrain Morning Runners")
+        await service.leaveMembership(of: runners.id)
+
+        let chat = try await service.open(runners)
+
+        #expect(chat.memberIDs.contains(service.memberID))
+        // They come back as an ordinary member, not as the admin they never were.
+        #expect(!chat.isAdmin(service.memberID))
+    }
+
+    @Test func leavingAChatKeepsEveryoneElse() async throws {
+        let service = Fixture.service()
+        let runners = ChatTarget.group(id: SampleCommunity.morningRunnersID, name: "Bahrain Morning Runners").id
+        let others = try #require(await Fixture.current(service.conversation(id: runners))).memberIDs.filter { $0 != service.memberID }
+
+        await service.leaveMembership(of: runners)
+
+        let chat = try #require(await Fixture.current(service.conversation(id: runners)))
+        #expect(chat.memberIDs == others)
+        #expect(chat.memberNames[service.memberID] == nil)
+    }
+
     @Test func theInboxStartsWithTheSampleChats() async throws {
         let service = Fixture.service()
         let chats = try #require(await Fixture.current(service.conversations()))
@@ -903,6 +940,7 @@ private final class FailingChatService: ChatService {
     func markRead(_ chatID: String) async throws { throw DeadlineError() }
     func updatePresence(in chatID: String, typing: Bool) async {}
     func leave(_ chatID: String) async {}
+    func leaveMembership(of chatID: String) async {}
     func setPinned(_ text: String?, in chatID: String) async throws { throw DeadlineError() }
     func remove(messageID: ChatMessage.ID, in chatID: String) async throws { throw DeadlineError() }
     func report(messageID: ChatMessage.ID, in chatID: String, reason: String) async throws { throw DeadlineError() }

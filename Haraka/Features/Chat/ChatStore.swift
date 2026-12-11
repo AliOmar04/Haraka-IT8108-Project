@@ -69,6 +69,11 @@ final class ChatStore {
         return ChatTarget(chat, viewer: memberID)
     }
 
+    /// The member left a community group, so they leave its chat too.
+    func leaveGroupChat(groupID: String) async {
+        await service.leaveMembership(of: ChatTarget.group(id: groupID, name: "").id)
+    }
+
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatTarget {
         let chat = try await service.startGroupChat(title: title, with: people)
         return ChatTarget(chat, viewer: memberID)

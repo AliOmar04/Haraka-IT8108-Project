@@ -76,6 +76,9 @@ protocol ChatService: AnyObject {
     func updatePresence(in chatID: String, typing: Bool) async
     /// Shows the member as gone from the chat.
     func leave(_ chatID: String) async
+    /// Takes the member out of a group or challenge chat for good, e.g. after they leave the group.
+    /// The chat leaves their Messages list. Opening it again, as a member, joins it again.
+    func leaveMembership(of chatID: String) async
 
     // MARK: Moderation
 
