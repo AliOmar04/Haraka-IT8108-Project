@@ -152,6 +152,17 @@ enum ChatLogic {
         return message.senderID == memberID || conversation.isAdmin(memberID)
     }
 
+    /// Whether the pinned banner is showing this message's words.
+    static func isPinned(_ message: ChatMessage, in conversation: ChatConversation) -> Bool {
+        conversation.pinned == trimmed(message.preview)
+    }
+
+    /// Whether the inbox is showing this message as the chat's latest one.
+    static func isLatest(_ message: ChatMessage, in conversation: ChatConversation) -> Bool {
+        guard let latest = conversation.lastMessageAt else { return false }
+        return abs(latest.timeIntervalSince(message.createdAt)) < 0.001
+    }
+
     /// Only a group admin pins. A direct chat has no admin.
     static func canPin(in conversation: ChatConversation, viewer memberID: String) -> Bool {
         conversation.kind != .direct && conversation.isAdmin(memberID)

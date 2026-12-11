@@ -599,6 +599,42 @@ struct MockChatServiceTests {
         await #expect(throws: ChatError.notAllowed) { try await service.remove(messageID: "steps-1", in: id) }
     }
 
+    @Test func removingTheLatestPinnedMessageTakesItsWordsOffTheChat() async throws {
+        let service = Fixture.service()
+        let id = Fixture.stepsBattle.id
+        try await service.send(.text("Meet at 7"), in: id)
+        try await service.setPinned("Meet at 7", in: id)
+        let sent = try #require(await Fixture.messages(id, in: service).first { $0.text == "Meet at 7" })
+
+        try await service.remove(messageID: sent.id, in: id)
+
+        let chat = try #require(await Fixture.conversation(id, in: service))
+        #expect(chat.pinned == nil)
+        #expect(chat.lastText == String(localized: "Message removed"))
+    }
+
+    @Test func removingAnOlderMessageLeavesTheInboxAndThePinAlone() async throws {
+        let service = Fixture.service()
+        let id = Fixture.stepsBattle.id
+        try await service.setPinned("Meet at 7", in: id)
+        try await service.send(.text("Newest"), in: id)
+
+        try await service.remove(messageID: "steps-1", in: id)
+
+        let chat = try #require(await Fixture.conversation(id, in: service))
+        #expect(chat.pinned == "Meet at 7")
+        #expect(chat.lastText == "Newest")
+    }
+
+    @Test func aGroupWhoseAdminLeftGetsTheNextMemberAsAdmin() async throws {
+        let service = Fixture.service()
+        await service.leaveMembership(of: Fixture.stepsBattle.id)
+
+        let chat = try await service.open(Fixture.stepsBattle)
+
+        #expect(chat.isAdmin(service.memberID))
+    }
+
     @Test func aMemberCantRemoveAnotherMembersMessageInAChatTheyDontAdminister() async throws {
         let service = Fixture.service()
         let runners = ChatTarget.group(id: SampleCommunity.morningRunnersID, name: "Bahrain Morning Runners").id

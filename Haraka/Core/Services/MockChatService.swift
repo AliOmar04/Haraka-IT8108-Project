@@ -89,8 +89,10 @@ final class MockChatService: ChatService {
 
     func open(_ target: ChatTarget) async throws -> ChatConversation {
         if var chat = chats[target.id] {
-            if chat.kind != .direct, !chat.memberIDs.contains(memberID) {
-                chat.memberIDs.append(memberID)
+            let needsAdmin = chat.adminIDs.isEmpty
+            if chat.kind != .direct, !chat.memberIDs.contains(memberID) || needsAdmin {
+                if !chat.memberIDs.contains(memberID) { chat.memberIDs.append(memberID) }
+                if needsAdmin { chat.adminIDs = [memberID] }
                 chat.memberNames[memberID] = memberName
                 save(chat)
             }
@@ -205,13 +207,19 @@ final class MockChatService: ChatService {
     }
 
     func remove(messageID: ChatMessage.ID, in chatID: String) async throws {
-        guard let chat = chats[chatID], var messages = storedMessages[chatID],
+        guard var chat = chats[chatID], var messages = storedMessages[chatID],
               let index = messages.firstIndex(where: { $0.id == messageID }) else { throw ChatError.notFound }
         guard ChatLogic.canRemove(messages[index], in: chat, viewer: memberID) else { throw ChatError.notAllowed }
 
+        let isPinned = ChatLogic.isPinned(messages[index], in: chat)
+        let isLatest = ChatLogic.isLatest(messages[index], in: chat)
         messages[index].isRemoved = true
         storedMessages[chatID] = messages
         messageSubscribers[chatID]?.publish(messages)
+
+        if isPinned { chat.pinned = nil }
+        if isLatest { chat.lastText = messages[index].preview }
+        if isPinned || isLatest { save(chat) }
     }
 
     func report(messageID: ChatMessage.ID, in chatID: String, reason: String) async throws {

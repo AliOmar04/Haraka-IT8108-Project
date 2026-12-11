@@ -128,13 +128,20 @@ final class FirestoreChatService: ChatService {
             let snapshot = try await reference.getDocument()
 
             if snapshot.exists, var chat = try? snapshot.data(as: ChatConversation.self) {
-                // Opening a group or a challenge chat for the first time joins it.
-                if chat.kind != .direct, !chat.memberIDs.contains(member) {
-                    try await reference.setData([
+                // Opening a group or a challenge chat for the first time joins it. If its last
+                // admin has left, whoever opens it next takes over, so someone can still moderate.
+                let needsAdmin = chat.adminIDs.isEmpty
+                if chat.kind != .direct, !chat.memberIDs.contains(member) || needsAdmin {
+                    var fields: [String: Any] = [
                         "memberIDs": FieldValue.arrayUnion([member]),
                         "memberNames": [member: name],
-                    ], merge: true)
-                    chat.memberIDs.append(member)
+                    ]
+                    if needsAdmin {
+                        fields["adminIDs"] = FieldValue.arrayUnion([member])
+                        chat.adminIDs = [member]
+                    }
+                    try await reference.setData(fields, merge: true)
+                    if !chat.memberIDs.contains(member) { chat.memberIDs.append(member) }
                     chat.memberNames[member] = name
                 }
                 return chat
@@ -301,7 +308,17 @@ final class FirestoreChatService: ChatService {
         let message = try await fetchMessage(reference)
         guard ChatLogic.canRemove(message, in: chat, viewer: memberID) else { throw ChatError.notAllowed }
 
-        try await queued { try await reference.updateData(["isRemoved": true]) }
+        // The pinned banner and the inbox keep their own copy of the words, so they change too.
+        var chatChanges: [String: Any] = [:]
+        if ChatLogic.isPinned(message, in: chat) { chatChanges["pinned"] = FieldValue.delete() }
+        if ChatLogic.isLatest(message, in: chat) { chatChanges["lastText"] = String(localized: "Message removed") }
+
+        let batch = database.batch()
+        batch.updateData(["isRemoved": true], forDocument: reference)
+        if !chatChanges.isEmpty {
+            batch.updateData(chatChanges, forDocument: chatsCollection.document(chatID))
+        }
+        try await queued { try await batch.commit() }
     }
 
     func report(messageID: ChatMessage.ID, in chatID: String, reason: String) async throws {
