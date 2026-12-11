@@ -149,7 +149,7 @@ final class FirestoreChatService: ChatService {
             var fields = try Firestore.Encoder().encode(chat)
             // Not the empty maps and the empty latest message: merged in, they would wipe a chat
             // another phone has just made and started using.
-            for key in ["unread", "reads", "lastText", "lastSenderID", "lastSenderName", "createdAt"] {
+            for key in ["unread", "reads", "lastText", "lastSenderID", "lastSenderName"] {
                 fields[key] = nil
             }
             fields["memberIDs"] = FieldValue.arrayUnion([member])

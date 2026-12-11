@@ -170,7 +170,7 @@ enum ChatLogic {
         let question = trimmed(question)
         guard !question.isEmpty, question.count <= maxPollQuestionLength else { return nil }
 
-        let cleaned = answers.map(trimmed).filter { !$0.isEmpty }
+        let cleaned = answers.map { trimmed($0) }.filter { !$0.isEmpty }
         guard pollOptionRange.contains(cleaned.count),
               cleaned.allSatisfy({ $0.count <= maxPollOptionLength }),
               Set(cleaned.map { $0.lowercased() }).count == cleaned.count else { return nil }

@@ -692,7 +692,9 @@ struct ChatStoreTests {
 struct ChatRoomStoreTests {
 
     /// A room that has opened and loaded its messages. Call `stop()` on the result when done.
-    private func openRoom(_ target: ChatTarget = Fixture.stepsBattle, service: MockChatService = Fixture.service()) async -> (ChatRoomStore, Task<Void, Never>) {
+    private func openRoom(_ target: ChatTarget? = nil, service: MockChatService? = nil) async -> (ChatRoomStore, Task<Void, Never>) {
+        let target = target ?? Fixture.stepsBattle
+        let service = service ?? Fixture.service()
         let room = ChatRoomStore(target: target, service: service, now: { Fixture.now })
         let running = Task { await room.run() }
         await Fixture.wait(until: { room.hasLoaded })

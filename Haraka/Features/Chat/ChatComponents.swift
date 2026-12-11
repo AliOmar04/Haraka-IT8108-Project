@@ -56,10 +56,7 @@ struct PinnedBanner: View {
             Image(symbol: .pin)
                 .foregroundStyle(.textLink)
                 .accessibilityHidden(true)
-            Text("Pinned:")
-                .font(.haraka.subheadline.weight(.bold))
-                .foregroundStyle(.textPrimary)
-            + Text(verbatim: " " + text)
+            Text("\(Text("Pinned:").bold()) \(Text(verbatim: text))")
                 .font(.haraka.subheadline)
                 .foregroundStyle(.textPrimary)
         }

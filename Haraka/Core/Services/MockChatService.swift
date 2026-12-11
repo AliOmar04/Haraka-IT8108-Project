@@ -11,7 +11,7 @@ final class ChatSubscribers<Value: Sendable> {
             continuations[id] = continuation
             continuation.yield(initial)
             continuation.onTermination = { [weak self] _ in
-                Task { @MainActor in self?.continuations[id] = nil }
+                Task { @MainActor [weak self] in self?.continuations[id] = nil }
             }
         }
     }
