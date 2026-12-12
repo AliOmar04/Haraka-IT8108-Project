@@ -34,6 +34,9 @@ enum Size {
     static let calorieRing: CGFloat = 88
     static let calorieRingStroke: CGFloat = 7
 
+    /// Height of the weekly calorie chart in the Advisor Hub.
+    static let advisorChartHeight: CGFloat = 150
+
     /// Minimum hit area for any tappable element. Confirmed (44 × 44).
     static let minTouchTarget: CGFloat = 44
 
