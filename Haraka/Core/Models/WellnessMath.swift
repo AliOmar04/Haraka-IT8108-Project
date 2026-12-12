@@ -84,28 +84,70 @@ enum WellnessMath {
                 message: "Going to bed \(minutes) minutes earlier could raise your Rest score by about \(gain) points."
             )
         case .move:
+            // Steps and active minutes are half each: suggest whichever is still short.
             let steps = min(max(targets.steps - day.steps, 0), 2_000)
-            let gain = points(Double(steps) / Double(max(targets.steps, 1)) / 2)
+            if steps > 0 {
+                let gain = points(Double(steps) / Double(max(targets.steps, 1)) / 2)
+                return WellnessTip(
+                    pillar: .move,
+                    message: "A short walk of about \(steps) steps could raise your Move score by about \(gain) points."
+                )
+            }
+            let minutes = min(max(targets.activeMinutes - day.activeMinutes, 0), 15)
+            let gain = points(Double(minutes) / Double(max(targets.activeMinutes, 1)) / 2)
             return WellnessTip(
                 pillar: .move,
-                message: "A short walk of about \(steps) steps could raise your Move score by about \(gain) points."
+                message: "A \(minutes)-minute workout could raise your Move score by about \(gain) points."
             )
         case .eat:
-            let protein = min(max(targets.proteinGrams - day.proteinGrams, 0), 30)
-            let gain = points(Double(protein) / Double(max(targets.proteinGrams, 1)) / 3)
-            return WellnessTip(
-                pillar: .eat,
-                message: "Adding \(protein) g of protein to your next meal could raise your Eat score by about \(gain) points."
-            )
+            return eatTip(for: day, targets: targets)
         case .mind:
             let minutes = max(targets.mindfulMinutes - day.mindfulMinutes, 0)
+            if day.mood == nil {
+                return WellnessTip(
+                    pillar: .mind,
+                    message: minutes > 0
+                        ? "Check in with your mood and take \(minutes) minutes of mindful breathing to raise your Mind score."
+                        : "Check in with your mood to raise your Mind score."
+                )
+            }
             return WellnessTip(
                 pillar: .mind,
-                message: day.mood == nil
-                    ? "Check in with your mood and take \(minutes) minutes of mindful breathing to raise your Mind score."
-                    : "Taking \(minutes) minutes of mindful breathing could raise your Mind score."
+                message: minutes > 0
+                    ? "Taking \(minutes) minutes of mindful breathing could raise your Mind score."
+                    // Mindful minutes are done, so only the mood is left.
+                    : "Your mood is low today. A short walk or a call with a friend can help, then check in again."
             )
         }
+    }
+
+    /// Eat is calories, protein and water, a third each: the tip suggests the part worth the most
+    /// points, so it never says "add 0 g of protein".
+    private static func eatTip(for day: WellnessDay, targets: WellnessTargets) -> WellnessTip {
+        let protein = min(max(targets.proteinGrams - day.proteinGrams, 0), 30)
+        let proteinGain = points(Double(protein) / Double(max(targets.proteinGrams, 1)) / 3)
+        let glasses = min(max(targets.waterGlasses - day.waterGlasses, 0), 2)
+        let waterGain = points(Double(glasses) / Double(max(targets.waterGlasses, 1)) / 3)
+
+        if proteinGain >= waterGain, protein > 0 {
+            return WellnessTip(
+                pillar: .eat,
+                message: "Adding \(protein) g of protein to your next meal could raise your Eat score by about \(proteinGain) points."
+            )
+        }
+        if glasses > 0 {
+            return WellnessTip(
+                pillar: .eat,
+                message: "Drinking \(glasses) more glasses of water could raise your Eat score by about \(waterGain) points."
+            )
+        }
+        // Protein and water are done, so the calories are off the target.
+        return WellnessTip(
+            pillar: .eat,
+            message: day.caloriesEaten == 0
+                ? "Log your meals today so your Eat score can count your calories."
+                : "Keeping your next meal light could bring your calories closer to your target."
+        )
     }
 
     /// Morning until 12:00, afternoon until 17:00, then evening.
