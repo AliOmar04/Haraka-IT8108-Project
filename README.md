@@ -76,12 +76,16 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Feature | Screens | Status |
 |---|---|---|
 | F7 Meal & Nutrition Logging | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 merged in PR #20, revised Simulator flows pending |
-| F8 Nutrition Advisor Hub | 8.1 Advisor Clients · 8.2 Client Nutrition Review · 8.3 Meal Plan Builder | ⬜ 0 / 3 |
+| F8 Nutrition Advisor Hub | 8.1 Advisor Clients · 8.2 Client Nutrition Review · 8.3 Meal Plan Builder | 🟡 Local demo built, verification and merge pending |
 | F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
 
 **F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. The diary is saved locally.
 
-**Left:** Run the revised F7 flows and nutrition tests in Xcode. Connect Quick Log to F7, agree on a shared calorie source with F3, and add personalized targets and authenticated Firestore storage. F8 and F9 will be reviewed separately.
+**Left:** Run the revised F7 flows and nutrition tests in Xcode. Connect Quick Log to F7, agree on a shared calorie source with F3, and add personalized targets and authenticated Firestore storage. F9 will be reviewed separately.
+
+**F8 local demo:** With `-sampleData`, log a meal as Member, switch to Advisor, and open Naser in Clients. Send feedback and assign a meal plan, then switch back to Member and open Nutrition → Advisor Updates. Both roles read the same in-memory data for the app run.
+
+**F8 left:** Verify the full handoff in Xcode. Cloud meal logs, advisor–member assignments, and access rules remain follow-up work.
 
 
 ### Khalid Albuainain: F10, F11, F12 ★ (6 / 8)

@@ -34,6 +34,11 @@ enum AdvisorTab: HarakaTab {
 /// Each tab owns its own NavigationStack, so its back stack survives tab switches.
 struct AdvisorTabView: View {
     @State private var selection: AdvisorTab = .clients
+    @State private var advisorHub: AdvisorHubStore
+
+    init(service: any HarakaSnapshotService = MockSnapshotService()) {
+        _advisorHub = State(initialValue: AdvisorHubStore(service: service))
+    }
 
     var body: some View {
         HarakaTabScaffold(selection: $selection) { tab in
@@ -44,8 +49,8 @@ struct AdvisorTabView: View {
     @ViewBuilder
     private func root(for tab: AdvisorTab) -> some View {
         switch tab {
-        case .clients: AdvisorClientsRootView()
-        case .mealPlans: MealPlansRootView()
+        case .clients: AdvisorClientsRootView(store: advisorHub)
+        case .mealPlans: MealPlansRootView(store: advisorHub)
         case .messages: MessagesRootView()
         // Schedule and Profile are not specified in the Design Document.
         case .schedule: PlaceholderScreen(title: "Schedule")

@@ -2,21 +2,25 @@ import SwiftUI
 
 struct NutritionRootView: View {
     @Environment(AppState.self) private var appState
+    var service: (any HarakaSnapshotService)? = nil
 
     var body: some View {
         let memberID = appState.currentUser?.id ?? "preview"
-        NutritionDiaryView(memberID: memberID)
+        NutritionDiaryView(memberID: memberID, service: service)
             .id(memberID)
     }
 }
 
 private struct NutritionDiaryView: View {
     @State private var store: NutritionStore
+    @State private var advisorHub: AdvisorHubStore
+    private let memberID: String
 
     init(memberID: String, service: (any HarakaSnapshotService)? = nil) {
-        let storage: any HarakaSnapshotService = FirebaseSetup.usesSampleData
-            ? MockSnapshotService() : DefaultsSnapshotService()
-        _store = State(initialValue: NutritionStore(memberID: memberID, service: service ?? storage))
+        self.memberID = memberID
+        let storage = service ?? MockSnapshotService()
+        _store = State(initialValue: NutritionStore(memberID: memberID, service: storage))
+        _advisorHub = State(initialValue: AdvisorHubStore(service: storage))
     }
 
     @State private var date = Date.now
@@ -54,6 +58,7 @@ private struct NutritionDiaryView: View {
                     .accessibilityIdentifier("nutrition.search")
                 SecondaryButton("Scan Meal") { logging = .scan(suggestedSlot) }
                 SecondaryButton("Add Your Own Food") { logging = .custom(suggestedSlot) }
+                advisorUpdates
             } trailing: {
                 ForEach(visibleSlots) { slot in
                     mealGroup(slot)
@@ -95,6 +100,43 @@ private struct NutritionDiaryView: View {
             guard confirmation != nil else { return }
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { confirmation = nil }
+        }
+    }
+
+    @ViewBuilder
+    private var advisorUpdates: some View {
+        let feedback = advisorHub.feedback(for: memberID)
+        let plans = advisorHub.plans(for: memberID)
+        if !feedback.isEmpty || !plans.isEmpty {
+            NavigationLink {
+                List {
+                    Section("Feedback") {
+                        if feedback.isEmpty { Text("No feedback yet").foregroundStyle(.textSecondary) }
+                        ForEach(feedback) { note in
+                            VStack(alignment: .leading) {
+                                Text(note.text)
+                                Text(note.date, style: .date).font(.haraka.caption).foregroundStyle(.textSecondary)
+                            }
+                        }
+                    }
+                    ForEach(plans) { plan in
+                        Section(plan.name) {
+                            ForEach(plan.items.sorted { $0.day < $1.day }) { item in
+                                VStack(alignment: .leading) {
+                                    Text(item.serving.food.name)
+                                    Text("Day \(item.day + 1) · \(Text(item.slot.title)) · \(item.serving.count, format: .number) × \(item.serving.food.portion)")
+                                        .font(.haraka.caption)
+                                }
+                            }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .background(.appBackground)
+                .navigationTitle("Advisor Updates")
+            } label: {
+                Label("Advisor Updates", symbol: .review)
+            }
         }
     }
 
