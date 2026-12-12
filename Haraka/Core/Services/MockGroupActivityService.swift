@@ -79,7 +79,7 @@ enum SampleGroupActivities {
                 id: "sunset-walk-bahrain-bay", title: "Sunset Walk", place: "Bahrain Bay",
                 type: .walk, level: .easy,
                 host: ActivityHost(name: "Coach Ali H.", isVerifiedCoach: true, rating: 4.8),
-                startDate: laterToday(1), distanceKm: 5, routeNote: "flat route", pace: "10–11 min/km",
+                startDate: now.addingTimeInterval(20 * 60), distanceKm: 5, routeNote: "flat route", pace: "10–11 min/km",
                 meetingPoint: "Bahrain Bay gate 2",
                 location: GeoPoint(latitude: 26.2448, longitude: 50.5745),
                 route: points([(26.2448, 50.5745), (26.2462, 50.5780), (26.2470, 50.5818), (26.2472, 50.5858), (26.2462, 50.5895)]),

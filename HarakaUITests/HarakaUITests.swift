@@ -306,6 +306,58 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(participants.label.contains("13 going"), "After joining: \(participants.label)")
     }
 
+    /// Join the Sunset Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
+    @MainActor
+    func testJoinAndRunALiveGroupSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.groupActivities").tap()
+        allowLocationIfAsked()
+        element("activity.pin.sunset-walk-bahrain-bay").tap()
+        element("activity.preview").tap()
+
+        // The live session is only for members who joined.
+        XCTAssertFalse(app.descendants(matching: .any)["activity.liveSession"].exists)
+        element("activity.joinActivity").tap()
+        element("activity.liveSession").tap()
+
+        // Status pill, map, stats, leaderboard and message ticker are all there.
+        XCTAssertTrue(element("live.status").label.contains("LIVE"))
+        XCTAssertTrue(element("live.map").exists)
+        XCTAssertTrue(element("live.distance").exists)
+        XCTAssertTrue(element("live.leaderboard").exists)
+        XCTAssertTrue(element("live.ticker").label.contains("Great pace"), element("live.ticker").label)
+
+        // Pause stops tracking; Resume starts it again.
+        element("live.pause").tap()
+        XCTAssertTrue(element("live.status").label.contains("PAUSED"))
+        element("live.resume").tap()
+        XCTAssertTrue(element("live.status").label.contains("LIVE"))
+
+        // Write to the group; the new message becomes the ticker.
+        element("live.chat").tap()
+        let field = element("live.chat.field")
+        field.tap()
+        field.typeText("On my way")
+        element("live.chat.send").tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(element("live.ticker").label.contains("On my way"), element("live.ticker").label)
+
+        // SOS asks first, then tells the group.
+        element("live.sos").tap()
+        app.buttons["Send SOS"].tap()
+        XCTAssertTrue(app.alerts["SOS sent"].waitForExistence(timeout: 5))
+        app.alerts["SOS sent"].buttons["OK"].tap()
+        XCTAssertTrue(element("live.ticker").label.contains("needs help"), element("live.ticker").label)
+
+        // End asks first, then opens the Summary, and Save closes the whole flow.
+        element("live.end").tap()
+        app.buttons["End Session"].tap()
+        XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
+        element("summary.save").tap()
+        XCTAssertTrue(element("activity.leave").exists, "Back on Activity Details")
+    }
+
     /// Taps "Allow" on the location permission alert if iOS shows it.
     @MainActor
     private func allowLocationIfAsked() {
