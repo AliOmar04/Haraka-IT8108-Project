@@ -1,6 +1,114 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add Food" : {
+
+    },
+    "Add to Day" : {
+
+    },
+    "Advisor Updates" : {
+
+    },
+    "Assign Plan" : {
+
+    },
+    "Assignment" : {
+
+    },
+    "Calories this week" : {
+
+    },
+    "Client" : {
+
+    },
+    "Client goal" : {
+
+    },
+    "Create Meal Plan" : {
+
+    },
+    "Daily calories" : {
+
+    },
+    "Day" : {
+
+    },
+    "Filter clients" : {
+
+    },
+    "Find a client" : {
+
+    },
+    "Food" : {
+
+    },
+    "Good progress" : {
+
+    },
+    "Latest feedback" : {
+
+    },
+    "Meal Plan Builder" : {
+
+    },
+    "Meals" : {
+
+    },
+    "Needs Review" : {
+
+    },
+    "Needs review" : {
+
+    },
+    "New" : {
+
+    },
+    "New Meal Plan" : {
+
+    },
+    "New client" : {
+
+    },
+    "No feedback yet" : {
+
+    },
+    "No matching clients" : {
+
+    },
+    "No meals logged this week" : {
+
+    },
+    "No saved plans" : {
+
+    },
+    "Nutrition Advisor" : {
+
+    },
+    "Plan" : {
+
+    },
+    "Plan meals ahead" : {
+
+    },
+    "Plan name" : {
+
+    },
+    "Recent meal logs" : {
+
+    },
+    "Review portion sizes" : {
+
+    },
+    "Saved Plans" : {
+
+    },
+    "Select Client" : {
+
+    },
+    "Write feedback" : {
+
+    },
     "Add" : {
 
     },
