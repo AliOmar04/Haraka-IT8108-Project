@@ -76,7 +76,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Feature | Screens | Status |
 |---|---|---|
 | F7 Meal & Nutrition Logging | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 merged in PR #20, revised Simulator flows pending |
-| F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 implemented with sample clients and local data, Simulator verification pending |
+| F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 merged with sample clients and local data, Simulator verification pending |
 | F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
 
 **F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. The diary is saved locally.
