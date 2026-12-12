@@ -1,6 +1,159 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add" : {
+
+    },
+    "Add Your Own Food" : {
+
+    },
+    "Add from" : {
+
+    },
+    "Add to Current Meal" : {
+
+    },
+    "Breakfast" : {
+
+    },
+    "Built-in nutrition values are estimates. Check the serving before logging." : {
+
+    },
+    "Calories (kcal)" : {
+
+    },
+    "Camera access is off. Allow access in Settings or choose a photo." : {
+
+    },
+    "Carbs (g)" : {
+
+    },
+    "Choose Photo" : {
+
+    },
+    "Couldn’t scan that image. Try another photo." : {
+
+    },
+    "Custom Food" : {
+
+    },
+    "Diary date" : {
+
+    },
+    "Dinner" : {
+
+    },
+    "Enter 0 for nutrients the food doesn’t contain. Log the meal to save this food for future searches." : {
+
+    },
+    "Estimated Nutrition per Serving" : {
+
+    },
+    "Fat (g)" : {
+
+    },
+    "Favourites" : {
+
+    },
+    "Food or dish name" : {
+
+    },
+    "Foods to Log" : {
+
+    },
+    "Iftar" : {
+
+    },
+    "Log Meal" : {
+
+    },
+    "Lunch" : {
+
+    },
+    "Meal" : {
+
+    },
+    "Meal Photo" : {
+
+    },
+    "Meal logged" : {
+
+    },
+    "Meal name" : {
+
+    },
+    "Meal slot" : {
+
+    },
+    "Meal total" : {
+
+    },
+    "My Meals" : {
+
+    },
+    "No confident catalog match. Try a clearer photo or use Food Search." : {
+
+    },
+    "No foods logged" : {
+
+    },
+    "No matching foods" : {
+
+    },
+    "Photo recognition suggests one catalog food. Check the suggestion and set the portion before logging." : {
+
+    },
+    "Protein (g)" : {
+
+    },
+    "Ramadan Mode" : {
+
+    },
+    "Recent" : {
+
+    },
+    "Save Meal for Later" : {
+
+    },
+    "Save a meal from your diary to reuse it here." : {
+
+    },
+    "Save as Meal" : {
+
+    },
+    "Scan Meal" : {
+
+    },
+    "Scanning…" : {
+
+    },
+    "Search" : {
+
+    },
+    "Search Food" : {
+
+    },
+    "Search foods" : {
+
+    },
+    "Serving size (e.g. 1 bowl)" : {
+
+    },
+    "Snacks" : {
+
+    },
+    "Suhoor" : {
+
+    },
+    "Take Photo" : {
+
+    },
+    "scan" : {
+
+    },
+    "search" : {
+
+    },
     " · rest %lld s" : {
       "comment" : "Rest between sets, appended to the sets × reps"
     },

@@ -67,6 +67,7 @@
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "Haraka",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "Haraka uses your camera to photograph meals for your nutrition diary.",
         "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Haraka uses your location to show group walks, runs and classes near you, and how far away they are.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
