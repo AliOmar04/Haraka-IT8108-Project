@@ -107,3 +107,11 @@ private struct ReportRow: View {
     }
     .environment(AdminStore())
 }
+
+#Preview("Report queue — Dark") {
+    NavigationStack {
+        ReportQueueView()
+    }
+    .environment(AdminStore())
+    .preferredColorScheme(.dark)
+}

@@ -230,7 +230,7 @@ private struct DocumentRow: View {
 
     var body: some View {
         HStack(spacing: Spacing.cardGap) {
-            AdminIconTile(symbol: document.kind == .identity ? .profile : .review, tint: .textSecondary, background: .mist)
+            AdminIconTile(symbol: document.kind == .identity ? .profile : .review, tint: .textSecondary, background: .border)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: document.title)

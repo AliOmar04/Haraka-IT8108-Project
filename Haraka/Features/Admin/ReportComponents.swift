@@ -5,7 +5,7 @@ import SwiftUI
 /// A small rounded label such as "AI risk: High" or "Reported by 5 users".
 struct ReportPill: View {
     enum Style {
-        /// White text on the darkest colour, for the highest risk.
+        /// Reversed text on the strongest fill, for the highest risk.
         case dark
         /// A warm tint, for medium risk.
         case caution
@@ -28,17 +28,20 @@ struct ReportPill: View {
 
     private var foreground: Color {
         switch style {
-        case .dark: .white
+        // `.appBackground` is the reverse of `.textPrimary`, so the dark pill stays readable in both modes.
+        case .dark: .appBackground
         case .caution: .amberStrong
         case .neutral: .textPrimary
         }
     }
 
+    // Only adaptive colours here: `.ink` and `.mist` have no dark appearance, which made the
+    // neutral pill (light grey with light text) unreadable in dark mode.
     private var background: Color {
         switch style {
-        case .dark: .ink
+        case .dark: .textPrimary
         case .caution: .amberTint
-        case .neutral: .mist
+        case .neutral: .border
         }
     }
 }
