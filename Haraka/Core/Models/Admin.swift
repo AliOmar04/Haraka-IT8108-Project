@@ -1,0 +1,147 @@
+import Foundation
+
+// Models for the Admin workspace (Feature 15): moderation reports, expert applications and the
+// platform numbers on the overview.
+
+/// How risky the AI thinks reported content is.
+enum AIRiskLevel: Int, Comparable, Hashable, Sendable, Codable {
+    case low
+    case medium
+    case high
+
+    static func < (lhs: AIRiskLevel, rhs: AIRiskLevel) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+}
+
+/// What kind of content was reported.
+enum ReportedContentKind: String, Hashable, Sendable, Codable {
+    case post
+    case message
+}
+
+/// What an admin can do about a report.
+enum ModerationAction: String, CaseIterable, Hashable, Sendable, Codable {
+    /// Hides the content for everyone. The author is told why.
+    case removeContent
+    /// Sends the author a warning and keeps the content.
+    case warnAuthor
+    /// Closes the report without action.
+    case dismiss
+}
+
+/// A post or message that members reported (Screen 15.2).
+struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
+    enum Status: String, Hashable, Sendable, Codable {
+        case open
+        case removed
+        case warned
+        case dismissed
+    }
+
+    /// The report number shown in the title, e.g. 2041.
+    var id: Int
+    var contentKind: ReportedContentKind
+    var authorHandle: String
+    /// Where the content appeared, e.g. "Community feed".
+    var source: String
+    var postedAt: Date
+    var text: String
+    var hasPhoto: Bool
+    var reason: String
+    var reporterCount: Int
+    var aiRisk: AIRiskLevel
+    /// Warnings the author has already received.
+    var authorWarnings: Int
+    var authorJoinedAt: Date
+    var status: Status = .open
+}
+
+/// A certificate, ID or similar file an expert submitted.
+struct SubmittedDocument: Identifiable, Hashable, Sendable, Codable {
+    enum Kind: String, Hashable, Sendable, Codable {
+        case certificate
+        case identity
+    }
+
+    var id = UUID()
+    var title: String
+    /// File type, size and any extra detail, e.g. "PDF · 1.2 MB".
+    var detail: String
+    var kind: Kind
+}
+
+/// A coach or nutrition advisor waiting to be verified (Screen 15.3).
+struct ExpertApplication: Identifiable, Hashable, Sendable, Codable {
+    enum Status: String, Hashable, Sendable, Codable {
+        case pending
+        case approved
+        case rejected
+    }
+
+    var id: String
+    var name: String
+    var kind: ExpertKind
+    var appliedAt: Date
+    var documents: [SubmittedDocument]
+    var status: Status = .pending
+    /// The note sent to the applicant when the application is rejected.
+    var note = ""
+    /// The listing this application belongs to in Find an Expert (Feature 14), when it exists already.
+    var expertID: Expert.ID?
+}
+
+/// The standard checks an admin confirms before approving an expert.
+enum VerificationCheck: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case certificateValid
+    case nameMatchesID
+    case profileAppropriate
+
+    var id: Self { self }
+}
+
+/// Why a verification decision could not be saved.
+enum VerificationError: Error, Equatable {
+    /// Approving needs every check confirmed.
+    case checklistIncomplete
+    /// Rejecting needs a note that tells the applicant what to fix.
+    case noteRequired
+}
+
+enum VerificationRules {
+    /// Approving needs every check on the checklist.
+    static func canApprove(checks: Set<VerificationCheck>) -> Bool {
+        checks.count == VerificationCheck.allCases.count
+    }
+
+    /// Rejecting needs a note with some text.
+    static func canReject(note: String) -> Bool {
+        !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+/// Users active on one day of the week, for the chart on the overview.
+struct DailyActiveUsers: Identifiable, Hashable, Sendable, Codable {
+    /// 1 = Monday … 7 = Sunday.
+    var weekday: Int
+    var count: Int
+    var id: Int { weekday }
+}
+
+/// A community group that was flagged for review.
+struct FlaggedGroup: Identifiable, Hashable, Sendable, Codable {
+    var id: String
+    var name: String
+    var reason: String
+    var memberCount: Int
+}
+
+/// Platform numbers on the Admin Overview (Screen 15.1). Open reports and pending experts are not
+/// stored here; they are counted from the reports and applications.
+struct PlatformStats: Hashable, Sendable, Codable {
+    var activeUsers: Int
+    var newThisWeek: Int
+    var dailyActiveUsers: [DailyActiveUsers]
+
+    static let empty = PlatformStats(activeUsers: 0, newThisWeek: 0, dailyActiveUsers: [])
+}
