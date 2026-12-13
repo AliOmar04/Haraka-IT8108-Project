@@ -1,0 +1,198 @@
+import Foundation
+import Testing
+@testable import Haraka
+
+// Unit tests for Feature 15 · Admin Moderation & Expert Verification: the numbers on the overview, the
+// order of the report queue, moderation actions, and the rules for approving and rejecting experts.
+
+@MainActor
+struct AdminStoreTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func loadedStore(service: (any AdminService)? = nil) async -> AdminStore {
+        let store = AdminStore(service: service ?? MockAdminService(now: { now }), now: { now })
+        await store.load()
+        return store
+    }
+
+    @Test func loadsTheSampleData() async {
+        let store = await loadedStore()
+
+        #expect(store.hasLoaded)
+        #expect(!store.didFailToLoad)
+        #expect(store.stats.activeUsers == 12_480)
+        #expect(store.stats.newThisWeek == 640)
+        #expect(store.stats.dailyActiveUsers.count == 7)
+        #expect(store.reports.count == 7)
+        #expect(store.applications.count == 6)
+        #expect(store.flaggedGroups.count == 2)
+    }
+
+    @Test func overviewNumbersComeFromTheQueues() async {
+        let store = await loadedStore()
+
+        #expect(store.openReports.count == 7)
+        #expect(store.highRiskCount == 3)
+        #expect(store.pendingApplications.count == 6)
+        #expect(store.oldestPendingDays == 2)
+    }
+
+    @Test func reportsAreOrderedByRiskThenReportersThenNewest() async {
+        let store = await loadedStore()
+
+        // High risk first (5, 4 and 3 reporters), then medium (3 and 2), then low (2 and 1).
+        #expect(store.openReports.map(\.id) == [2041, 2040, 2031, 2038, 2037, 2034, 2035])
+    }
+
+    @Test func applicationsAreOrderedOldestFirst() async {
+        let store = await loadedStore()
+
+        #expect(store.pendingApplications.first?.name == "Reem A.")
+        #expect(store.pendingApplications.last?.name == "Mona F.")
+    }
+
+    @Test func removingContentClosesTheReport() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2041, with: .removeContent)
+
+        #expect(store.report(id: 2041)?.status == .removed)
+        #expect(!store.openReports.contains { $0.id == 2041 })
+        #expect(store.highRiskCount == 2)
+    }
+
+    @Test func warningAndDismissingCloseTheReportToo() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2038, with: .warnAuthor)
+        try await store.resolve(2035, with: .dismiss)
+
+        #expect(store.report(id: 2038)?.status == .warned)
+        #expect(store.report(id: 2035)?.status == .dismissed)
+        #expect(store.openReports.count == 5)
+    }
+
+    @Test func aClosedReportCannotBeResolvedAgain() async throws {
+        let store = await loadedStore()
+        try await store.resolve(2041, with: .removeContent)
+
+        try await store.resolve(2041, with: .dismiss)
+
+        #expect(store.report(id: 2041)?.status == .removed)
+    }
+
+    @Test func approvingNeedsEveryCheck() async throws {
+        let store = await loadedStore()
+
+        await expectVerificationFailure(.checklistIncomplete) {
+            try await store.approve("application-reem", checks: [.certificateValid, .nameMatchesID])
+        }
+        #expect(store.application(id: "application-reem")?.status == .pending)
+
+        try await store.approve("application-reem", checks: Set(VerificationCheck.allCases))
+        #expect(store.application(id: "application-reem")?.status == .approved)
+        #expect(store.pendingApplications.count == 5)
+    }
+
+    @Test func rejectingNeedsANoteAndKeepsIt() async throws {
+        let store = await loadedStore()
+
+        await expectVerificationFailure(.noteRequired) {
+            try await store.reject("application-omar", note: "   ")
+        }
+        #expect(store.application(id: "application-omar")?.status == .pending)
+
+        try await store.reject("application-omar", note: "  Please upload a clearer profile photo  ")
+        #expect(store.application(id: "application-omar")?.status == .rejected)
+        #expect(store.application(id: "application-omar")?.note == "Please upload a clearer profile photo")
+    }
+
+    @Test func decisionsTellOtherFeaturesAboutLinkedExperts() async throws {
+        let store = await loadedStore()
+        var decisions: [String: Bool] = [:]
+        store.onExpertDecision = { decisions[$0] = $1 }
+
+        try await store.approve("application-dana", checks: Set(VerificationCheck.allCases))
+        try await store.reject("application-reem", note: "Please upload a clearer ID")
+
+        // Dana has a listing in Find an Expert; Reem doesn't, so only Dana is reported.
+        #expect(decisions == ["expert-dana": true])
+    }
+
+    @Test func aFailedSaveLeavesTheApplicationPending() async {
+        let store = await loadedStore(service: SaveFailingAdminService())
+
+        do {
+            try await store.approve("application-reem", checks: Set(VerificationCheck.allCases))
+            Issue.record("The save should have failed")
+        } catch {
+            #expect(error is SaveFailingAdminService.SaveError)
+        }
+        #expect(store.application(id: "application-reem")?.status == .pending)
+    }
+
+    @Test func failedLoadIsReported() async {
+        let store = AdminStore(service: FailingAdminService(), now: { now })
+        await store.load()
+
+        #expect(store.hasLoaded)
+        #expect(store.didFailToLoad)
+        #expect(store.openReports.isEmpty)
+    }
+
+    /// Runs `action` and checks that it throws the expected verification error.
+    private func expectVerificationFailure(_ expected: VerificationError, _ action: () async throws -> Void) async {
+        do {
+            try await action()
+            Issue.record("Expected \(expected) but the decision was saved")
+        } catch let error as VerificationError {
+            #expect(error == expected)
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+    }
+}
+
+@MainActor
+struct VerificationRulesTests {
+    @Test func approvingNeedsAllThreeChecks() {
+        #expect(VerificationRules.canApprove(checks: Set(VerificationCheck.allCases)))
+        #expect(!VerificationRules.canApprove(checks: []))
+        #expect(!VerificationRules.canApprove(checks: [.certificateValid, .nameMatchesID]))
+    }
+
+    @Test func rejectingNeedsSomeText() {
+        #expect(VerificationRules.canReject(note: "Please upload a clearer photo"))
+        #expect(!VerificationRules.canReject(note: ""))
+        #expect(!VerificationRules.canReject(note: " \n "))
+    }
+
+    @Test func riskLevelsAreOrdered() {
+        #expect(AIRiskLevel.low < .medium)
+        #expect(AIRiskLevel.medium < .high)
+    }
+}
+
+/// Loads the sample data but cannot save a decision.
+private final class SaveFailingAdminService: AdminService {
+    struct SaveError: Error {}
+    private let sample = MockAdminService(now: { Date(timeIntervalSince1970: 1_800_000_000) })
+
+    func platformStats() async throws -> PlatformStats { try await sample.platformStats() }
+    func reports() async throws -> [ModerationReport] { try await sample.reports() }
+    func applications() async throws -> [ExpertApplication] { try await sample.applications() }
+    func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws { throw SaveError() }
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws { throw SaveError() }
+}
+
+private final class FailingAdminService: AdminService {
+    struct LoadError: Error {}
+
+    func platformStats() async throws -> PlatformStats { throw LoadError() }
+    func reports() async throws -> [ModerationReport] { throw LoadError() }
+    func applications() async throws -> [ExpertApplication] { throw LoadError() }
+    func flaggedGroups() async throws -> [FlaggedGroup] { throw LoadError() }
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws { throw LoadError() }
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws { throw LoadError() }
+}
