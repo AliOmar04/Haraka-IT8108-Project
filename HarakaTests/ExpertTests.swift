@@ -30,10 +30,29 @@ struct ExpertSearchTests {
         #expect(store.expert(id: "expert-dana") == nil)
     }
 
+    /// Every applicant in Feature 15 needs a hidden profile, or approving them would show nothing to members.
+    @Test func everyApplicantHasAHiddenProfileThatAppearsOnApproval() async {
+        let store = await loadedStore()
+        let applications = SampleAdmin.applications(now: .now)
+
+        #expect(applications.count == 6)
+        for application in applications {
+            guard let expertID = application.expertID else {
+                Issue.record("\(application.name) has no profile in Find an Expert")
+                continue
+            }
+            #expect(store.expert(id: expertID) == nil)
+            store.setVerified(expertID, true)
+            #expect(store.expert(id: expertID)?.name == application.name)
+            #expect(store.expert(id: expertID)?.kind == application.kind)
+        }
+        #expect(store.experts.count == 11)
+    }
+
     @Test func anAdminDecisionShowsOrHidesAnExpert() async {
         let store = await loadedStore()
         #expect(store.expert(id: "expert-dana") == nil)
-        #expect(store.allExperts.count == 6)
+        #expect(store.allExperts.count == 11)
 
         // Approved in Feature 15: Dana now appears under Nutrition Advisors.
         store.setVerified("expert-dana", true)
