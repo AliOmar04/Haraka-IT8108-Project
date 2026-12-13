@@ -119,7 +119,8 @@ enum SampleAdmin {
         return [
             ExpertApplication(
                 id: "application-reem", name: "Reem A.", kind: .fitnessCoach, appliedAt: now - 2 * day,
-                documents: documents(certificate: "Yoga Alliance RYT-200 certificate", size: "1.2 MB")
+                documents: documents(certificate: "Yoga Alliance RYT-200 certificate", size: "1.2 MB"),
+                expertID: "expert-reem-a"
             ),
             ExpertApplication(
                 id: "application-dana", name: "Dana R.", kind: .nutritionAdvisor, appliedAt: now - 1 * day,
@@ -128,19 +129,23 @@ enum SampleAdmin {
             ),
             ExpertApplication(
                 id: "application-omar", name: "Omar T.", kind: .fitnessCoach, appliedAt: now - 1 * day,
-                documents: documents(certificate: "NASM Certified Personal Trainer", size: "980 KB")
+                documents: documents(certificate: "NASM Certified Personal Trainer", size: "980 KB"),
+                expertID: "expert-omar"
             ),
             ExpertApplication(
                 id: "application-salma", name: "Salma N.", kind: .nutritionAdvisor, appliedAt: now - 12 * 3_600,
-                documents: documents(certificate: "Registered Dietitian licence", size: "1.8 MB")
+                documents: documents(certificate: "Registered Dietitian licence", size: "1.8 MB"),
+                expertID: "expert-salma"
             ),
             ExpertApplication(
                 id: "application-yaser", name: "Yaser H.", kind: .fitnessCoach, appliedAt: now - 6 * 3_600,
-                documents: documents(certificate: "ACE Group Fitness Instructor", size: "1.1 MB")
+                documents: documents(certificate: "ACE Group Fitness Instructor", size: "1.1 MB"),
+                expertID: "expert-yaser"
             ),
             ExpertApplication(
                 id: "application-mona", name: "Mona F.", kind: .fitnessCoach, appliedAt: now - 3 * 3_600,
-                documents: documents(certificate: "Certified Pilates Instructor", size: "1.5 MB")
+                documents: documents(certificate: "Certified Pilates Instructor", size: "1.5 MB"),
+                expertID: "expert-mona"
             ),
         ]
     }

@@ -115,8 +115,8 @@ struct AdminStoreTests {
         try await store.approve("application-dana", checks: Set(VerificationCheck.allCases))
         try await store.reject("application-reem", note: "Please upload a clearer ID")
 
-        // Dana has a listing in Find an Expert; Reem doesn't, so only Dana is reported.
-        #expect(decisions == ["expert-dana": true])
+        // Both applicants have a profile in Find an Expert, so both decisions are reported.
+        #expect(decisions == ["expert-dana": true, "expert-reem-a": false])
     }
 
     @Test func aFailedSaveLeavesTheApplicationPending() async {
