@@ -5,6 +5,8 @@ import SwiftUI
 enum AdminRoute: Hashable {
     /// The queue of open reports.
     case reportQueue
+    /// One report to review (Screen 15.2).
+    case report(ModerationReport.ID)
     /// The queue of expert applications.
     case applicationQueue
     /// Groups flagged for review.
@@ -14,7 +16,9 @@ enum AdminRoute: Hashable {
     var screen: some View {
         switch self {
         case .reportQueue:
-            PlaceholderScreen(title: "Reports", screen: "15.2 Review Report", feature: "F15", owner: "Tariq")
+            ReportQueueView()
+        case .report(let reportID):
+            ReviewReportView(reportID: reportID)
         case .applicationQueue:
             PlaceholderScreen(title: "Verify", screen: "15.3 Expert Verification", feature: "F15", owner: "Tariq")
         case .flaggedGroups:
