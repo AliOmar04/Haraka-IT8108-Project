@@ -9,6 +9,8 @@ enum AdminRoute: Hashable {
     case report(ModerationReport.ID)
     /// The queue of expert applications.
     case applicationQueue
+    /// One expert application to verify (Screen 15.3).
+    case application(ExpertApplication.ID)
     /// Groups flagged for review.
     case flaggedGroups
 
@@ -20,7 +22,9 @@ enum AdminRoute: Hashable {
         case .report(let reportID):
             ReviewReportView(reportID: reportID)
         case .applicationQueue:
-            PlaceholderScreen(title: "Verify", screen: "15.3 Expert Verification", feature: "F15", owner: "Tariq")
+            ApplicationQueueView()
+        case .application(let applicationID):
+            ExpertVerificationView(applicationID: applicationID)
         case .flaggedGroups:
             FlaggedGroupsView()
         }
