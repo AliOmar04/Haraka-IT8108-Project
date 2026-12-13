@@ -1,0 +1,177 @@
+import SwiftUI
+
+/// Screen 14.1 Find an Expert · Feature F14 · Owner: Tariq.
+///
+/// A marketplace of verified fitness coaches and nutrition advisors. The member switches between the two
+/// kinds, searches by name or specialty, narrows the list with filter chips, and opens an expert's profile.
+struct FindExpertView: View {
+    @Environment(ExpertStore.self) private var store
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
+
+    @State private var kind: ExpertKind = .fitnessCoach
+    @State private var query = ""
+    @State private var filters: Set<ExpertFilter> = []
+
+    private var results: [Expert] {
+        store.experts(of: kind, matching: query, filters: filters)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                Picker("Expert type", selection: $kind) {
+                    ForEach(ExpertKind.allCases) { kind in
+                        Text(kind.title).tag(kind)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("findExpert.kind")
+
+                filterChips
+
+                if !store.hasLoaded {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Spacing.cardGap * 3)
+                } else if store.didFailToLoad {
+                    ContentUnavailableView {
+                        Label("Couldn't load experts", symbol: .verify)
+                    } description: {
+                        Text("Please try again.")
+                    } actions: {
+                        Button("Try Again") { Task { await store.load() } }
+                    }
+                } else if results.isEmpty {
+                    ContentUnavailableView {
+                        Label("No experts found", symbol: .search)
+                    } description: {
+                        Text("Try another search or remove a filter.")
+                    }
+                } else {
+                    ForEach(results) { expert in
+                        ExpertRow(expert: expert)
+                    }
+                }
+            }
+            .screenMargins()
+            .padding(.vertical, Spacing.small)
+        }
+        // Pushed under the floating tab bar, so leave room for it at the bottom.
+        .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+        .background(.appBackground)
+        .navigationTitle("Find an Expert")
+        .navigationBarTitleDisplayMode(.large)
+        .searchable(text: $query, prompt: "Search by name or specialty")
+        .task {
+            if !store.hasLoaded { await store.load() }
+        }
+    }
+
+    private var filterChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Spacing.small) {
+                ForEach(ExpertFilter.allCases) { filter in
+                    SelectableChip(Text(filter.title), isSelected: filters.contains(filter)) {
+                        if filters.contains(filter) {
+                            filters.remove(filter)
+                        } else {
+                            filters.insert(filter)
+                        }
+                    }
+                    .accessibilityIdentifier("findExpert.filter.\(filter.rawValue)")
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// One expert in the list: name with the verified badge, specialties, rating and price.
+private struct ExpertRow: View {
+    let expert: Expert
+
+    var body: some View {
+        NavigationLink(value: TrainDestination.expertProfile(name: expert.name)) {
+            HarakaCard {
+                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                        Text(verbatim: expert.name)
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                        if expert.isVerified {
+                            Label("Verified", symbol: .verify)
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(.success)
+                        }
+                        Spacer(minLength: 0)
+                        Image(symbol: .disclosure)
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    Text(verbatim: expert.specialties.joined(separator: " · "))
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                    HStack(spacing: Spacing.xSmall) {
+                        Image(symbol: .rating)
+                            .foregroundStyle(.igniteStrong)
+                            .accessibilityHidden(true)
+                        Text(verbatim: "\(expert.rating.formatted(.number.precision(.fractionLength(1)))) · \(expert.reviewCount) reviews · \(expert.pricePerSession) BD")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the expert's profile")
+        .accessibilityIdentifier("findExpert.row.\(expert.id)")
+    }
+}
+
+extension ExpertKind {
+    var title: LocalizedStringKey {
+        switch self {
+        case .fitnessCoach: "Fitness Coaches"
+        case .nutritionAdvisor: "Nutrition Advisors"
+        }
+    }
+}
+
+extension ExpertFilter {
+    var title: LocalizedStringKey {
+        switch self {
+        case .online: "Online"
+        case .inPerson: "In person"
+        case .female: "Female coach"
+        case .arabic: "Arabic"
+        case .beginner: "Beginner"
+        case .budget: "Up to 10 BD"
+        }
+    }
+}
+
+#Preview("Find an Expert") {
+    NavigationStack {
+        FindExpertView()
+    }
+    .environment(previewExpertStore())
+}
+
+#Preview("Find an Expert — Dark") {
+    NavigationStack {
+        FindExpertView()
+    }
+    .environment(previewExpertStore())
+    .preferredColorScheme(.dark)
+}
+
+/// A store with the sample experts already loaded, for previews.
+@MainActor
+private func previewExpertStore() -> ExpertStore {
+    let store = ExpertStore()
+    Task { await store.load() }
+    return store
+}

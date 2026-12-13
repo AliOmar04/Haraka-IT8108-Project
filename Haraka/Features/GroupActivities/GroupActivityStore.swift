@@ -13,15 +13,34 @@ final class GroupActivityStore {
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
+    /// Activities with a join or leave in progress, so a double tap can't send it twice.
+    @ObservationIgnored private var changing: Set<GroupActivity.ID> = []
     @ObservationIgnored private let service: any GroupActivityService
+    @ObservationIgnored private let liveService: any LiveSessionService
+    @ObservationIgnored private let positionSource: any PositionSource
 
-    init(service: any GroupActivityService = MockGroupActivityService()) {
+    /// - Parameters:
+    ///   - service: loads, joins and leaves activities.
+    ///   - liveService: shares positions and messages during a live session (Screen 5.3).
+    ///   - positionSource: where the member's own positions come from during a live session.
+    ///     The sample default walks the route; the real app passes `GPSPositionSource()`.
+    init(
+        service: any GroupActivityService = MockGroupActivityService(),
+        liveService: any LiveSessionService = MockLiveSessionService(),
+        positionSource: any PositionSource = SimulatedPositionSource.sample
+    ) {
         self.service = service
+        self.liveService = liveService
+        self.positionSource = positionSource
     }
 
     func load() async {
         do {
-            activities = try await service.activities()
+            // Both are loaded before either is kept, so a failure never leaves half the data.
+            let loadedActivities = try await service.activities()
+            let loadedJoinedIDs = try await service.joinedActivityIDs()
+            activities = loadedActivities
+            joinedIDs = loadedJoinedIDs
             didFailToLoad = false
         } catch {
             didFailToLoad = true
@@ -43,7 +62,8 @@ final class GroupActivityStore {
 
     /// Reserves a spot. Throws `GroupActivityError.full` if there are no spots left.
     func join(_ activity: GroupActivity) async throws {
-        guard !isJoined(activity) else { return }
+        guard !isJoined(activity), changing.insert(activity.id).inserted else { return }
+        defer { changing.remove(activity.id) }
         let updated = try await service.join(activity.id)
         replace(updated)
         joinedIDs.insert(activity.id)
@@ -51,10 +71,23 @@ final class GroupActivityStore {
 
     /// Gives the spot back.
     func leave(_ activity: GroupActivity) async throws {
-        guard isJoined(activity) else { return }
+        guard isJoined(activity), changing.insert(activity.id).inserted else { return }
+        defer { changing.remove(activity.id) }
         let updated = try await service.leave(activity.id)
         replace(updated)
         joinedIDs.remove(activity.id)
+    }
+
+    /// Starts a live session for an activity the member has joined (Screen 5.3).
+    func makeLiveSession(for activity: GroupActivity, memberName: String) -> LiveSessionStore {
+        LiveSessionStore(activity: activity, memberName: memberName, service: liveService, positionSource: positionSource)
+    }
+
+    /// `true` when the member can open the live session: they joined, the activity has a route
+    /// to follow, and it is close to its start time (or running).
+    func canOpenLiveSession(_ activity: GroupActivity, now: Date = .now) -> Bool {
+        isJoined(activity) && activity.route.count > 1
+            && LiveSessionMath.isOpen(startDate: activity.startDate, now: now)
     }
 
     private func replace(_ activity: GroupActivity) {

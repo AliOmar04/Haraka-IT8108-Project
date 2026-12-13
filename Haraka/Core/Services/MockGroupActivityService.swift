@@ -5,6 +5,7 @@ import Foundation
 final class MockGroupActivityService: GroupActivityService {
 
     private var stored: [GroupActivity]
+    private var joined: Set<GroupActivity.ID> = []
 
     /// - Parameter now: the reference date for the sample start times (injectable for tests).
     init(now: Date = .now) {
@@ -15,12 +16,17 @@ final class MockGroupActivityService: GroupActivityService {
         stored.sorted { $0.startDate < $1.startDate }
     }
 
+    func joinedActivityIDs() async throws -> Set<GroupActivity.ID> {
+        joined
+    }
+
     func join(_ activityID: GroupActivity.ID) async throws -> GroupActivity {
         guard let index = stored.firstIndex(where: { $0.id == activityID }) else {
             throw GroupActivityError.notFound
         }
         guard !stored[index].isFull else { throw GroupActivityError.full }
         stored[index].participantCount += 1
+        joined.insert(activityID)
         return stored[index]
     }
 
@@ -29,12 +35,26 @@ final class MockGroupActivityService: GroupActivityService {
             throw GroupActivityError.notFound
         }
         stored[index].participantCount = max(stored[index].participantCount - 1, 0)
+        joined.remove(activityID)
         return stored[index]
     }
 }
 
 /// Sample activities at real places in Bahrain, for the demo and previews.
 enum SampleGroupActivities {
+
+    /// The sample activities with ids that include today's date, e.g. `corniche-5k-run-20261202`.
+    /// Firestore gets these, so a later seeding creates new documents instead of overwriting
+    /// (and resetting the spots of) activities that members already joined.
+    static func seeded(on now: Date) -> [GroupActivity] {
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: now)
+        let stamp = String(format: "%04d%02d%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+        return activities(around: now).map { activity in
+            var seeded = activity
+            seeded.id = "\(activity.id)-\(stamp)"
+            return seeded
+        }
+    }
 
     /// Six activities over the next three days, relative to `now`.
     static func activities(around now: Date) -> [GroupActivity] {
@@ -59,7 +79,7 @@ enum SampleGroupActivities {
                 id: "sunset-walk-bahrain-bay", title: "Sunset Walk", place: "Bahrain Bay",
                 type: .walk, level: .easy,
                 host: ActivityHost(name: "Coach Ali H.", isVerifiedCoach: true, rating: 4.8),
-                startDate: laterToday(1), distanceKm: 5, routeNote: "flat route", pace: "10–11 min/km",
+                startDate: now.addingTimeInterval(20 * 60), distanceKm: 5, routeNote: "flat route", pace: "10–11 min/km",
                 meetingPoint: "Bahrain Bay gate 2",
                 location: GeoPoint(latitude: 26.2448, longitude: 50.5745),
                 route: points([(26.2448, 50.5745), (26.2462, 50.5780), (26.2470, 50.5818), (26.2472, 50.5858), (26.2462, 50.5895)]),

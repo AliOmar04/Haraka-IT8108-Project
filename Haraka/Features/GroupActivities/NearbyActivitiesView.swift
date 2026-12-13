@@ -51,6 +51,11 @@ struct NearbyActivitiesView: View {
                     .screenMargins()
                     .padding(.bottom, tabBarHeight + Spacing.small)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if store.didFailToLoad {
+                loadFailedCard
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.bottom, tabBarHeight + Spacing.small)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,10 +64,6 @@ struct NearbyActivitiesView: View {
         }
         .navigationTitle("Group Activities")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: "Search area, e.g. Seef, Riffa")
-        .onSubmit(of: .search) {
-            Task { await searchArea() }
-        }
         .alert("No place found", isPresented: $searchFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -88,6 +89,24 @@ struct NearbyActivitiesView: View {
         }
     }
 
+    /// Shown instead of the pins when the activities couldn't be loaded (for example no internet).
+    private var loadFailedCard: some View {
+        HarakaCard {
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                Text("Couldn't load activities")
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                Text("Check your internet connection and try again.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+                PillButton("Try Again") {
+                    Task { await store.load() }
+                }
+                .accessibilityIdentifier("activity.retry")
+            }
+        }
+    }
+
     private var map: some View {
         Map(position: $position) {
             UserAnnotation()
@@ -106,8 +125,14 @@ struct NearbyActivitiesView: View {
             MapUserLocationButton()
             MapCompass()
         }
-        .safeAreaInset(edge: .top) {
-            FilterChips(selection: $filter)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                AreaSearchField(text: $searchText) {
+                    Task { await searchArea() }
+                }
+                .padding(.top, Spacing.cardGap)
+                FilterChips(selection: $filter)
+            }
         }
     }
 
@@ -170,6 +195,31 @@ private struct ActivityPin: View {
 
 /// The category chips, floating over the top of the map in Liquid Glass (they are controls,
 /// not content). The selected chip is tinted orange.
+/// Search box floating over the map, in Liquid Glass like the filter chips. Searching moves the map.
+private struct AreaSearchField: View {
+    @Binding var text: String
+    let onSearch: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.small) {
+            Image(symbol: .search)
+                .foregroundStyle(.textSecondary)
+                .accessibilityHidden(true)
+            TextField("Search area, e.g. Seef, Riffa", text: $text)
+                .font(.haraka.body)
+                .foregroundStyle(.textPrimary)
+                .submitLabel(.search)
+                .onSubmit(onSearch)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("activity.search")
+        }
+        .padding(.horizontal, Spacing.cardPadding)
+        .frame(minHeight: Size.minTouchTarget)
+        .glassEffect(.regular, in: .capsule)
+        .screenMargins()
+    }
+}
+
 private struct FilterChips: View {
     @Binding var selection: ActivityFilter
 

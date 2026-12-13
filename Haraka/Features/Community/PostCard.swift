@@ -1,0 +1,396 @@
+import SwiftUI
+import UIKit
+
+/// One post in the feed (Screen 11.1): author, text, photo or workout card, and the like, comment
+/// and share actions. The "…" menu reports the post to Admin moderation (or deletes the member's own).
+struct PostCard: View {
+    @Environment(CommunityStore.self) private var store
+    let post: CommunityPost
+
+    @State private var isShowingComments = false
+    @State private var isConfirmingReport = false
+    @State private var isConfirmingDelete = false
+    @State private var errorMessage: LocalizedStringResource?
+
+    var body: some View {
+        HarakaCard {
+            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                header
+
+                if !post.text.isEmpty {
+                    Text(verbatim: post.text)
+                        .font(.haraka.body)
+                        .foregroundStyle(.textPrimary)
+                }
+
+                media
+
+                if let attachment = post.attachment {
+                    attachmentView(attachment)
+                }
+
+                actions
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post.card.\(post.id)")
+        .sheet(isPresented: $isShowingComments) {
+            CommentsSheet(postID: post.id)
+        }
+        .confirmationDialog("Report this post?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
+            Button("Report Post", role: .destructive) {
+                run { try await store.report(post) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It is sent to our moderators and hidden from your feed.")
+        }
+        .confirmationDialog("Delete this post?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete Post", role: .destructive) {
+                run { try await store.delete(post) }
+            }
+            Button("Keep", role: .cancel) {}
+        }
+        .alert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let errorMessage { Text(errorMessage) }
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: Spacing.cardGap) {
+            AvatarCircle()
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: post.authorName)
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                Text(verbatim: subtitle)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            menu
+        }
+    }
+
+    /// "Morning Runners · 2 h", or "Completed Upper Body A · 1 h" for a workout post.
+    private var subtitle: String {
+        let age = CommunityFormat.age(of: post.createdAt, now: store.now)
+        let context: String
+        if post.isAchievement, let attachment = post.attachment {
+            context = String(localized: "Completed \(attachment.name)")
+        } else if let group = post.groupID.flatMap({ store.group(id: $0)?.name }) ?? post.groupName {
+            context = group
+        } else {
+            context = String(localized: post.audience.title)
+        }
+        return "\(context) · \(age)"
+    }
+
+    private var menu: some View {
+        Menu {
+            if store.isOwnPost(post) {
+                Button(role: .destructive) {
+                    isConfirmingDelete = true
+                } label: {
+                    Label("Delete", symbol: .delete)
+                }
+                .accessibilityIdentifier("post.delete.\(post.id)")
+            } else {
+                Button(role: .destructive) {
+                    isConfirmingReport = true
+                } label: {
+                    Label("Report", symbol: .reports)
+                }
+                .accessibilityIdentifier("post.report.\(post.id)")
+            }
+        } label: {
+            Image(symbol: .more)
+                .font(.haraka.headline)
+                .foregroundStyle(.textPrimary)
+                .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("More options")
+        .accessibilityIdentifier("post.menu.\(post.id)")
+    }
+
+    // MARK: Media and workout
+
+    @ViewBuilder
+    private var media: some View {
+        if !post.photos.isEmpty {
+            PostPhotos(photos: post.photos, author: post.authorName)
+        }
+    }
+
+    private func attachmentView(_ attachment: WorkoutAttachment) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            if let record = attachment.personalRecord {
+                Label("New PR: \(record)", symbol: .record)
+                    .font(.haraka.subheadline.weight(.semibold))
+                    .foregroundStyle(.textPrimary)
+                    .padding(.horizontal, Spacing.cardGap)
+                    .frame(minHeight: Size.pillHeight)
+                    .background(.border, in: .capsule)
+            }
+            if !post.isAchievement || attachment.personalRecord == nil {
+                WorkoutAttachmentCard(attachment: attachment)
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private var actions: some View {
+        HStack(spacing: Spacing.cardGap) {
+            Button {
+                run { try await store.toggleLike(post) }
+            } label: {
+                Label {
+                    Text(post.likeCount.formatted())
+                } icon: {
+                    Image(symbol: .like)
+                        .symbolVariant(post.isLikedByMember ? .fill : .none)
+                }
+                .foregroundStyle(post.isLikedByMember ? Color.textLink : Color.textSecondary)
+                .frame(minHeight: Size.minTouchTarget)
+                .contentShape(.rect)
+            }
+            .accessibilityLabel(post.isLikedByMember ? Text("Unlike") : Text("Like"))
+            .accessibilityValue(Text(verbatim: post.likeCount.formatted()))
+            .accessibilityAddTraits(post.isLikedByMember ? .isSelected : [])
+            .accessibilityIdentifier("post.like.\(post.id)")
+
+            Button {
+                isShowingComments = true
+            } label: {
+                Label {
+                    Text(verbatim: post.commentCount.formatted())
+                } icon: {
+                    Image(symbol: .comment)
+                }
+                .foregroundStyle(Color.textSecondary)
+                    .frame(minHeight: Size.minTouchTarget)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Comments")
+            .accessibilityValue(Text(verbatim: post.commentCount.formatted()))
+            .accessibilityIdentifier("post.comment.\(post.id)")
+
+            ShareLink(item: CommunityFormat.shareText(post)) {
+                Label("Share", symbol: .share)
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(minHeight: Size.minTouchTarget)
+                    .contentShape(.rect)
+            }
+            .accessibilityIdentifier("post.share.\(post.id)")
+
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.plain)
+        .font(.haraka.subheadline)
+    }
+
+    private func run(_ action: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await action()
+            } catch {
+                errorMessage = "Please try again."
+            }
+        }
+    }
+}
+
+/// A workout summary: name and kind, with minutes, calories and any personal record.
+struct WorkoutAttachmentCard: View {
+    let attachment: WorkoutAttachment
+    /// Shows the "X" that removes the card from a draft.
+    var onRemove: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.cardGap) {
+            VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                Label {
+                    Text(verbatim: attachment.name)
+                } icon: {
+                    Image(symbol: attachment.kind.symbol)
+                }
+                .font(.haraka.headline)
+                .foregroundStyle(.textPrimary)
+
+                Text(verbatim: CommunityFormat.workoutDetails(attachment))
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            if let onRemove {
+                Button(action: onRemove) {
+                    Image(symbol: .close)
+                        .font(.haraka.subheadline.weight(.semibold))
+                        .foregroundStyle(.textPrimary)
+                        .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel("Remove workout")
+                .accessibilityIdentifier("composer.removeWorkout")
+            }
+        }
+        .padding(Spacing.cardPadding)
+        .background(.appBackground, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.small, style: .continuous).strokeBorder(.border)
+        }
+    }
+}
+
+/// The comments on a post, with a field to add one.
+struct CommentsSheet: View {
+    @Environment(CommunityStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    let postID: CommunityPost.ID
+
+    @State private var text = ""
+    @State private var didFail = false
+
+    private var post: CommunityPost? { store.post(id: postID) }
+
+    private var canSend: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let post, !post.comments.isEmpty || post.baseCommentCount > 0 {
+                    List {
+                        if post.baseCommentCount > post.comments.count {
+                            Text("\(post.baseCommentCount) earlier comments")
+                                .font(.haraka.subheadline)
+                                .foregroundStyle(.textSecondary)
+                        }
+                        ForEach(post.comments) { comment in
+                            VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                                Text(verbatim: comment.authorName)
+                                    .font(.haraka.headline)
+                                Text(verbatim: comment.text)
+                                    .font(.haraka.body)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                } else {
+                    ContentUnavailable()
+                }
+            }
+            .navigationTitle("Comments")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("comments.done")
+                }
+            }
+            .safeAreaBar(edge: .bottom) {
+                HStack(spacing: Spacing.small) {
+                    TextField("Add a comment", text: $text, axis: .vertical)
+                        .lineLimit(1...3)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("comments.field")
+                    Button("Send", action: send)
+                        .disabled(!canSend)
+                        .accessibilityIdentifier("comments.send")
+                }
+                .padding(.horizontal, Spacing.screenMargin)
+                .padding(.vertical, Spacing.small)
+                .background(.appBackground)
+            }
+            .alert(Text("Couldn't send your comment"), isPresented: $didFail) {
+                Button("OK", role: .cancel) {}
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func send() {
+        guard let post else { return }
+        let message = text
+        text = ""
+        Task {
+            do {
+                try await store.addComment(message, to: post)
+            } catch {
+                text = message
+                didFail = true
+            }
+        }
+    }
+}
+
+private struct ContentUnavailable: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("No comments yet", symbol: .comment)
+        } description: {
+            Text("Be the first to encourage them.")
+        }
+    }
+}
+
+/// The photos of a post, filling the card width like the feeds of other apps: one photo in a 4:3
+/// frame, two or more in a grid of two columns of squares (an odd last photo spans both, in 2:1).
+/// The shape stays the same at any card width, so on an iPad the photos grow with their card
+/// instead of being stretched or left small. Each photo is cropped to fill its frame.
+struct PostPhotos: View {
+    let photos: [Data]
+    let author: String
+
+    var body: some View {
+        Grid(horizontalSpacing: Spacing.small, verticalSpacing: Spacing.small) {
+            ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { start in
+                GridRow {
+                    if start + 1 < photos.count {
+                        photo(photos[start], ratio: 1)
+                        photo(photos[start + 1], ratio: 1)
+                    } else if photos.count == 1 {
+                        photo(photos[start], ratio: 4 / 3)
+                    } else {
+                        photo(photos[start], ratio: 2).gridCellColumns(2)
+                    }
+                }
+            }
+        }
+        // A single photo is the only cell, so it takes the whole width.
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func photo(_ data: Data, ratio: CGFloat) -> some View {
+        if let image = UIImage(data: data) {
+            // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
+            // wide photo can't change the size of the card.
+            Color.clear
+                .aspectRatio(ratio, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+                .accessibilityLabel("Photo from \(author)")
+        }
+    }
+}

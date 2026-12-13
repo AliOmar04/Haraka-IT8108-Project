@@ -112,9 +112,9 @@ enum TrainDestination: Hashable {
         case .groupActivities:
             NearbyActivitiesView()
         case .findExpert:
-            PlaceholderScreen(title: "Find an Expert", screen: "14.1 Find an Expert", feature: "F14", owner: "Tariq")
+            FindExpertView()
         case .expertProfile(let name):
-            PlaceholderScreen(title: "\(name)", screen: "14.2 Expert Profile", feature: "F14", owner: "Tariq")
+            ExpertProfileView(name: name)
         }
     }
 }
@@ -125,6 +125,7 @@ enum TrainDestination: Hashable {
     }
     .environment(WorkoutStore())
     .environment(GroupActivityStore())
+    .environment(ExpertStore())
 }
 
 #Preview("Train Hub — Dark") {
@@ -133,5 +134,6 @@ enum TrainDestination: Hashable {
     }
     .environment(WorkoutStore())
     .environment(GroupActivityStore())
+    .environment(ExpertStore())
     .preferredColorScheme(.dark)
 }

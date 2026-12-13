@@ -92,6 +92,21 @@ struct GroupActivityStoreTests {
         #expect(store.activity(id: walk.id)?.participantCount == 12)
     }
 
+    @Test func joinsAreRememberedWhenTheStoreIsRecreated() async throws {
+        // The service plays the part of the database: it outlives the store, like closing the app.
+        let service = MockGroupActivityService()
+        let first = GroupActivityStore(service: service)
+        await first.load()
+        let walk = try #require(first.activity(id: "sunset-walk-bahrain-bay"))
+        try await first.join(walk)
+
+        let second = GroupActivityStore(service: service)
+        await second.load()
+
+        #expect(second.isJoined(walk))
+        #expect(second.activity(id: walk.id)?.participantCount == 13)
+    }
+
     @Test func cannotJoinAFullActivity() async throws {
         let store = GroupActivityStore()
         await store.load()
@@ -146,6 +161,7 @@ private struct FailingGroupActivityService: GroupActivityService {
     struct LoadError: Error {}
 
     func activities() async throws -> [GroupActivity] { throw LoadError() }
+    func joinedActivityIDs() async throws -> Set<GroupActivity.ID> { throw LoadError() }
     func join(_ activityID: GroupActivity.ID) async throws -> GroupActivity { throw LoadError() }
     func leave(_ activityID: GroupActivity.ID) async throws -> GroupActivity { throw LoadError() }
 }

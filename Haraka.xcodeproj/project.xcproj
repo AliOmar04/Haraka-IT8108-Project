@@ -10,6 +10,15 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/firebase/firebase-ios-sdk",
+      "version": {
+        "version": "13.2.0",
+      },
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "Haraka", "target-membership": [ "Haraka" ] },
     { "kind": "folder", "path": "HarakaTests", "target-membership": [ "HarakaTests" ] },
@@ -35,6 +44,21 @@
         "frameworks",
         "resources",
       ],
+      "package-product-members": [
+        {
+          "package": "firebase-ios-sdk",
+          "product-name": "FirebaseCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "firebase-ios-sdk",
+          "product-name": "FirebaseFirestore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "firebase-ios-sdk",
+          "product-name": "FirebaseAuth",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CODE_SIGN_STYLE": "Automatic",
@@ -43,6 +67,7 @@
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "Haraka",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "Haraka uses your camera to photograph meals for your nutrition diary.",
         "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Haraka uses your location to show group walks, runs and classes near you, and how far away they are.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",

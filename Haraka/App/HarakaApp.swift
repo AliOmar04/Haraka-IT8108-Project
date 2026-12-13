@@ -8,8 +8,44 @@ import SwiftUI
     @State private var groupActivityStore = GroupActivityStore()
     /// Friend challenges (Feature 10), shared by the list and the leaderboard.
     @State private var challengeStore = ChallengeStore()
+    /// Posts, groups and events (Feature 11), shared by the feed, the group pages and the composer.
+    @State private var communityStore = CommunityStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
+    /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
+    @State private var expertStore = ExpertStore()
+    /// Moderation reports, expert applications and platform numbers (Feature 15), shared by the Admin tabs.
+    @State private var adminStore = AdminStore()
+    /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
+    /// the Wellness Score screen and the Quick Log sheet.
+    @State private var wellnessStore = WellnessStore()
+
+    init() {
+        // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
+        FirebaseSetup.configure()
+
+        // UI tests start the app with `-sampleData`, so they use the in-memory sample services and
+        // don't depend on the internet or on what is saved in the database.
+        if !FirebaseSetup.usesSampleData {
+            // Real accounts (Feature 1): Firebase Authentication and the `users` collection.
+            _appState = State(initialValue: AppState(session: FirebaseSessionService()))
+            // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
+            _groupActivityStore = State(initialValue: GroupActivityStore(
+                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() }),
+                // The live session shares positions through the database, and uses the phone's GPS.
+                liveService: FirestoreLiveSessionService(memberID: { DeviceMemberID.current() }),
+                positionSource: GPSPositionSource()
+            ))
+            // The feed and the groups are shared by every phone.
+            _communityStore = State(initialValue: CommunityStore(
+                service: FirestoreCommunityService(memberID: { DeviceMemberID.current() })
+            ))
+            // Challenges are saved per phone for now, with the sample friends.
+            _challengeStore = State(initialValue: ChallengeStore(
+                service: FirestoreChallengeService(memberID: { DeviceMemberID.current() })
+            ))
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -18,7 +54,11 @@ import SwiftUI
                 .environment(workoutStore)
                 .environment(groupActivityStore)
                 .environment(challengeStore)
+                .environment(communityStore)
                 .environment(coachStore)
+                .environment(expertStore)
+                .environment(adminStore)
+                .environment(wellnessStore)
         }
     }
 }

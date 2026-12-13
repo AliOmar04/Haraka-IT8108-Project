@@ -52,6 +52,8 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case notDone = "circle"
     case timer = "timer"
     case duration = "clock"
+    /// Price of a session (Feature 14).
+    case price = "banknote"
     /// Heart rate (from Apple Watch).
     case heartRate = "waveform.path.ecg"
     /// Personal records.
@@ -75,6 +77,17 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case water = "drop"
     /// Ratings, e.g. a host's 4.8 (always filled, so it can sit inside text).
     case rating = "star.fill"
+    case favoriteOutline = "star"
+    case confirmed = "checkmark.circle.fill"
+
+    // MARK: Live Group Session (Screen 5.3)
+
+    /// SOS: shares the member's location with the host.
+    case sos = "exclamationmark.circle"
+    /// End the session.
+    case stop = "stop"
+    /// Send a chat message.
+    case send = "arrow.up.circle.fill"
 
     // MARK: Friend challenges (Steps uses `outdoorRun`, Active minutes `duration`, Workouts `train`)
 
@@ -98,6 +111,41 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case moveDown = "arrow.down"
     /// Swap an exercise for another one.
     case swap = "arrow.triangle.2.circlepath"
+
+    // MARK: Home, Wellness Score and Quick Log (Feature 3)
+
+    case notifications = "bell"
+    /// Daily habits (Feature 6), e.g. the Home habits card.
+    case habits = "checklist"
+    /// Scan a meal with the camera (Feature 7's AI Meal Scan).
+    case camera = "camera"
+    /// Heat warnings (the "Feels like 41 °C" banner).
+    case heat = "sun.max"
+    /// Undo the latest Quick Log entry.
+    case undo = "arrow.uturn.backward"
+    /// "How is my score calculated?" and other explanations.
+    case info = "info.circle"
+
+    // MARK: Sign in and onboarding (Feature 1)
+
+    case showPassword = "eye"
+    case hidePassword = "eye.slash"
+    /// Sign in with Apple.
+    case apple = "apple.logo"
+    /// A form error, e.g. under an email field.
+    case warning = "exclamationmark.triangle"
+
+    // MARK: Community (Feature 11). The heart already means Mind, so a like is a thumbs-up.
+
+    /// Like a post. Use `.symbolVariant(.fill)` once the member has liked it.
+    case like = "hand.thumbsup"
+    case comment = "bubble.left"
+    /// Add or show a photo.
+    case photo = "photo"
+    /// Community guidelines and privacy notices.
+    case guidelines = "shield"
+    /// A private group.
+    case privateGroup = "lock"
 
     // MARK: Wellness pillars (Eat uses `food`)
 

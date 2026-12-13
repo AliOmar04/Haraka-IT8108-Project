@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// The Firestore rules the project uses. Firebase console → Firestore → Rules must match this file;
+// when you change one, change the other and tell the team.
+//
+// TEST RULES: anyone with the project can read and write until 15 Feb 2027, then everything is
+// refused. They stay like this until real sign-in (Feature 1) exists. After that, replace the rule
+// below with per-collection rules that check `request.auth`, for example:
+//   - `groupActivities`: signed-in members read; a member may only write their own participant
+//     document and their own `members/{uid}/joinedActivities` documents.
+//   - `members/{uid}/challenges` (and its `cheers`): only that member reads and writes them, until
+//     real friends exist and challenges move to a shared collection.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if request.time < timestamp.date(2027, 2, 15);
+    }
+  }
+}

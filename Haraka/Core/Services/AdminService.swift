@@ -1,0 +1,23 @@
+import Foundation
+
+/// Data for the Admin workspace (Feature 15). `AdminStore` depends on this protocol, so the
+/// sample-data mock can later be replaced by Firebase without changing the screens.
+protocol AdminService {
+    /// Platform numbers for the overview.
+    func platformStats() async throws -> PlatformStats
+
+    /// Every report, open or closed.
+    func reports() async throws -> [ModerationReport]
+
+    /// Every expert application, pending or decided.
+    func applications() async throws -> [ExpertApplication]
+
+    /// Groups flagged for review.
+    func flaggedGroups() async throws -> [FlaggedGroup]
+
+    /// Carries out a moderation action on a report. The content is hidden or the author warned.
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws
+
+    /// Saves the decision on an expert application. A rejection includes the note for the applicant.
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws
+}

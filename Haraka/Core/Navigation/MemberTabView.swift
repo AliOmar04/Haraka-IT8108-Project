@@ -34,20 +34,25 @@ enum MemberTab: HarakaTab {
 /// `+` (Quick Log) button. Each tab owns its own NavigationStack, so its back stack survives
 /// tab switches. Quick Log opens as a sheet over whichever tab is showing.
 struct MemberTabView: View {
-    @State private var selection: MemberTab = .home
-    @State private var isQuickLogPresented = false
+    var nutritionService: (any HarakaSnapshotService)? = nil
+    /// The selected tab and the Quick Log sheet. Shared with the screens through the
+    /// environment, so a screen can send the member to another tab (see `MemberTabRouter`).
+    @State private var router = MemberTabRouter()
 
     var body: some View {
-        HarakaTabScaffold(selection: $selection) { tab in
+        @Bindable var router = router
+
+        HarakaTabScaffold(selection: $router.selection) { tab in
             root(for: tab)
         } trailing: {
             QuickLogButton {
-                isQuickLogPresented = true
+                router.isQuickLogPresented = true
             }
         }
-        .sheet(isPresented: $isQuickLogPresented) {
+        .sheet(isPresented: $router.isQuickLogPresented) {
             QuickLogSheet()
         }
+        .environment(router)
     }
 
     @ViewBuilder
@@ -55,10 +60,27 @@ struct MemberTabView: View {
         switch tab {
         case .home: HomeRootView()
         case .train: TrainRootView()
-        case .nutrition: NutritionRootView()
+        case .nutrition: NutritionRootView(service: nutritionService)
         case .community: CommunityRootView()
         case .profile: ProfileRootView()
         }
+    }
+}
+
+/// The Member tab bar's state: the selected tab and whether Quick Log is open. `MemberTabView`
+/// owns it and injects it with `.environment(_:)`, so a screen can send the member to another
+/// tab, e.g. Wellness Score's Eat row opens Nutrition. Screens read it as an optional
+/// (`@Environment(MemberTabRouter.self) private var router: MemberTabRouter?`), so in a screen's
+/// own preview, where it isn't injected, the link simply does nothing.
+@Observable
+final class MemberTabRouter {
+    var selection: MemberTab = .home
+    var isQuickLogPresented = false
+
+    /// Switches to `tab`, closing Quick Log if it is open.
+    func open(_ tab: MemberTab) {
+        isQuickLogPresented = false
+        selection = tab
     }
 }
 
@@ -95,6 +117,9 @@ private struct QuickLogButton: View {
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
         .environment(ChallengeStore())
+        .environment(WellnessStore())
+        .environment(CommunityStore())
+        .environment(ExpertStore())
 }
 
 #Preview("Member — RTL") {
@@ -103,5 +128,8 @@ private struct QuickLogButton: View {
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
         .environment(ChallengeStore())
+        .environment(WellnessStore())
+        .environment(CommunityStore())
+        .environment(ExpertStore())
         .environment(\.layoutDirection, .rightToLeft)
 }

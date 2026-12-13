@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Admin › Verify tab root — Screen 15.3 Expert Verification · Feature F15 · Owner: Tariq.
-/// Foundation placeholder: the feature owner replaces this view's body with the real screen.
-/// The tab view wraps it in its own NavigationStack, so declare this feature's routes here.
+/// Admin › Verify tab root: the experts waiting for a decision, with Screen 15.3 Expert Verification one
+/// tap away. Feature F15 · Owner: Tariq. The tab view wraps it in its own NavigationStack.
 struct VerifyRootView: View {
     var body: some View {
-        PlaceholderScreen(title: "Verify", screen: "15.3 Expert Verification", feature: "F15", owner: "Tariq")
+        ApplicationQueueView()
+            .adminDestinations()
     }
 }
 
@@ -13,5 +13,5 @@ struct VerifyRootView: View {
     NavigationStack {
         VerifyRootView()
     }
-    .environment(AppState())
+    .environment(AdminStore())
 }

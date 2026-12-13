@@ -9,6 +9,8 @@ final class HarakaUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        // Use the in-memory sample data, so the tests don't depend on the internet or the database.
+        app.launchArguments += ["-sampleData"]
         app.launch()
     }
 
@@ -39,8 +41,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "member")
 
         element("quickLog.button").tap()
-        let body = element("quickLog.body")
-        XCTAssertEqual(body.label, "Quick Log — Screen 3.3 · Feature 3 · Owner: Naser")
+        let body = element("quickLog.tile.water")
 
         // Drag the sheet down by its title bar, like a person swiping it away.
         let titleBar = app.navigationBars["Quick Log"]
@@ -57,15 +58,176 @@ final class HarakaUITests: XCTestCase {
     func testTabsKeepIndependentNavigationStacks() throws {
         signIn(as: "member")
 
-        // Push a detail in Home, switch to Nutrition and back: the detail is still shown.
-        element("placeholder.pushDetail").tap()
-        XCTAssertTrue(element("placeholder.detail").exists)
+        // Push Wellness Score in Home, switch to Train and back: Wellness Score is still shown.
+        element("home.wellnessScore").tap()
+        XCTAssertTrue(element("wellness.range").exists)
 
-        element("tab.member.nutrition").tap()
-        XCTAssertTrue(element("placeholder.pushDetail").waitForExistence(timeout: 5), "Nutrition shows its own root")
+        element("tab.member.train").tap()
+        XCTAssertTrue(element("train.segment").waitForExistence(timeout: 5), "Train shows its own root")
 
         element("tab.member.home").tap()
-        XCTAssertTrue(element("placeholder.detail").waitForExistence(timeout: 5), "Home kept its pushed detail")
+        XCTAssertTrue(element("wellness.range").waitForExistence(timeout: 5), "Home kept Wellness Score pushed")
+    }
+
+    // MARK: - Sign in and onboarding (Feature 1)
+
+    /// Sign In with the in-memory sample account opens the member's Home.
+    @MainActor
+    func testSignInWithEmail() throws {
+        launchSignInFlow()
+
+        type("naser@example.com", into: "signIn.email")
+        type("Haraka123", into: "signIn.password")
+        element("signIn.submit").tap()
+
+        XCTAssertTrue(element("home.wellnessScore").exists, "Signed in to Home")
+    }
+
+    /// A wrong password shows an inline error and stays on Sign In.
+    @MainActor
+    func testWrongPasswordShowsAnError() throws {
+        launchSignInFlow()
+
+        type("naser@example.com", into: "signIn.email")
+        type("not-my-password", into: "signIn.password")
+        element("signIn.submit").tap()
+
+        XCTAssertTrue(element("signIn.error").exists)
+        XCTAssertTrue(element("signIn.submit").exists, "Still on Sign In")
+    }
+
+    /// Create Account → Goals → Quick Tour → Home, for a new member.
+    @MainActor
+    func testCreateAMemberAccountAndFinishOnboarding() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Fatima K.", into: "createAccount.name")
+        type("fatima@example.com", into: "createAccount.email")
+        type("Runner2026", into: "createAccount.password")
+        element("createAccount.continue").tap()
+
+        element("health.goal.sleepBetter").tap()
+        XCTAssertTrue(element("health.goal.sleepBetter").isSelected)
+        element("health.continue").tap()
+
+        element("tour.next").tap()
+        element("tour.next").tap()
+        element("tour.done").tap()
+
+        XCTAssertTrue(element("home.wellnessScore").exists, "Onboarding ends on Home")
+    }
+
+    /// An email that is already registered shows the error and a way back to Sign In.
+    @MainActor
+    func testRegisteredEmailCannotSignUpAgain() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Naser", into: "createAccount.name")
+        type("naser@example.com", into: "createAccount.email")
+        type("Haraka2026", into: "createAccount.password")
+        element("createAccount.continue").tap()
+
+        element("createAccount.signInInstead").tap()
+        XCTAssertTrue(element("signIn.submit").exists, "Back on Sign In")
+    }
+
+    /// Coaches skip the member onboarding and land in the coach workspace.
+    @MainActor
+    func testCoachSignUpOpensTheCoachWorkspace() throws {
+        launchSignInFlow()
+        element("signIn.createAccount").tap()
+
+        type("Reem A.", into: "createAccount.name")
+        type("reem@example.com", into: "createAccount.email")
+        type("Coaching2026", into: "createAccount.password")
+        element("createAccount.role.coach").tap()
+        element("createAccount.continue").tap()
+
+        XCTAssertTrue(element("tab.coach.clients").exists, "Coach tab bar")
+    }
+
+    /// Relaunches on the real Sign In, still with the in-memory sample accounts.
+    @MainActor
+    private func launchSignInFlow() {
+        app.terminate()
+        app.launchArguments = ["-sampleData", "-signInFlow"]
+        app.launch()
+    }
+
+    /// Taps a text field and types into it.
+    @MainActor
+    private func type(_ text: String, into identifier: String) {
+        let field = element(identifier)
+        field.tap()
+        field.typeText(text)
+    }
+
+    // MARK: - Home, Wellness Score & Quick Log (Feature 3)
+
+    /// Quick Log → Water: a toast confirms the glass, and Undo takes it back.
+    @MainActor
+    func testQuickLogWaterAndUndo() throws {
+        signIn(as: "member")
+
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+
+        let toast = element("quickLog.toast")
+        XCTAssertTrue(toast.label.contains("6 of 8"), "Toast says \(toast.label)")
+
+        element("quickLog.undo").tap()
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 5), "Undo hides the toast")
+
+        // Logging a sentence works too.
+        let field = element("quickLog.say")
+        field.tap()
+        field.typeText("slept 8 hours\n")
+        XCTAssertTrue(element("quickLog.toast").label.contains("8h"), "Sleep was logged")
+    }
+
+    /// Home's Start opens the Active Workout of today's program workout (Feature 4).
+    @MainActor
+    func testHomeStartsTodaysWorkout() throws {
+        signIn(as: "member")
+
+        element("home.today.start").tap()
+        XCTAssertTrue(element("workout.timer").exists)
+    }
+
+    /// Wellness Score's Eat row sends the member to the Nutrition tab.
+    @MainActor
+    func testWellnessScorePillarOpensItsTab() throws {
+        signIn(as: "member")
+
+        element("home.wellnessScore").tap()
+        element("wellness.range").buttons["Month"].tap()
+        XCTAssertTrue(element("wellness.chart").exists)
+
+        element("wellness.pillar.eat").tap()
+        XCTAssertTrue(element("tab.member.nutrition").isSelected, "Eat opens the Nutrition tab")
+    }
+
+    @MainActor
+    func testLogFoodAndUpdateDiaryCalories() {
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        let search = element("nutrition.search")
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        if !search.isHittable { app.swipeUp() }
+        search.tap()
+
+        let foodSearch = app.textFields["nutrition.foodSearch"]
+        XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
+        foodSearch.tap()
+        foodSearch.typeText("Machboos")
+        element("nutrition.food.machboos").tap()
+        element("nutrition.log").tap()
+
+        let calories = app.staticTexts["nutrition.calories"]
+        XCTAssertTrue(calories.waitForExistence(timeout: 5))
+        XCTAssertEqual(calories.label, "520")
     }
 
     // MARK: - Workout tracking (Feature 4)
@@ -144,6 +306,58 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(participants.label.contains("13 going"), "After joining: \(participants.label)")
     }
 
+    /// Join the Sunset Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
+    @MainActor
+    func testJoinAndRunALiveGroupSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.groupActivities").tap()
+        allowLocationIfAsked()
+        element("activity.pin.sunset-walk-bahrain-bay").tap()
+        element("activity.preview").tap()
+
+        // The live session is only for members who joined.
+        XCTAssertFalse(app.descendants(matching: .any)["activity.liveSession"].exists)
+        element("activity.joinActivity").tap()
+        element("activity.liveSession").tap()
+
+        // Status pill, map, stats, leaderboard and message ticker are all there.
+        XCTAssertTrue(element("live.status").label.contains("LIVE"))
+        XCTAssertTrue(element("live.map").exists)
+        XCTAssertTrue(element("live.distance").exists)
+        XCTAssertTrue(element("live.leaderboard").exists)
+        XCTAssertTrue(element("live.ticker").label.contains("Great pace"), element("live.ticker").label)
+
+        // Pause stops tracking; Resume starts it again.
+        element("live.pause").tap()
+        XCTAssertTrue(element("live.status").label.contains("PAUSED"))
+        element("live.resume").tap()
+        XCTAssertTrue(element("live.status").label.contains("LIVE"))
+
+        // Write to the group; the new message becomes the ticker.
+        element("live.chat").tap()
+        let field = element("live.chat.field")
+        field.tap()
+        field.typeText("On my way")
+        element("live.chat.send").tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(element("live.ticker").label.contains("On my way"), element("live.ticker").label)
+
+        // SOS asks first, then tells the group.
+        element("live.sos").tap()
+        app.buttons["Send SOS"].tap()
+        XCTAssertTrue(app.alerts["SOS sent"].waitForExistence(timeout: 5))
+        app.alerts["SOS sent"].buttons["OK"].tap()
+        XCTAssertTrue(element("live.ticker").label.contains("needs help"), element("live.ticker").label)
+
+        // End asks first, then opens the Summary, and Save closes the whole flow.
+        element("live.end").tap()
+        app.buttons["End Session"].tap()
+        XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
+        element("summary.save").tap()
+        XCTAssertTrue(element("activity.leave").exists, "Back on Activity Details")
+    }
+
     /// Taps "Allow" on the location permission alert if iOS shows it.
     @MainActor
     private func allowLocationIfAsked() {
@@ -213,6 +427,125 @@ final class HarakaUITests: XCTestCase {
         let challenges = app.segmentedControls.buttons["Challenges"]
         XCTAssertTrue(challenges.waitForExistence(timeout: 5))
         challenges.tap()
+    }
+
+    // MARK: - Community feed and groups (Feature 11)
+
+    /// Community → Feed shows posts → like a post → the like button is selected.
+    @MainActor
+    func testLikeAPostInTheFeed() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        let like = element("post.like.fatima-first-10k")
+        XCTAssertFalse(like.isSelected)
+        like.tap()
+        XCTAssertTrue(element("post.like.fatima-first-10k").isSelected, "The post is liked")
+    }
+
+    /// Open a post's comments → write one → it is listed.
+    @MainActor
+    func testCommentOnAPost() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("post.comment.fatima-first-10k").tap()
+        let field = element("comments.field")
+        field.tap()
+        field.typeText("Well done Fatima")
+        element("comments.send").tap()
+
+        XCTAssertTrue(app.staticTexts["Well done Fatima"].waitForExistence(timeout: 5))
+    }
+
+    /// Report another member's post → it leaves the feed.
+    @MainActor
+    func testReportAPostHidesIt() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("post.menu.fatima-first-10k").tap()
+        element("post.report.fatima-first-10k").tap()
+        app.buttons["Report Post"].tap()
+
+        let card = app.descendants(matching: .any)["post.card.fatima-first-10k"].firstMatch
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The reported post leaves the feed")
+    }
+
+    /// + → write a post → Post → it is first in the feed.
+    @MainActor
+    func testWriteAPost() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("feed.newPost").tap()
+        // The last workout is attached automatically, which is already something to post.
+        element("composer.removeWorkout").tap()
+        // Nothing left to post: Post does nothing, so the composer stays open. (XCTest doesn't
+        // report the disabled state of this toolbar button, so the test checks what happens.)
+        element("composer.post").tap()
+        XCTAssertTrue(element("composer.text").exists, "An empty post is not sent")
+        let text = element("composer.text")
+        text.tap()
+        text.typeText("Leg day done")
+        element("composer.post").tap()
+
+        XCTAssertTrue(app.staticTexts["Leg day done"].waitForExistence(timeout: 5), "The new post is listed")
+    }
+
+    /// Cancel with text asks before discarding.
+    @MainActor
+    func testCancelingAPostAsksBeforeDiscarding() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        element("feed.newPost").tap()
+        let text = element("composer.text")
+        text.tap()
+        text.typeText("Draft")
+        element("composer.cancel").tap()
+
+        let discard = app.buttons["Discard Post"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "Asks before throwing the text away")
+        discard.tap()
+        XCTAssertTrue(element("feed.newPost").waitForExistence(timeout: 5), "The composer closed")
+    }
+
+    /// Groups → a group page → events → join the event.
+    @MainActor
+    func testJoinAGroupEvent() throws {
+        signIn(as: "member")
+        openGroups()
+
+        element("group.row.morning-runners").tap()
+        app.segmentedControls.buttons["Events"].tap()
+        // Which event is first depends on today's date, so take the first one listed.
+        let join = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event.join.'")).firstMatch
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        join.tap()
+
+        let leave = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event.leave.'")).firstMatch
+        XCTAssertTrue(leave.waitForExistence(timeout: 5), "The member is going")
+    }
+
+    /// A group the member isn't in → Join Group → "Joined".
+    @MainActor
+    func testJoinAGroup() throws {
+        signIn(as: "member")
+        openGroups()
+
+        element("group.row.riffa-walkers").tap()
+        element("group.join").tap()
+
+        XCTAssertTrue(element("group.joined").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func openGroups() {
+        element("tab.member.community").tap()
+        let groups = app.segmentedControls.buttons["Groups"]
+        XCTAssertTrue(groups.waitForExistence(timeout: 5))
+        groups.tap()
     }
 
     // MARK: - Coach programs & client feedback (Feature 13)
@@ -300,6 +633,154 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertFalse(card.label.contains("Draft"))
         XCTAssertTrue(card.label.contains("1 client enrolled"))
+    }
+
+    // MARK: - Find & book an expert (Feature 14)
+
+    @MainActor
+    func testFindAnExpertByKindAndFilter() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        let kind = element("findExpert.kind")
+        XCTAssertTrue(kind.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("findExpert.row.expert-lina").waitForExistence(timeout: 5), "Fitness coaches are shown first")
+
+        // Switch to nutrition advisors: only Dr. Yousef N. is listed.
+        kind.buttons["Nutrition Advisors"].tap()
+        XCTAssertTrue(element("findExpert.row.expert-yousef").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["findExpert.row.expert-lina"].waitForNonExistence(timeout: 5))
+
+        // Back to coaches, then keep only female coaches who speak Arabic.
+        kind.buttons["Fitness Coaches"].tap()
+        element("findExpert.filter.female").tap()
+        element("findExpert.filter.arabic").tap()
+        XCTAssertTrue(element("findExpert.row.expert-lina").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["findExpert.row.expert-jassim"].waitForNonExistence(timeout: 5), "Jassim is not female")
+    }
+
+    @MainActor
+    func testBookASessionWithAnExpert() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        let book = element("expert.book")
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        book.tap()
+
+        // Tomorrow at 15:00 is free for Lina (she is busy at 12:00, 13:00 and 18:00).
+        element("book.day.1").tap()
+        let slot = element("book.slot.15")
+        XCTAssertTrue(slot.waitForExistence(timeout: 5))
+        slot.tap()
+        XCTAssertTrue(element("book.summary").label.contains("Total: 12 BD"))
+        element("book.confirm").tap()
+
+        let alert = app.alerts["Booking confirmed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5), "The profile shows the booked session")
+    }
+
+    // MARK: - Admin moderation & expert verification (Feature 15)
+
+    @MainActor
+    func testReviewAndRemoveAReportedPost() throws {
+        signIn(as: "admin")
+        XCTAssertTrue(element("admin.stats").exists)
+
+        element("tab.admin.reports").tap()
+        // The riskiest report is first in the queue; open #2041 (AI risk: High, 5 reporters).
+        element("reports.row.2041").tap()
+        XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
+        element("report.remove").tap()
+
+        // Removing needs a confirmation, because it affects another member.
+        let alert = app.alerts["Remove this post?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Remove"].tap()
+
+        // Back in the queue, the report is gone.
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    @MainActor
+    func testApproveAnExpertApplicationAfterTheChecklist() throws {
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-reem").tap()
+
+        let approve = element("verify.approve")
+        XCTAssertFalse(approve.isEnabled, "Approving needs every check")
+        for check in ["certificateValid", "nameMatchesID", "profileAppropriate"] {
+            turnOn("verify.check.\(check)")
+        }
+        XCTAssertTrue(approve.isEnabled)
+        approve.tap()
+
+        let alert = app.alerts["Application approved"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-reem"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRejectingAnApplicationNeedsANote() throws {
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-omar").tap()
+
+        let reject = element("verify.reject")
+        XCTAssertFalse(reject.isEnabled, "Rejecting needs a note")
+        let note = element("verify.note")
+        note.tap()
+        note.typeText("Please upload a clearer profile photo.")
+        element("verify.keyboardDone").tap() // the keyboard covers the buttons
+        XCTAssertTrue(reject.isEnabled)
+        reject.tap()
+
+        let alert = app.alerts["Application rejected"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-omar"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAnApprovedExpertAppearsInFindAnExpert() throws {
+        // Dana R. is a nutrition advisor who is not verified yet, so members can't find her.
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-dana").tap()
+        for check in ["certificateValid", "nameMatchesID", "profileAppropriate"] {
+            turnOn("verify.check.\(check)")
+        }
+        element("verify.approve").tap()
+        let alert = app.alerts["Application approved"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        // Same app run: switch to a Member and look under Nutrition Advisors.
+        element("tab.admin.settings").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.kind").buttons["Nutrition Advisors"].tap()
+        XCTAssertTrue(element("findExpert.row.expert-dana").waitForExistence(timeout: 5), "The approved expert is now listed")
+    }
+
+    /// Turns a switch on. The identifier is on the row, so look for the switch inside it first.
+    @MainActor
+    private func turnOn(_ identifier: String) {
+        let row = element(identifier)
+        let toggle = row.switches.firstMatch
+        (toggle.exists ? toggle : row).tap()
     }
 
     // MARK: - Other roles

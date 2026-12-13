@@ -7,6 +7,7 @@ import SwiftUI
 
 struct DevLauncherView: View {
     @Environment(AppState.self) private var appState
+    @State private var firebase: FirebaseStatus = .checking
 
     var body: some View {
         ScrollView {
@@ -22,11 +23,50 @@ struct DevLauncherView: View {
                     .foregroundStyle(.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.small)
+
+                Text(verbatim: firebase.message)
+                    .font(.haraka.caption)
+                    .foregroundStyle(firebase.isFailure ? Color.alert : Color.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("devLauncher.firebase")
             }
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.bottom, Spacing.cardGap)
         }
         .background(.appBackground)
+        .task {
+            // UI tests (`-sampleData`) must not touch the real database.
+            if FirebaseSetup.usesSampleData {
+                firebase = .sampleData
+                return
+            }
+            // Shows whether the app can reach the team's Firebase project.
+            switch await FirebaseSetup.checkConnection() {
+            case .connected: firebase = .connected
+            case .failed(let reason): firebase = .failed(reason)
+            }
+        }
+    }
+
+    /// Whether the app can reach Firebase, shown at the bottom of the launcher.
+    private enum FirebaseStatus {
+        case checking
+        case sampleData
+        case connected
+        case failed(String)
+
+        var message: String {
+            switch self {
+            case .checking: "Firebase: checking…"
+            case .sampleData: "Firebase: off (sample data)"
+            case .connected: "Firebase: connected ✓"
+            case .failed(let reason): "Firebase: not connected — \(reason)"
+            }
+        }
+
+        var isFailure: Bool {
+            if case .failed = self { true } else { false }
+        }
     }
 
     private var header: some View {
