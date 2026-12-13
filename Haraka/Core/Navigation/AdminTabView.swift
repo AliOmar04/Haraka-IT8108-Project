@@ -57,4 +57,6 @@ struct AdminTabView: View {
 #Preview {
     AdminTabView()
         .environment(AppState())
+        .environment(AdminStore())
+        .environment(ExpertStore())
 }

@@ -37,6 +37,9 @@ enum Size {
     /// Height of the weekly calorie chart in the Advisor Hub.
     static let advisorChartHeight: CGFloat = 150
 
+    /// Height of the daily active users chart on the Admin Overview (Feature 15).
+    static let adminChartHeight: CGFloat = 150
+
     /// Minimum hit area for any tappable element. Confirmed (44 × 44).
     static let minTouchTarget: CGFloat = 44
 
