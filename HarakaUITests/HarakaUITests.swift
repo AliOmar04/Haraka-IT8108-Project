@@ -686,6 +686,103 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5), "The profile shows the booked session")
     }
 
+    // MARK: - Admin moderation & expert verification (Feature 15)
+
+    @MainActor
+    func testReviewAndRemoveAReportedPost() throws {
+        signIn(as: "admin")
+        XCTAssertTrue(element("admin.stats").exists)
+
+        element("tab.admin.reports").tap()
+        // The riskiest report is first in the queue; open #2041 (AI risk: High, 5 reporters).
+        element("reports.row.2041").tap()
+        XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
+        element("report.remove").tap()
+
+        // Removing needs a confirmation, because it affects another member.
+        let alert = app.alerts["Remove this post?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Remove"].tap()
+
+        // Back in the queue, the report is gone.
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    @MainActor
+    func testApproveAnExpertApplicationAfterTheChecklist() throws {
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-reem").tap()
+
+        let approve = element("verify.approve")
+        XCTAssertFalse(approve.isEnabled, "Approving needs every check")
+        for check in ["certificateValid", "nameMatchesID", "profileAppropriate"] {
+            turnOn("verify.check.\(check)")
+        }
+        XCTAssertTrue(approve.isEnabled)
+        approve.tap()
+
+        let alert = app.alerts["Application approved"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-reem"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRejectingAnApplicationNeedsANote() throws {
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-omar").tap()
+
+        let reject = element("verify.reject")
+        XCTAssertFalse(reject.isEnabled, "Rejecting needs a note")
+        let note = element("verify.note")
+        note.tap()
+        note.typeText("Please upload a clearer profile photo.")
+        element("verify.keyboardDone").tap() // the keyboard covers the buttons
+        XCTAssertTrue(reject.isEnabled)
+        reject.tap()
+
+        let alert = app.alerts["Application rejected"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-omar"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAnApprovedExpertAppearsInFindAnExpert() throws {
+        // Dana R. is a nutrition advisor who is not verified yet, so members can't find her.
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-dana").tap()
+        for check in ["certificateValid", "nameMatchesID", "profileAppropriate"] {
+            turnOn("verify.check.\(check)")
+        }
+        element("verify.approve").tap()
+        let alert = app.alerts["Application approved"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["OK"].tap()
+
+        // Same app run: switch to a Member and look under Nutrition Advisors.
+        element("tab.admin.settings").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.kind").buttons["Nutrition Advisors"].tap()
+        XCTAssertTrue(element("findExpert.row.expert-dana").waitForExistence(timeout: 5), "The approved expert is now listed")
+    }
+
+    /// Turns a switch on. The identifier is on the row, so look for the switch inside it first.
+    @MainActor
+    private func turnOn(_ identifier: String) {
+        let row = element(identifier)
+        let toggle = row.switches.firstMatch
+        (toggle.exists ? toggle : row).tap()
+    }
+
     // MARK: - Other roles
 
     @MainActor

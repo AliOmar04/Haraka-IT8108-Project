@@ -162,7 +162,7 @@ struct ExpertProfileView: View {
         HStack(spacing: Spacing.cardGap) {
             StatTile(symbol: .schedule, tint: .indigoStrong, label: "Years", value: "\(expert.yearsExperience)")
             StatTile(symbol: .people, tint: .igniteStrong, label: "Clients", value: "\(expert.clientCount)")
-            StatTile(symbol: .price, tint: .success, label: "Per session", value: "\(expert.pricePerSession) BD")
+            StatTile(symbol: .price, tint: .success, label: "Price", value: "\(expert.pricePerSession) BD")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expert.stats")

@@ -16,7 +16,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 12 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 13 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
@@ -26,8 +26,8 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Mohammed Jaffar | F4, F5 ★, F6 | 6 / 8 | 75% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 6 / 9 | 67% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 6 / 8 | 75% | – |
-| Tariq Ahmed Guthyan | F13, F14, F15 | 6 / 9 | 67% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **31 / 44** | **70%** | |
+| Tariq Ahmed Guthyan | F13, F14, F15 | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| **Team** | 15 features | **34 / 44** | **77%** | |
 
 ★ = advanced feature.
 
@@ -98,13 +98,13 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** F12. F11's posts, likes, comments, groups, events and reports are saved in Firestore (the feed and groups are shared by every phone), but photos are stored inside the post until Cloudinary is connected, and "Friends" posts of other phones are hidden until there are real friends (F1). F10's challenges are saved in Firestore per phone with the sample friends (see Firebase below), and its challenge chat button and the group chat tab open a placeholder until F12. F12 needs Firebase for real-time messages. The Workout Summary already saves a "Share to Community feed" choice that F11 turns into a feed post.
 
-### Tariq Ahmed Guthyan: F13, F14, F15 (6 / 9)
+### Tariq Ahmed Guthyan: F13, F14, F15 (9 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 | F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 (sample data; bookings not saved to Firebase or the calendar yet) |
-| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview · 15.2 Review Report · 15.3 Expert Verification | ⬜ 0 / 3 |
+| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 (sample data; reports and applications not saved to Firebase yet) |
 
 **Done (shared foundation, used by every feature):**
 - Xcode project for iOS 26 and the shared `.gitignore`.
@@ -115,11 +115,13 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 - Fixed a flaky UI test: signing in now waits up to 15 seconds for the role picker, because the first launch on a fresh Simulator can be slow.
 - `PillButtonStyle` is now shared, so other buttons can use the pill look.
 
+**Done (F15):** the Admin Overview (platform numbers, daily active users chart, "Action required" list), the report queue and Review Report (AI risk, the reported content, the author's history, Remove with a confirmation, Warn, Dismiss), and Expert Verification (applications queue, submitted documents with a preview, checklist, note to the applicant, Approve and Reject). Approving an expert who has a listing makes them appear in Find an Expert (F14). All on sample data in `AdminStore`, with 16 unit tests and 4 UI tests.
+
 **Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), and the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation). All on sample data in `ExpertStore`, with 14 unit tests and 2 UI tests.
 
 **Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). All on sample data in `CoachStore`, with unit tests (`CoachTests`) and UI tests.
 
-**Left:** F14 and F15, and saving F13's programs and feedback to Firebase. The Train Hub's "Work with a coach or advisor" card already links to a placeholder for 14.1. F13's "Message" button links to F12's chat placeholder, and AI-plan tasks link to F2's 2.2 placeholder.
+**Left:** saving F13, F14 and F15 data to Firebase (F15 can read the `reports` collection that F11 already fills), and the member calendar and the coach's Schedule tab for booked sessions. F13's and F14's "Message" buttons link to F12's chat placeholder, and F13's AI-plan tasks link to F2's 2.2 placeholder.
 
 ## Firebase
 
@@ -217,3 +219,13 @@ The Design Document allows the design to evolve as long as every change is docum
 | Message button (14.2) | Message opens a chat with the expert | Opens the chat placeholder (Feature 12) | Chat is not built yet |
 | Expert profile link (14.2) | Profile opens from the expert in the list | Opened by the expert's name, because the activity host link (Feature 5) only knows the name | Keeps Feature 5's code unchanged; move to an expert id once Firebase stores experts |
 | Expert names and photos (14.1, 14.2) | Real photos | Fictional names and initials instead of photos | No real expert data yet |
+| Report queue (15.2) | Only the Review Report screen is drawn | The Reports tab lists open reports, riskiest first (AI risk, then reporters, then newest), with a switch for high risk only. Review on the Overview opens the same list | The admin needs a way to reach each report |
+| Warn User (15.2) | Warn User sends a warning | Warn User asks for confirmation first. Remove Post keeps its own alert | A warning goes to another member, so it should not happen with one accidental tap |
+| Application queue (15.3) | Only the Expert Verification screen is drawn | The Verify tab lists applications, oldest first. Verify on the Overview opens the same list | The admin needs a way to reach each application |
+| Approve and Reject rules (15.3) | Approve and Reject are always shown | Approve stays disabled until all three checks are on. Reject stays disabled until there is a note | The checklist is there to be used, and an applicant who is rejected must be told what to fix |
+| Document View (15.3) | View opens each document | View opens an in-app preview sheet with the file name and details. The sample documents have no real file behind them yet | Real files need storage, which comes with Firebase |
+| Verified badge for experts (15.3, 14.1) | Approve gives the verified badge | Approving an application that belongs to a listed expert shows them in Find an Expert; rejecting hides them | Connects F15 to F14 while both use sample data |
+| Overview numbers (15.1) | Fixed numbers in the mockup | Open reports and pending experts are counted from the queues and change as the admin works. Active users, new this week and the weekly chart are sample numbers | The counts stay true to the lists |
+| Flagged groups (15.1) | "2 groups flagged" with an arrow | The arrow opens a read-only list of flagged groups | Group moderation belongs to the Community feature; the admin can already see what was flagged |
+| Reports source (15.2) | Reports from members | Sample reports. F11 already saves member reports in the `reports` collection; reading them is the next step | Keeps F15 independent of the database for now |
+| Expert price tile (14.2) | Price shown as a stat | The tile is labelled "Price" instead of "Per session" | "Per session" wrapped to two lines and pushed the number out of line with the other tiles |
