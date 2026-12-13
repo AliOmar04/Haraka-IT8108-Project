@@ -30,6 +30,25 @@ struct ExpertSearchTests {
         #expect(store.expert(id: "expert-dana") == nil)
     }
 
+    @Test func anAdminDecisionShowsOrHidesAnExpert() async {
+        let store = await loadedStore()
+        #expect(store.expert(id: "expert-dana") == nil)
+        #expect(store.allExperts.count == 6)
+
+        // Approved in Feature 15: Dana now appears under Nutrition Advisors.
+        store.setVerified("expert-dana", true)
+        #expect(store.experts.count == 6)
+        #expect(store.experts(of: .nutritionAdvisor, matching: "", filters: []).map(\.id).contains("expert-dana"))
+
+        // Rejected later: she is hidden again.
+        store.setVerified("expert-dana", false)
+        #expect(store.expert(id: "expert-dana") == nil)
+
+        // An unknown id changes nothing.
+        store.setVerified("expert-unknown", true)
+        #expect(store.experts.count == 5)
+    }
+
     @Test func kindSwitchShowsOnlyThatKind() async {
         let store = await loadedStore()
 

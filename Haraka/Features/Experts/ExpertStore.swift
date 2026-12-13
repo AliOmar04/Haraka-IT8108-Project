@@ -20,8 +20,10 @@ struct TimeSlot: Identifiable, Hashable {
 /// Created once in `HarakaApp` and injected with `.environment(_:)`.
 @Observable
 final class ExpertStore {
-    /// Verified experts only, in sample-data order.
-    private(set) var experts: [Expert] = []
+    /// Every expert, verified or not. An admin decision (Feature 15) can change who is verified.
+    private(set) var allExperts: [Expert] = []
+    /// Verified experts only, in sample-data order. These are the experts members can find and book.
+    var experts: [Expert] { allExperts.filter(\.isVerified) }
     /// Bookings the member has made this session, earliest first.
     private(set) var bookings: [Booking] = []
     private(set) var hasLoaded = false
@@ -49,12 +51,18 @@ final class ExpertStore {
     /// Loads the experts from the service. Safe to call again to retry after a failure.
     func load() async {
         do {
-            experts = try await service.experts().filter(\.isVerified)
+            allExperts = try await service.experts()
             didFailToLoad = false
         } catch {
             didFailToLoad = true
         }
         hasLoaded = true
+    }
+
+    /// Shows or hides an expert after an Admin approves or rejects their application (Feature 15).
+    func setVerified(_ id: Expert.ID, _ isVerified: Bool) {
+        guard let index = allExperts.firstIndex(where: { $0.id == id }) else { return }
+        allExperts[index].isVerified = isVerified
     }
 
     // MARK: Lookups
