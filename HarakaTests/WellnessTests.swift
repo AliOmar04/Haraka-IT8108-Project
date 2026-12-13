@@ -118,6 +118,54 @@ struct WellnessMathTests {
         #expect(String(localized: tip.message).contains("7 points"))
     }
 
+    // Sprint 2 testing found tips that said "0 steps", "0 g of protein" or "0 minutes" when that
+    // part of the weakest pillar was already done.
+
+    @Test func moveTipSuggestsAWorkoutWhenTheStepsAreDone() {
+        var day = Fixture.perfectDay
+        day.activeMinutes = 0
+
+        let tip = WellnessMath.tip(for: day)
+        let message = String(localized: tip.message)
+
+        #expect(tip.pillar == .move)
+        #expect(!message.contains(" 0 "))
+        #expect(message.contains("15-minute workout"))
+    }
+
+    @Test func eatTipSuggestsWaterWhenTheProteinIsDone() {
+        var day = Fixture.perfectDay
+        day.waterGlasses = 0
+
+        let tip = WellnessMath.tip(for: day)
+        let message = String(localized: tip.message)
+
+        #expect(tip.pillar == .eat)
+        #expect(!message.contains(" 0 "))
+        #expect(message.contains("2 more glasses of water"))
+    }
+
+    @Test func eatTipTalksAboutCaloriesWhenProteinAndWaterAreDone() {
+        var day = Fixture.perfectDay
+        day.caloriesEaten = 0
+
+        let message = String(localized: WellnessMath.tip(for: day).message)
+
+        #expect(message.contains("Log your meals"))
+    }
+
+    @Test func mindTipTalksAboutMoodWhenTheMindfulMinutesAreDone() {
+        var day = Fixture.perfectDay
+        day.mood = .awful
+
+        let tip = WellnessMath.tip(for: day)
+        let message = String(localized: tip.message)
+
+        #expect(tip.pillar == .mind)
+        #expect(!message.contains(" 0 "))
+        #expect(message.contains("mood"))
+    }
+
     @Test func greetingFollowsTheTimeOfDay() {
         let calendar = Calendar.current
         func at(_ hour: Int) -> Date {
@@ -184,6 +232,27 @@ struct QuickLogParserTests {
     @Test func numbersStuckToTheirUnitAreRead() {
         #expect(QuickLogParser.parse("slept 7.5hrs") == .sleep(minutes: 450))
         #expect(QuickLogParser.parse("I drank 2 glasses.") == .water(glasses: 2))
+    }
+
+    // Sentences that Sprint 2 testing found were read wrongly.
+    @Test(arguments: [
+        ("slept 7h30", QuickLogEntry.Kind.sleep(minutes: 450)),
+        ("slept 7:30", .sleep(minutes: 450)),
+        ("slept 7 hours 30", .sleep(minutes: 450)),
+        ("slept 8 hours last night after 2 coffees", .sleep(minutes: 480)),
+        ("my sleep was bad", .mood(.low)),
+        ("had a really good walk", .mood(.good)),
+    ])
+    func sprint2Findings(_ text: String, _ expected: QuickLogEntry.Kind) {
+        #expect(QuickLogParser.parse(text) == expected)
+    }
+
+    @Test func aWalkInKilometresIsTurnedIntoMinutes() {
+        guard case .walk(_, let minutes, _) = QuickLogParser.parse("walked 2 km") else {
+            Issue.record("Expected a walk")
+            return
+        }
+        #expect(minutes == 24, "About 12 minutes per kilometre")
     }
 
     @Test(arguments: ["", "hello", "slept well", "500 glasses", "steps"])
