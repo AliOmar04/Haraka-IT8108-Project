@@ -31,7 +31,10 @@ import SwiftUI
             _appState = State(initialValue: AppState(session: FirebaseSessionService()))
             // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
             _groupActivityStore = State(initialValue: GroupActivityStore(
-                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() })
+                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() }),
+                // The live session shares positions through the database, and uses the phone's GPS.
+                liveService: FirestoreLiveSessionService(memberID: { DeviceMemberID.current() }),
+                positionSource: GPSPositionSource()
             ))
             // The feed and the groups are shared by every phone.
             _communityStore = State(initialValue: CommunityStore(
