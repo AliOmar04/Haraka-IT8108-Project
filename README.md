@@ -39,6 +39,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Liquid Glass tab bar, dark mode, iPad support and adaptive layouts (`AdaptiveColumns`, `CardGrid`), `StatTile`, `SecondaryButton` | Mohammed | ✅ Done |
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
+| Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)); screens still have to use it | Mohammed | 🟡 Service done, not used by any screen yet |
 | Firestore security rules (the test rules expire on 15 Feb 2027) | Mohammed | ⬜ Not started |
 | Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
@@ -140,6 +141,17 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
 - **Rules:** the database is in test mode, which lets anyone with the project read and write. The date in the rule was moved to **15 Feb 2027**. The rules are kept in `firestore.rules`, and the console must match that file. Real rules come when sign-in (F1) exists. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine to commit: it only says which project to talk to. What protects the data is the Firestore rules, not hiding this file.
+
+## Cloudinary
+
+Photos and videos are stored in Cloudinary (the brief asks for it). The shared service is ready; the screens that upload (for example F11 post photos, F7 meal scans, F13 form videos) still have to call it.
+
+- **No package.** The app sends one `multipart/form-data` request with `URLSession`, so Cloudinary adds no outside library. Firebase is still the only one.
+- **Account:** cloud name `k1nv5uaw`, folder `haraka`. The upload preset is **`haraka_unsigned`** (Unsigned, no overwrite). Both names are in `CloudinaryConfig.haraka`. They are not secret: an unsigned preset needs no key.
+- **Never put the API secret in the app or in git.** Anyone can read it out of an iOS app. If the team ever needs to delete or transform files from the server, that needs a backend, which this project does not have.
+- **How a screen uses it:** `let uploads = MediaUploads.makeService()`, then `try await uploads.upload(data, kind: .image, filename: "meal.jpg")`. It returns an `UploadedMedia` with the `https` address to save in Firestore. Photos are limited to 10 MB and videos to 100 MB, and errors are `MediaUploadError`.
+- **Sample data:** with `-sampleData` (UI tests) the service is `MockMediaUploadService`, which returns a made-up address and sends nothing. `CloudinaryMediaUploadService` is the real one.
+- **Tests:** `MediaUploadTests` covers the request, the form body, reading the server's answer, the size rules and the mock. The real preset was also checked by uploading a one-pixel test image.
 
 ## Design decisions
 
