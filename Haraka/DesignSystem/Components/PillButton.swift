@@ -92,23 +92,54 @@ struct PillButtonStyle: ButtonStyle {
 /// row stays on screen, like "+ Add" in Quick Log's Log again list.
 ///
 ///     ConfirmPillButton("+ Add", confirmedTitle: "Added") { log() }
+///
+/// When the action can fail or takes time (a nudge that is sent to a server), pass `isConfirmed`
+/// yourself and set it to true only once the action worked. The pill then just shows that state
+/// and stays confirmed until you reset it.
 struct ConfirmPillButton: View {
     private let title: LocalizedStringKey
     private let confirmedTitle: LocalizedStringKey
+    private let style: PillButton.Style
+    private let external: Binding<Bool>?
     private let action: () -> Void
 
-    @State private var isConfirmed = false
+    @State private var ownConfirmed = false
 
-    init(_ title: LocalizedStringKey, confirmedTitle: LocalizedStringKey, action: @escaping () -> Void) {
+    /// Confirms itself right after the tap, then resets after a moment.
+    init(
+        _ title: LocalizedStringKey,
+        confirmedTitle: LocalizedStringKey,
+        style: PillButton.Style = .emphasized,
+        action: @escaping () -> Void
+    ) {
         self.title = title
         self.confirmedTitle = confirmedTitle
+        self.style = style
+        self.external = nil
         self.action = action
     }
+
+    /// Shows the confirmed state only while `isConfirmed` is true (the caller decides when).
+    init(
+        _ title: LocalizedStringKey,
+        confirmedTitle: LocalizedStringKey,
+        style: PillButton.Style = .emphasized,
+        isConfirmed: Binding<Bool>,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.confirmedTitle = confirmedTitle
+        self.style = style
+        self.external = isConfirmed
+        self.action = action
+    }
+
+    private var isConfirmed: Bool { external?.wrappedValue ?? ownConfirmed }
 
     var body: some View {
         Button {
             action()
-            isConfirmed = true
+            if external == nil { ownConfirmed = true }
         } label: {
             HStack(spacing: Spacing.xSmall) {
                 if isConfirmed {
@@ -118,16 +149,16 @@ struct ConfirmPillButton: View {
             }
             .contentTransition(.interpolate)
         }
-        .buttonStyle(PillButtonStyle(style: isConfirmed ? .success : .emphasized))
+        .buttonStyle(PillButtonStyle(style: isConfirmed ? .success : style))
         .harakaAnimation(Motion.celebrate, value: isConfirmed)
         .sensoryFeedback(.success, trigger: isConfirmed) { _, confirmed in confirmed }
         // VoiceOver says "Added" after the tap, because the pill's text changes.
         .accessibilityValue(isConfirmed ? Text(confirmedTitle) : Text(verbatim: ""))
-        // Goes back to its normal look after a moment, so it can be used again.
-        .task(id: isConfirmed) {
-            guard isConfirmed else { return }
+        // A pill that confirms itself goes back to normal after a moment, so it can be used again.
+        .task(id: ownConfirmed) {
+            guard ownConfirmed else { return }
             try? await Task.sleep(for: .seconds(1.6))
-            isConfirmed = false
+            ownConfirmed = false
         }
     }
 }
