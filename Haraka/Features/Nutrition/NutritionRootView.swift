@@ -188,11 +188,15 @@ private struct NutritionDiaryView: View {
             VStack {
                 Text(totals.calories, format: .number.precision(.fractionLength(0)))
                     .font(.haraka.headline.monospacedDigit())
+                    // Odometer: the calories roll to the new total.
+                    .contentTransition(.numericText())
                     .accessibilityIdentifier("nutrition.calories")
                 Text("kcal").font(.haraka.caption)
             }
         }
         .frame(width: Size.calorieRing, height: Size.calorieRing)
+        // The ring fills smoothly and the number rolls when a meal is added or removed.
+        .harakaAnimation(Motion.standard, value: totals.calories)
     }
 
     private func macroBars(_ totals: NutritionValues) -> some View {
@@ -210,6 +214,7 @@ private struct NutritionDiaryView: View {
             Text("\(amount, format: .number.precision(.fractionLength(0...1))) / \(target, format: .number) g")
         }
         .tint(.igniteStrong)
+        .harakaAnimation(Motion.standard, value: amount)
     }
 
     private func mealGroup(_ slot: NutritionMealSlot) -> some View {
