@@ -28,6 +28,7 @@ private struct NutritionDiaryView: View {
     @State private var slotToSave: NutritionMealSlot?
     @State private var mealName = ""
     @State private var confirmation: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum LoggingRoute: Identifiable {
         case search(NutritionMealSlot), scan(NutritionMealSlot), custom(NutritionMealSlot)
@@ -234,11 +235,15 @@ private struct NutritionDiaryView: View {
                                 .foregroundStyle(.textSecondary)
                         }
                         Spacer()
-                        Button(role: .destructive) { store.remove(entry) } label: {
+                        Button(role: .destructive) {
+                            // The row folds away and the list closes the gap.
+                            withAnimation(reduceMotion ? nil : Motion.standard) { store.remove(entry) }
+                        } label: {
                             Image(symbol: .delete).frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
                         }
                         .accessibilityLabel("Remove \(entry.serving.food.name)")
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
                 }
                 if !mealEntries.isEmpty {
                     PillButton("Save as Meal") {
