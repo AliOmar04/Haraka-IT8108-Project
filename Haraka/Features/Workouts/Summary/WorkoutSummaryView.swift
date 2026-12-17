@@ -42,8 +42,7 @@ struct WorkoutSummaryView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Save Workout", action: save)
-                .disabled(isSaving)
+            PrimaryButton("Save Workout", isLoading: isSaving, action: save)
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.vertical, Spacing.small)
