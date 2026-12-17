@@ -7,8 +7,12 @@ enum BookingError: Error, Equatable {
     case slotUnavailable
     /// The expert doesn't offer that kind of session.
     case modeNotOffered
-    /// The member already has the most upcoming sessions allowed at once (`ExpertStore.maxUpcomingBookings`).
-    case limitReached
+    /// The member already has two upcoming sessions with this expert (`ExpertStore.maxSessionsPerExpert`).
+    case expertLimitReached
+    /// The member already has upcoming sessions with two other experts (`ExpertStore.maxExperts`).
+    case tooManyExperts
+    /// A second session with the same expert must be the hour right before or right after the first.
+    case notBackToBack
     /// The session has already started, so it can no longer be cancelled.
     case alreadyStarted
 }
@@ -37,9 +41,13 @@ final class ExpertStore {
     static let bookableHours = 8...20
     /// Days shown on the date strip, starting today.
     static let dayCount = 7
-    /// The most upcoming sessions a member can hold at once. Enough to plan a busy week with
-    /// a coach and an advisor, but it stops one member from blocking many experts' time.
-    static let maxUpcomingBookings = 5
+    /// Upcoming sessions with one expert: two, and they must be back to back (for example 4 PM and 5 PM).
+    static let maxSessionsPerExpert = 2
+    /// Different experts a member can have upcoming sessions with at the same time.
+    static let maxExperts = 2
+    /// The most upcoming sessions a member can hold at once (two experts, two hours each). It stops
+    /// one member from blocking many experts' time.
+    static let maxUpcomingBookings = maxSessionsPerExpert * maxExperts
 
     @ObservationIgnored private let service: any ExpertService
     @ObservationIgnored private let now: () -> Date
@@ -99,9 +107,25 @@ final class ExpertStore {
         upcomingBookings.filter { $0.expertID == expertID }
     }
 
-    /// True when the member can't book another session until one is cancelled or has taken place.
-    var hasReachedBookingLimit: Bool {
-        upcomingBookings.count >= Self.maxUpcomingBookings
+    /// Why the member can't book `expert` at all right now, or nil when they can. This does not look at
+    /// a particular hour: see `restriction(for:at:)` for the back-to-back rule.
+    func blockingReason(for expert: Expert) -> BookingError? {
+        let mine = upcomingBookings(for: expert.id)
+        if mine.count >= Self.maxSessionsPerExpert { return .expertLimitReached }
+        let otherExperts = Set(upcomingBookings.map(\.expertID)).subtracting([expert.id])
+        if mine.isEmpty && otherExperts.count >= Self.maxExperts { return .tooManyExperts }
+        return nil
+    }
+
+    /// Why the member can't book `expert` at `start`, or nil when the booking rules allow it.
+    /// A second hour with the same expert has to be right before or right after the first one.
+    func restriction(for expert: Expert, at start: Date) -> BookingError? {
+        if let reason = blockingReason(for: expert) { return reason }
+        guard let first = upcomingBookings(for: expert.id).first else { return nil }
+        // An hour that is already booked is reported as unavailable, not as "not back to back".
+        guard first.start != start else { return nil }
+        let gap = abs(start.timeIntervalSince(first.start))
+        return gap == TimeInterval(first.minutes * 60) ? nil : .notBackToBack
     }
 
     // MARK: Find an Expert (14.1)
@@ -130,8 +154,9 @@ final class ExpertStore {
     }
 
     /// Every bookable hour on `day` for this expert. A slot is unavailable when it is in the past,
-    /// the expert is busy at that hour, or the member already has a session then (with any expert,
-    /// because nobody can attend two sessions at once).
+    /// the expert is busy at that hour, the member already has a session then (with any expert,
+    /// because nobody can attend two sessions at once), or the booking rules don't allow it
+    /// (two hours in a row per expert, two experts at a time).
     func timeSlots(for expert: Expert, on day: Date) -> [TimeSlot] {
         let dayStart = calendar.startOfDay(for: day)
         let current = now()
@@ -139,11 +164,12 @@ final class ExpertStore {
             guard let start = calendar.date(byAdding: .hour, value: hour, to: dayStart) else { return nil }
             let isBusy = expert.busyHours.contains(hour)
                 || bookings.contains { $0.start == start }
-            return TimeSlot(start: start, isAvailable: start > current && !isBusy)
+            let isAllowed = restriction(for: expert, at: start) == nil
+            return TimeSlot(start: start, isAvailable: start > current && !isBusy && isAllowed)
         }
     }
 
-    /// Books one session. Throws if the member is at the booking limit, the slot is no longer free,
+    /// Books one session. Throws if the booking rules don't allow it, the slot is no longer free,
     /// or the session type isn't offered.
     @discardableResult
     func book(
@@ -152,7 +178,7 @@ final class ExpertStore {
         mode: CoachSession.Mode,
         note: String
     ) async throws -> Booking {
-        guard !hasReachedBookingLimit else { throw BookingError.limitReached }
+        if let reason = restriction(for: expert, at: start) { throw reason }
         guard expert.modes.contains(mode) else { throw BookingError.modeNotOffered }
         let slot = timeSlots(for: expert, on: start).first { $0.start == start }
         guard let slot, slot.isAvailable else { throw BookingError.slotUnavailable }
