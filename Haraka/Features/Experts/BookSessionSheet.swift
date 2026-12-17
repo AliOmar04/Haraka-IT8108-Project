@@ -31,7 +31,13 @@ struct BookSessionSheet: View {
     }
 
     private var canConfirm: Bool {
-        start != nil && !isSaving && !isBooked
+        start != nil && !isSaving && !isBooked && !isAtLimit
+    }
+
+    /// The member already holds the most upcoming sessions allowed. Once this booking is saved the
+    /// limit may be reached too, but then the button is showing "Booked", so it doesn't count.
+    private var isAtLimit: Bool {
+        store.hasReachedBookingLimit && !isBooked
     }
 
     var body: some View {
@@ -44,6 +50,9 @@ struct BookSessionSheet: View {
                     dateStrip
                     timeGrid
                     noteField
+                    if isAtLimit {
+                        limitNote
+                    }
                     summary
                 }
                 .screenMargins()
@@ -61,8 +70,8 @@ struct BookSessionSheet: View {
             .safeAreaBar(edge: .bottom) {
                 PrimaryButton("Confirm Booking", isLoading: isSaving, isSuccess: isBooked, successTitle: "Booked") { confirm() }
                     // The button shows its own spinner and "Booked" state, so it is only greyed out
-                    // while no time is chosen.
-                    .disabled(start == nil)
+                    // while no time is chosen or the member is at the booking limit.
+                    .disabled(start == nil || isAtLimit)
                     .frame(maxWidth: Size.controlMaxWidth)
                     .screenMargins()
                     .padding(.top, Spacing.small)
@@ -72,9 +81,14 @@ struct BookSessionSheet: View {
             .alert("Couldn't book this session", isPresented: $didFail) {
                 Button("OK") {}
             } message: {
-                Text(failure == .modeNotOffered
-                     ? "This expert doesn't offer that session type."
-                     : "This time is no longer available. Please choose another.")
+                switch failure {
+                case .modeNotOffered:
+                    Text("This expert doesn't offer that session type.")
+                case .limitReached:
+                    Text("You already have \(ExpertStore.maxUpcomingBookings) upcoming sessions. Cancel one to book another.")
+                default:
+                    Text("This time is no longer available. Please choose another.")
+                }
             }
         }
     }
@@ -161,6 +175,23 @@ struct BookSessionSheet: View {
                 }
                 .accessibilityIdentifier("book.note")
         }
+    }
+
+    /// Explains why Confirm is unavailable before the member tries it.
+    private var limitNote: some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            Image(symbol: .schedule)
+                .foregroundStyle(.igniteStrong)
+                .accessibilityHidden(true)
+            Text("You have \(ExpertStore.maxUpcomingBookings) upcoming sessions, the most you can book at once. Cancel one in Find an Expert to book another.")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.cardPadding)
+        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("book.limit")
     }
 
     private var summary: some View {
