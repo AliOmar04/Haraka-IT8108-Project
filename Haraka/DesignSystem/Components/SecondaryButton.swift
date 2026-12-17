@@ -41,6 +41,7 @@ private struct SecondaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(.capsule)
+            .harakaPressFeedback(isPressed: configuration.isPressed)
     }
 }
 

@@ -47,6 +47,7 @@ struct PillButtonStyle: ButtonStyle {
             // Expand the hit area to the minimum touch target without changing the visual.
             .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
             .contentShape(.rect)
+            .harakaPressFeedback(isPressed: configuration.isPressed)
     }
 
     private var foreground: Color {

@@ -140,7 +140,8 @@ struct QuickLogSheet: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        // The tile shrinks and springs back with a light tap, so every log feels acknowledged.
+        .buttonStyle(HarakaPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("quickLog.tile.\(id)")
     }

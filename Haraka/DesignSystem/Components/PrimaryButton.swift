@@ -60,6 +60,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
             // Soft Ignite-tinted glow, as in the mockups.
             .shadow(color: .igniteStrong.opacity(isEnabled ? 0.3 : 0), radius: 10, y: 4)
             .opacity(configuration.isPressed ? 0.85 : 1)
+            .harakaPressFeedback(isPressed: configuration.isPressed)
             // Disabled appearance is not specified in the Design Document — VERIFY in Figma.
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(.capsule)

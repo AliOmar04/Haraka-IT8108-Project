@@ -31,3 +31,35 @@ extension View {
         modifier(HarakaAnimation(animation: animation, value: value))
     }
 }
+
+// MARK: Press feedback
+
+/// Makes a pressed control shrink a little and spring back, with a light tap you can feel
+/// (a haptic). The shrink is skipped when Reduce Motion is on; the haptic follows the iOS
+/// "System Haptics" setting by itself.
+private struct HarakaPressFeedback: ViewModifier {
+    let isPressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.45), value: isPressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed }
+    }
+}
+
+extension View {
+    /// Shrink-and-spring plus a light tap while `isPressed` is true. Use inside a `ButtonStyle`.
+    func harakaPressFeedback(isPressed: Bool) -> some View {
+        modifier(HarakaPressFeedback(isPressed: isPressed))
+    }
+}
+
+/// A plain button look (no extra styling) that still gives press feedback, for tiles and cards
+/// that are buttons.
+struct HarakaPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.harakaPressFeedback(isPressed: configuration.isPressed)
+    }
+}
