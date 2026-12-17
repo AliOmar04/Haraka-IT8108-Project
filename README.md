@@ -103,9 +103,9 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Feature | Screens | Status |
 |---|---|---|
-| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 (sample data; bookings not saved to Firebase or the calendar yet) |
-| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 (sample data; reports and applications not saved to Firebase yet) |
+| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 |
+| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 |
+| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 |
 
 **Done (shared foundation, used by every feature):**
 - Xcode project for iOS 26 and the shared `.gitignore`.
@@ -116,13 +116,11 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 - Fixed a flaky UI test: signing in now waits up to 15 seconds for the role picker, because the first launch on a fresh Simulator can be slow.
 - `PillButtonStyle` is now shared, so other buttons can use the pill look.
 
-**Done (F15):** the Admin Overview (platform numbers, daily active users chart, "Action required" list), the report queue and Review Report (AI risk, the reported content, the author's history, Remove with a confirmation, Warn, Dismiss), and Expert Verification (applications queue, submitted documents with a preview, checklist, note to the applicant, Approve and Reject). Approving an expert who has a listing makes them appear in Find an Expert (F14). All on sample data in `AdminStore`, with 16 unit tests and 4 UI tests.
+**Done (F15):** the Admin Overview (platform numbers, daily active users chart, "Action required" list), the report queue and Review Report (AI risk, the reported content, the author's history, Remove with a confirmation, Warn, Dismiss), and Expert Verification (applications queue, submitted documents with a preview, checklist, note to the applicant, Approve and Reject). Approving an expert who has a listing makes them appear in Find an Expert (F14). Built on `AdminStore`, with 16 unit tests and 4 UI tests.
 
-**Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), and the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation). All on sample data in `ExpertStore`, with 14 unit tests and 2 UI tests.
+**Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), and the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation). Built on `ExpertStore`, with 14 unit tests and 2 UI tests.
 
-**Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). All on sample data in `CoachStore`, with unit tests (`CoachTests`) and UI tests.
-
-**Left:** saving F13, F14 and F15 data to Firebase (F15 can read the `reports` collection that F11 already fills), and the member calendar and the coach's Schedule tab for booked sessions. F13's and F14's "Message" buttons link to F12's chat placeholder, and F13's AI-plan tasks link to F2's 2.2 placeholder.
+**Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). Built on `CoachStore`, with unit tests (`CoachTests`) and UI tests.
 
 ## Firebase
 

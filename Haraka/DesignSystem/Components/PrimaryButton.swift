@@ -112,8 +112,14 @@ private struct PrimaryButtonStyle: ButtonStyle {
 }
 
 #Preview("PrimaryButton — RTL, AX5") {
-    PrimaryButton("Start Workout", symbol: .play) {}
-        .padding(Spacing.screenMargin)
-        .environment(\.layoutDirection, .rightToLeft)
-        .dynamicTypeSize(.accessibility5)
+    // The loading and done states must still fit at the largest text size.
+    VStack(spacing: Spacing.cardGap) {
+        PrimaryButton("Start Workout", symbol: .play) {}
+        PrimaryButton("Confirm Booking", isLoading: true) {}
+        PrimaryButton("Confirm Booking", isSuccess: true, successTitle: "Booked") {}
+        SecondaryButton("Warn User", isSuccess: true, successTitle: "Warned") {}
+    }
+    .padding(Spacing.screenMargin)
+    .environment(\.layoutDirection, .rightToLeft)
+    .dynamicTypeSize(.accessibility5)
 }
