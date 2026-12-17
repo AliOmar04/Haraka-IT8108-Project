@@ -63,3 +63,32 @@ struct HarakaPressStyle: ButtonStyle {
         configuration.label.harakaPressFeedback(isPressed: configuration.isPressed)
     }
 }
+
+// MARK: Success pulse
+
+/// A quick, springy swell that plays once when `trigger` becomes true (a button saying "Done").
+/// Skipped when Reduce Motion is on.
+private struct SuccessPulse: ViewModifier {
+    let trigger: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.keyframeAnimator(initialValue: 1.0, trigger: trigger) { view, scale in
+                view.scaleEffect(scale)
+            } keyframes: { _ in
+                SpringKeyframe(trigger ? 1.05 : 1.0, duration: 0.18, spring: .snappy)
+                SpringKeyframe(1.0, duration: 0.35, spring: .bouncy)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Swells once, with a spring, when `trigger` changes. Use on a button that just succeeded.
+    func harakaSuccessPulse(trigger: Bool) -> some View {
+        modifier(SuccessPulse(trigger: trigger))
+    }
+}
