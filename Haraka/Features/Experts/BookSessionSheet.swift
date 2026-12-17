@@ -34,10 +34,19 @@ struct BookSessionSheet: View {
         start != nil && !isSaving && !isBooked && !isAtLimit
     }
 
-    /// The member already holds the most upcoming sessions allowed. Once this booking is saved the
-    /// limit may be reached too, but then the button is showing "Booked", so it doesn't count.
-    private var isAtLimit: Bool {
-        store.hasReachedBookingLimit && !isBooked
+    /// Why this expert can't be booked at all right now (two hours already booked with them, or two
+    /// other experts already booked). Once this booking is saved the rules may start to apply, but then
+    /// the button is showing "Booked", so it doesn't count.
+    private var blockReason: BookingError? {
+        isBooked ? nil : store.blockingReason(for: expert)
+    }
+
+    private var isAtLimit: Bool { blockReason != nil }
+
+    /// The one session the member already has with this expert, when a second hour can still be added.
+    private var firstSession: Booking? {
+        guard !isBooked, !isAtLimit else { return nil }
+        return store.upcomingBookings(for: expert.id).first
     }
 
     var body: some View {
@@ -52,6 +61,8 @@ struct BookSessionSheet: View {
                     noteField
                     if isAtLimit {
                         limitNote
+                    } else if let firstSession {
+                        backToBackNote(firstSession)
                     }
                     summary
                 }
@@ -84,8 +95,12 @@ struct BookSessionSheet: View {
                 switch failure {
                 case .modeNotOffered:
                     Text("This expert doesn't offer that session type.")
-                case .limitReached:
-                    Text("You already have \(ExpertStore.maxUpcomingBookings) upcoming sessions. Cancel one to book another.")
+                case .expertLimitReached:
+                    Text("You already have \(ExpertStore.maxSessionsPerExpert) sessions with \(expert.name). Cancel one to book another.")
+                case .tooManyExperts:
+                    Text("You already have sessions with \(ExpertStore.maxExperts) other experts. Cancel one to book \(expert.name).")
+                case .notBackToBack:
+                    Text("A second session with \(expert.name) must be the hour right before or after the first.")
                 default:
                     Text("This time is no longer available. Please choose another.")
                 }
@@ -183,7 +198,9 @@ struct BookSessionSheet: View {
             Image(symbol: .schedule)
                 .foregroundStyle(.igniteStrong)
                 .accessibilityHidden(true)
-            Text("You have \(ExpertStore.maxUpcomingBookings) upcoming sessions, the most you can book at once. Cancel one in Find an Expert to book another.")
+            Text(blockReason == .expertLimitReached
+                ? "You already have \(ExpertStore.maxSessionsPerExpert) sessions with \(expert.name), the most for one expert. Cancel one in Find an Expert to book another."
+                : "You already have sessions with \(ExpertStore.maxExperts) other experts, the most at once. Cancel one in Find an Expert to book \(expert.name).")
                 .font(.haraka.subheadline)
                 .foregroundStyle(.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -192,6 +209,23 @@ struct BookSessionSheet: View {
         .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("book.limit")
+    }
+
+    /// Explains why only the hours next to the first session can be chosen.
+    private func backToBackNote(_ first: Booking) -> some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            Image(symbol: .schedule)
+                .foregroundStyle(.igniteStrong)
+                .accessibilityHidden(true)
+            Text("You can book \(ExpertStore.maxSessionsPerExpert) hours in a row. Your second hour with \(expert.name) must be right before or after \(first.start.formatted(date: .abbreviated, time: .shortened)).")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.cardPadding)
+        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("book.backToBack")
     }
 
     private var summary: some View {
