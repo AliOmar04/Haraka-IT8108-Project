@@ -67,6 +67,8 @@ struct ActivityDetailsView: View {
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
             joinControl(activity)
+                .harakaAnimation(Motion.celebrate, value: store.isJoined(activity))
+                .sensoryFeedback(.success, trigger: store.isJoined(activity)) { _, joined in joined }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.top, Spacing.small)
@@ -206,6 +208,7 @@ struct ActivityDetailsView: View {
                 .disabled(isWorking)
                 .accessibilityIdentifier("activity.leave")
             }
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
         } else if activity.isFull {
             PrimaryButton("Activity Full") {}
                 .disabled(true)
@@ -215,6 +218,7 @@ struct ActivityDetailsView: View {
                 run { try await store.join(activity) }
             }
             .disabled(isWorking)
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
             .accessibilityIdentifier("activity.joinActivity")
         }
     }
