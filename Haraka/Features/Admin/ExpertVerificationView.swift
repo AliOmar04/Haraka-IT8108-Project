@@ -15,11 +15,15 @@ struct ExpertVerificationView: View {
     @State private var checks: Set<VerificationCheck> = []
     @State private var note = ""
     @State private var viewing: SubmittedDocument?
-    @State private var isSaving = false
-    /// The "it worked" card shown after a decision, which then closes this screen.
-    @State private var completion: CompletionMessage?
+    /// The decision being saved right now (its button shows a spinner).
+    @State private var deciding: Outcome?
+    /// The decision that was saved. Its button turns into a green "Approved" or "Rejected" in place,
+    /// then this screen closes.
+    @State private var outcome: Outcome?
     @State private var didFail = false
     @FocusState private var isNoteFocused: Bool
+
+    private enum Outcome { case approved, rejected }
 
     var body: some View {
         if let application = store.application(id: applicationID) {
@@ -67,8 +71,6 @@ struct ExpertVerificationView: View {
         .sheet(item: $viewing) { document in
             DocumentPreviewSheet(document: document, applicantName: application.name)
         }
-        // A short animated confirmation instead of an alert you have to dismiss; it closes the screen.
-        .harakaCompletion($completion) { dismiss() }
         .alert("Couldn't save your decision", isPresented: $didFail) {
             Button("OK") {}
         } message: {
@@ -151,16 +153,40 @@ struct ExpertVerificationView: View {
 
     private func decisionButtons(for application: ExpertApplication) -> some View {
         HStack(spacing: Spacing.cardGap) {
-            Button("Reject") { decide(approved: false, for: application) }
-                .buttonStyle(OutlineButtonStyle())
-                .disabled(!VerificationRules.canReject(note: note) || isSaving)
-                .accessibilityIdentifier("verify.reject")
+            Button { decide(.rejected, for: application) } label: {
+                HStack(spacing: Spacing.small) {
+                    if deciding == .rejected {
+                        ProgressView()
+                    } else if outcome == .rejected {
+                        SuccessCheckmark(tint: .textPrimary, size: 22)
+                    }
+                    Text(outcome == .rejected ? "Rejected" : "Reject")
+                }
+                .contentTransition(.interpolate)
+                .harakaAnimation(Motion.celebrate, value: outcome)
+            }
+            .buttonStyle(OutlineButtonStyle())
+            .harakaSuccessPulse(trigger: outcome == .rejected)
+            .sensoryFeedback(.success, trigger: outcome) { _, new in new == .rejected }
+            .disabled(!VerificationRules.canReject(note: note))
+            // The button that was not chosen fades, so the chosen one stands out.
+            .opacity(outcome == .approved ? 0.35 : 1)
+            .allowsHitTesting(deciding == nil && outcome == nil)
+            .accessibilityIdentifier("verify.reject")
 
-            PrimaryButton("Approve") { decide(approved: true, for: application) }
-                .disabled(!VerificationRules.canApprove(checks: checks) || isSaving)
+            PrimaryButton(
+                "Approve",
+                isLoading: deciding == .approved,
+                isSuccess: outcome == .approved,
+                successTitle: "Approved"
+            ) { decide(.approved, for: application) }
+                .disabled(!VerificationRules.canApprove(checks: checks))
+                .opacity(outcome == .rejected ? 0.35 : 1)
+                .allowsHitTesting(deciding == nil && outcome == nil)
                 .accessibilityIdentifier("verify.approve")
         }
-        .disabled(application.status != .pending)
+        // Once decided, the application is no longer pending, but the chosen button must not look disabled.
+        .disabled(application.status != .pending && outcome == nil)
     }
 
     // MARK: Actions
@@ -174,31 +200,28 @@ struct ExpertVerificationView: View {
         )
     }
 
-    private func decide(approved: Bool, for application: ExpertApplication) {
+    private func decide(_ decision: Outcome, for application: ExpertApplication) {
+        guard deciding == nil, outcome == nil else { return }
         isNoteFocused = false
-        isSaving = true
+        deciding = decision
         Task {
-            defer { isSaving = false }
             do {
-                if approved {
+                if decision == .approved {
                     try await store.approve(applicationID, checks: checks)
-                    completion = CompletionMessage(
-                        "Application approved",
-                        detail: "\(application.name) now has the verified badge and can accept clients."
-                    )
                 } else {
                     try await store.reject(applicationID, note: note)
-                    completion = CompletionMessage(
-                        "Application rejected",
-                        detail: "Your note was sent to \(application.name)."
-                    )
                 }
+                deciding = nil
+                outcome = decision
+                // Let the button show its green "done" state for a moment, then close the screen.
+                try? await Task.sleep(for: .seconds(1.1))
+                dismiss()
             } catch {
+                deciding = nil
                 didFail = true
             }
         }
     }
-
 }
 
 extension VerificationCheck {
