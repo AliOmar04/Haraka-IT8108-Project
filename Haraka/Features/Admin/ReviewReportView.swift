@@ -16,6 +16,8 @@ struct ReviewReportView: View {
     @State private var isConfirmingWarning = false
     @State private var isSaving = false
     @State private var didFail = false
+    /// The action that was saved. Its button turns into a green "done" state in place, then this screen closes.
+    @State private var resolved: ModerationAction?
 
     var body: some View {
         if let report = store.report(id: reportID) {
@@ -148,26 +150,63 @@ struct ReviewReportView: View {
         .accessibilityIdentifier("report.details")
     }
 
-    /// Actions in order of severity: remove, warn, dismiss.
+    /// Actions in order of severity: remove, warn, dismiss. The one chosen shows what happened to it
+    /// in the button itself; the others fade.
     private func actions(for report: ModerationReport) -> some View {
         VStack(spacing: Spacing.cardGap) {
             Button {
                 isConfirmingRemoval = true
             } label: {
-                Label(report.contentKind == .post ? "Remove Post" : "Remove Message", symbol: .delete)
+                HStack(spacing: Spacing.small) {
+                    if resolved == .removeContent {
+                        SuccessCheckmark(tint: .alert, size: 22)
+                        Text("Removed")
+                    } else {
+                        Label(report.contentKind == .post ? "Remove Post" : "Remove Message", symbol: .delete)
+                    }
+                }
+                .contentTransition(.interpolate)
             }
             .buttonStyle(DestructiveOutlineStyle())
+            .harakaSuccessPulse(trigger: resolved == .removeContent)
+            .sensoryFeedback(.success, trigger: resolved) { _, new in new == .removeContent }
+            .opacity(fades(.removeContent))
             .accessibilityIdentifier("report.remove")
 
             HStack(spacing: Spacing.cardGap) {
-                SecondaryButton("Warn User") { isConfirmingWarning = true }
-                    .accessibilityIdentifier("report.warn")
-                Button("Dismiss") { perform(.dismiss) }
-                    .buttonStyle(OutlineButtonStyle())
-                    .accessibilityIdentifier("report.dismiss")
+                SecondaryButton("Warn User", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
+                    isConfirmingWarning = true
+                }
+                .opacity(fades(.warnAuthor))
+                .accessibilityIdentifier("report.warn")
+
+                Button { perform(.dismiss) } label: {
+                    HStack(spacing: Spacing.small) {
+                        if resolved == .dismiss {
+                            SuccessCheckmark(tint: .textPrimary, size: 22)
+                            Text("Dismissed")
+                        } else {
+                            Text("Dismiss")
+                        }
+                    }
+                    .contentTransition(.interpolate)
+                }
+                .buttonStyle(OutlineButtonStyle())
+                .harakaSuccessPulse(trigger: resolved == .dismiss)
+                .sensoryFeedback(.success, trigger: resolved) { _, new in new == .dismiss }
+                .opacity(fades(.dismiss))
+                .accessibilityIdentifier("report.dismiss")
             }
         }
-        .disabled(isSaving || report.status != .open)
+        .harakaAnimation(Motion.celebrate, value: resolved)
+        .allowsHitTesting(resolved == nil)
+        // Once resolved the report is no longer open, but the chosen button must not look disabled.
+        .disabled(isSaving || (report.status != .open && resolved == nil))
+    }
+
+    /// Fades the buttons that were not chosen once an action is saved.
+    private func fades(_ action: ModerationAction) -> Double {
+        resolved == nil || resolved == action ? 1 : 0.35
     }
 
     /// The first letter of the name after the "user_" prefix, e.g. "F" for user_fit99.
@@ -179,13 +218,18 @@ struct ReviewReportView: View {
     // MARK: Actions
 
     private func perform(_ action: ModerationAction) {
+        guard resolved == nil, !isSaving else { return }
         isSaving = true
         Task {
-            defer { isSaving = false }
             do {
                 try await store.resolve(reportID, with: action)
+                isSaving = false
+                resolved = action
+                // Let the chosen button show its green "done" state for a moment, then close the screen.
+                try? await Task.sleep(for: .seconds(1.1))
                 dismiss()
             } catch {
+                isSaving = false
                 didFail = true
             }
         }
