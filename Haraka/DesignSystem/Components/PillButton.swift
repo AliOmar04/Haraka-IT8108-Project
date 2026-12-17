@@ -12,6 +12,8 @@ struct PillButton: View {
         /// Text Primary fill with a Surface label: Ink and white in light mode, inverted in
         /// dark mode so it still stands out. For the one action to draw attention to.
         case emphasized
+        /// Green tint with a green label: "this worked". Used by `ConfirmPillButton` once tapped.
+        case success
     }
 
     private let title: LocalizedStringKey
@@ -54,6 +56,7 @@ struct PillButtonStyle: ButtonStyle {
         switch style {
         case .neutral: .textPrimary
         case .emphasized: .surface
+        case .success: .mintStrong
         }
     }
 
@@ -61,6 +64,7 @@ struct PillButtonStyle: ButtonStyle {
         switch style {
         case .neutral: .border
         case .emphasized: .textPrimary
+        case .success: .mintTint
         }
     }
 }
@@ -80,5 +84,58 @@ struct PillButtonStyle: ButtonStyle {
     }
     .padding(Spacing.screenMargin)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(.appBackground)
+}
+
+/// A pill that confirms its own action. Tap it and it turns into a green "✓ Added" for a moment
+/// (with a success tap you can feel), then goes back. Use it where one tap adds something and the
+/// row stays on screen, like "+ Add" in Quick Log's Log again list.
+///
+///     ConfirmPillButton("+ Add", confirmedTitle: "Added") { log() }
+struct ConfirmPillButton: View {
+    private let title: LocalizedStringKey
+    private let confirmedTitle: LocalizedStringKey
+    private let action: () -> Void
+
+    @State private var isConfirmed = false
+
+    init(_ title: LocalizedStringKey, confirmedTitle: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.confirmedTitle = confirmedTitle
+        self.action = action
+    }
+
+    var body: some View {
+        Button {
+            action()
+            isConfirmed = true
+        } label: {
+            HStack(spacing: Spacing.xSmall) {
+                if isConfirmed {
+                    SuccessCheckmark(tint: .mintStrong, size: 16)
+                }
+                Text(isConfirmed ? confirmedTitle : title)
+            }
+            .contentTransition(.interpolate)
+        }
+        .buttonStyle(PillButtonStyle(style: isConfirmed ? .success : .emphasized))
+        .harakaAnimation(Motion.celebrate, value: isConfirmed)
+        .sensoryFeedback(.success, trigger: isConfirmed) { _, confirmed in confirmed }
+        // VoiceOver says "Added" after the tap, because the pill's text changes.
+        .accessibilityValue(isConfirmed ? Text(confirmedTitle) : Text(verbatim: ""))
+        // Goes back to its normal look after a moment, so it can be used again.
+        .task(id: isConfirmed) {
+            guard isConfirmed else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            isConfirmed = false
+        }
+    }
+}
+
+#Preview("ConfirmPillButton") {
+    VStack(spacing: Spacing.cardGap) {
+        ConfirmPillButton("+ Add", confirmedTitle: "Added") {}
+    }
+    .padding(Spacing.screenMargin)
     .background(.appBackground)
 }

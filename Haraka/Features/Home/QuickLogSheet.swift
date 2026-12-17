@@ -227,7 +227,8 @@ struct QuickLogSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            PillButton("+ Add", style: .emphasized) {
+            // Turns into a green "Added" for a moment, so the tap is clearly acknowledged.
+            ConfirmPillButton("+ Add", confirmedTitle: "Added") {
                 // A fresh copy, so each log gets its own toast and Undo.
                 log(entry.kind)
             }
