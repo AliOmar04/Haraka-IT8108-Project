@@ -170,6 +170,8 @@ struct PostCard: View {
                 .frame(minHeight: Size.minTouchTarget)
                 .contentShape(.rect)
             }
+            // A soft tap when you like a post (not when you unlike it).
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: post.isLikedByMember) { _, liked in liked }
             .accessibilityLabel(post.isLikedByMember ? Text("Unlike") : Text("Like"))
             .accessibilityValue(Text(verbatim: post.likeCount.formatted()))
             .accessibilityAddTraits(post.isLikedByMember ? .isSelected : [])

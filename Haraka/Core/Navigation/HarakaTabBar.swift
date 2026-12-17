@@ -70,6 +70,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
                     .symbolVariant(.fill)
                     .font(.title2)
                     .frame(height: iconHeight)
+                    // The icon of the tab you just opened bounces.
+                    .symbolEffect(.bounce, options: .nonRepeating, value: isSelected)
                     .accessibilityHidden(true)
                 Text(tab.title)
                     .font(.haraka.tabLabel)
@@ -93,6 +95,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        // A light selection tick when a tab becomes the selected one.
+        .sensoryFeedback(.selection, trigger: isSelected) { _, selected in selected }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(tab.accessibilityIdentifier)
         // Tab bars don't grow with Dynamic Type; long-press shows the enlarged item instead.
