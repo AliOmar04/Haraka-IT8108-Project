@@ -89,7 +89,7 @@ private struct NutritionDiaryView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let confirmation {
-                Label { Text(confirmation) } icon: { Image(symbol: .confirmed) }
+                Label { Text(confirmation) } icon: { SuccessCheckmark(size: 20) }
                     .font(.haraka.caption)
                     .padding(Spacing.small)
                     .background(.surface, in: .capsule)

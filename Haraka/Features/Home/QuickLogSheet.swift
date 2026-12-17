@@ -269,9 +269,9 @@ struct QuickLogSheet: View {
     private var toast: some View {
         if let entry = store.lastLogged {
             HStack(spacing: Spacing.small) {
-                Image(symbol: .done)
-                    .foregroundStyle(.mintBase)
-                    .accessibilityHidden(true)
+                // The tick draws itself, so a log feels confirmed. `id` replays it for every new entry.
+                SuccessCheckmark(tint: .mintBase)
+                    .id(entry.id)
                 HomeFormat.logged(entry, today: store.today, targets: store.targets)
                     .font(.haraka.subheadline.weight(.semibold))
                     .foregroundStyle(.surface)
