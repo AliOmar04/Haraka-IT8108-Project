@@ -15,8 +15,8 @@ struct BookSessionSheet: View {
     @State private var start: Date?
     @State private var note = ""
     @State private var isSaving = false
-    /// The "it worked" card shown after booking, which then closes the sheet.
-    @State private var completion: CompletionMessage?
+    /// True once the booking is saved. The Confirm button turns green and says "Booked", then the sheet closes.
+    @State private var isBooked = false
     @State private var failure: BookingError?
     @State private var didFail = false
 
@@ -31,7 +31,7 @@ struct BookSessionSheet: View {
     }
 
     private var canConfirm: Bool {
-        start != nil && !isSaving
+        start != nil && !isSaving && !isBooked
     }
 
     var body: some View {
@@ -59,15 +59,16 @@ struct BookSessionSheet: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                PrimaryButton("Confirm Booking") { confirm() }
-                    .disabled(!canConfirm)
+                PrimaryButton("Confirm Booking", isLoading: isSaving, isSuccess: isBooked, successTitle: "Booked") { confirm() }
+                    // The button shows its own spinner and "Booked" state, so it is only greyed out
+                    // while no time is chosen.
+                    .disabled(start == nil)
                     .frame(maxWidth: Size.controlMaxWidth)
                     .screenMargins()
                     .padding(.top, Spacing.small)
                     .padding(.bottom, Spacing.small)
                     .accessibilityIdentifier("book.confirm")
             }
-            .harakaCompletion($completion) { dismiss() }
             .alert("Couldn't book this session", isPresented: $didFail) {
                 Button("OK") {}
             } message: {
@@ -189,19 +190,22 @@ struct BookSessionSheet: View {
     // MARK: Actions
 
     private func confirm() {
-        guard let start else { return }
+        guard let start, canConfirm else { return }
         isSaving = true
         Task {
-            defer { isSaving = false }
             do {
-                let booking = try await store.book(expert, start: start, mode: mode, note: note)
-                let when = booking.start.formatted(date: .abbreviated, time: .shortened)
-                let kind = booking.mode == .online ? "Online video" : "In person"
-                completion = CompletionMessage("Booking confirmed", detail: "\(expert.name) · \(when) · \(kind)")
+                _ = try await store.book(expert, start: start, mode: mode, note: note)
+                isSaving = false
+                isBooked = true
+                // Let the button show "Booked" for a moment, then close the sheet.
+                try? await Task.sleep(for: .seconds(1.1))
+                dismiss()
             } catch let error as BookingError {
+                isSaving = false
                 failure = error
                 didFail = true
             } catch {
+                isSaving = false
                 failure = .slotUnavailable
                 didFail = true
             }
