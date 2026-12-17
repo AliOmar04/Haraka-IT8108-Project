@@ -12,6 +12,8 @@ struct SuccessCheckmark: View {
     var size: CGFloat = 24
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Grows with Dynamic Type, so the tick keeps up with the button text at large sizes.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     @State private var circle: CGFloat = 0
     @State private var tick: CGFloat = 0
 
@@ -25,8 +27,10 @@ struct SuccessCheckmark: View {
                 .trim(from: 0, to: tick)
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
         }
+        // A tick points the same way in every language, so it is not mirrored for Arabic.
+        .environment(\.layoutDirection, .leftToRight)
         .padding(lineWidth / 2)
-        .frame(width: size, height: size)
+        .frame(width: scaledSize, height: scaledSize)
         .accessibilityHidden(true)
         .task {
             guard !reduceMotion else {
@@ -40,7 +44,8 @@ struct SuccessCheckmark: View {
         }
     }
 
-    private var lineWidth: CGFloat { max(2, size / 11) }
+    private var scaledSize: CGFloat { size * scale }
+    private var lineWidth: CGFloat { max(2, scaledSize / 11) }
 }
 
 /// The tick mark, as a path that can be trimmed to draw itself.
