@@ -19,6 +19,9 @@ struct QuickLogSheet: View {
     /// The workout started from the Workout tile (Feature 4's Active Workout flow).
     @State private var activeWorkout: WorkoutPlan?
     @State private var errorMessage: LocalizedStringResource?
+    /// The tile that was just used. It shows a green tick for a moment, so Water, Mood and Sleep
+    /// are acknowledged on the tile itself, not only in the toast.
+    @State private var confirmedTile: String?
 
     var body: some View {
         NavigationStack {
@@ -118,12 +121,21 @@ struct QuickLogSheet: View {
     ) -> some View {
         Button(action: action) {
             VStack(spacing: Spacing.small) {
-                Image(symbol: symbol)
-                    .font(.title3)
-                    .foregroundStyle(pillar.strong)
-                    .frame(width: Size.iconCircle + 8, height: Size.iconCircle + 8)
-                    .background(pillar.tint, in: .circle)
-                    .accessibilityHidden(true)
+                ZStack {
+                    if confirmedTile == id {
+                        SuccessCheckmark(tint: .mintStrong, size: 26)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    } else {
+                        Image(symbol: symbol)
+                            .font(.title3)
+                            .foregroundStyle(pillar.strong)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
+                }
+                .frame(width: Size.iconCircle + 8, height: Size.iconCircle + 8)
+                .background(confirmedTile == id ? Color.mintTint : pillar.tint, in: .circle)
+                .harakaSuccessPulse(trigger: confirmedTile == id)
+                .accessibilityHidden(true)
                 Text(title)
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
@@ -144,6 +156,7 @@ struct QuickLogSheet: View {
         }
         // The tile shrinks and springs back with a light tap, so every log feels acknowledged.
         .buttonStyle(HarakaPressStyle())
+        .harakaAnimation(Motion.celebrate, value: confirmedTile)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("quickLog.tile.\(id)")
     }
@@ -318,9 +331,26 @@ struct QuickLogSheet: View {
         Task {
             do {
                 try await store.log(QuickLogEntry(kind: kind))
+                confirm(tile: kind)
             } catch {
                 errorMessage = "Your entry couldn't be saved. Try again."
             }
+        }
+    }
+
+    /// Shows the green tick on the tile that matches what was just logged.
+    private func confirm(tile kind: QuickLogEntry.Kind) {
+        let id: String
+        switch kind {
+        case .water: id = "water"
+        case .mood: id = "mood"
+        case .sleep: id = "sleep"
+        default: return
+        }
+        confirmedTile = id
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            if confirmedTile == id { confirmedTile = nil }
         }
     }
 
