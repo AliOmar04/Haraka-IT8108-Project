@@ -157,10 +157,15 @@ struct PostCard: View {
             } label: {
                 Label {
                     Text(post.likeCount.formatted())
+                        .contentTransition(.numericText())
                 } icon: {
                     Image(symbol: .like)
                         .symbolVariant(post.isLikedByMember ? .fill : .none)
+                        // The outline blurs into the filled heart (a morph, not a swap), then it pops once.
+                        .contentTransition(.symbolEffect(.replace))
+                        .symbolEffect(.bounce, value: post.isLikedByMember)
                 }
+                .harakaAnimation(Motion.quick, value: post.likeCount)
                 .foregroundStyle(post.isLikedByMember ? Color.textLink : Color.textSecondary)
                 .frame(minHeight: Size.minTouchTarget)
                 .contentShape(.rect)
