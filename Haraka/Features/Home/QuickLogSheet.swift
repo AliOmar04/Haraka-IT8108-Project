@@ -35,7 +35,9 @@ struct QuickLogSheet: View {
             .safeAreaInset(edge: .bottom) {
                 toast
             }
-            .animation(.snappy, value: store.lastLogged?.id)
+            // The toast springs up with a little bounce and a success tap you can feel.
+            .animation(.spring(duration: 0.5, bounce: 0.35), value: store.lastLogged?.id)
+            .sensoryFeedback(.success, trigger: store.lastLogged?.id) { _, new in new != nil }
             .navigationTitle("Quick Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
