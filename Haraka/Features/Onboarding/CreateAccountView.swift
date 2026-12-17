@@ -73,8 +73,7 @@ struct CreateAccountView: View {
                         .accessibilityIdentifier("createAccount.error")
                 }
 
-                PrimaryButton(isCreating ? "Creating Account…" : "Continue", action: createAccount)
-                    .disabled(isCreating)
+                PrimaryButton(isCreating ? "Creating Account…" : "Continue", isLoading: isCreating, action: createAccount)
                     .padding(.top, Spacing.small)
                     .accessibilityIdentifier("createAccount.continue")
             }

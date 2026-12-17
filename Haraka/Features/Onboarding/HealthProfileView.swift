@@ -73,8 +73,7 @@ struct HealthProfileView: View {
                         .foregroundStyle(.alert)
                 }
 
-                PrimaryButton(isSaving ? "Saving…" : "Continue", action: save)
-                    .disabled(isSaving)
+                PrimaryButton(isSaving ? "Saving…" : "Continue", isLoading: isSaving, action: save)
                     .padding(.top, Spacing.small)
                     .accessibilityIdentifier("health.continue")
 
