@@ -27,8 +27,10 @@ struct ProgramBuilderView: View {
     @State private var renamingDay: Int?
     @State private var dayName = ""
     @State private var errorMessage: LocalizedStringResource?
-    /// The "it worked" card shown after saving or assigning, which then closes the builder.
-    @State private var completion: CompletionMessage?
+    /// True once the program is saved. The Save button turns into a green "Saved", then the builder closes.
+    @State private var didSave = false
+    /// True once the program is assigned. The Assign button turns green and says "Assigned", then the builder closes.
+    @State private var didAssign = false
     /// The exercise just added, which glows green for a moment so it is easy to spot.
     @State private var highlightedExerciseID: ProgramExercise.ID?
 
@@ -55,7 +57,7 @@ struct ProgramBuilderView: View {
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Assign to Clients") {
+            PrimaryButton("Assign to Clients", isSuccess: didAssign, successTitle: "Assigned") {
                 isAssigning = true
             }
             .disabled(!draft.canSave)
@@ -78,9 +80,23 @@ struct ProgramBuilderView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
-                    .disabled(!draft.canSave)
-                    .accessibilityIdentifier("builder.save")
+                Button { save() } label: {
+                    if didSave {
+                        // The tick draws itself where "Save" was.
+                        HStack(spacing: Spacing.xSmall) {
+                            SuccessCheckmark(tint: .success, size: 18)
+                            Text("Saved")
+                        }
+                        .foregroundStyle(.success)
+                    } else {
+                        Text("Save")
+                    }
+                }
+                .harakaAnimation(Motion.celebrate, value: didSave)
+                .sensoryFeedback(.success, trigger: didSave) { _, saved in saved }
+                .allowsHitTesting(!didSave)
+                .disabled(!draft.canSave)
+                .accessibilityIdentifier("builder.save")
             }
         }
         .task {
@@ -102,15 +118,16 @@ struct ProgramBuilderView: View {
             }
         }
         .sheet(isPresented: $isAssigning) {
-            AssignClientsSheet(program: draft) { count in
+            AssignClientsSheet(program: draft) { _ in
                 original = draft
-                completion = CompletionMessage(
-                    "Program assigned",
-                    detail: count == 1 ? "Sent to 1 client." : "Sent to \(count) clients."
-                )
+                didAssign = true
+                // Let the button show "Assigned" for a moment, then close the builder.
+                Task {
+                    try? await Task.sleep(for: .seconds(1.1))
+                    dismiss()
+                }
             }
         }
-        .harakaCompletion($completion) { dismiss() }
         .alert("Rename day", isPresented: Binding { renamingDay != nil } set: { if !$0 { renamingDay = nil } }) {
             TextField("For example, Full Body A", text: $dayName)
             Button("Cancel", role: .cancel) {}
@@ -370,7 +387,10 @@ struct ProgramBuilderView: View {
             do {
                 try await store.save(draft)
                 original = draft
-                completion = CompletionMessage("Program saved", detail: "Your program is saved.")
+                didSave = true
+                // Let the button show "Saved" for a moment, then close the builder.
+                try? await Task.sleep(for: .seconds(0.9))
+                dismiss()
             } catch {
                 errorMessage = "Please try again."
             }
