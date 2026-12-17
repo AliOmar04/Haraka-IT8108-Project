@@ -25,6 +25,10 @@ private enum GroupTab: String, CaseIterable, Identifiable {
 /// Events / Members / Chat control, upcoming events with Join Event, and the group rules.
 struct GroupPageView: View {
     @Environment(CommunityStore.self) private var store
+    /// Which join button is working ("group" or an event id), and which just finished.
+    /// While either is set the Join button stays on screen, so the result shows in place.
+    @State private var joining: String?
+    @State private var justJoined: String?
     /// How far the floating tab bar reaches up the screen, so the last card can scroll clear of it.
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
 
@@ -163,18 +167,20 @@ struct GroupPageView: View {
 
     private func actions(for group: CommunityGroup) -> some View {
         HStack(spacing: Spacing.cardGap) {
-            // Join Group swaps to "Joined" in the same place with a short pop and a haptic.
-            if group.isJoined {
+            // Join Group shows a spinner, then a green "Joined" in the same place, then settles into
+            // the normal Joined button.
+            if group.isJoined && justJoined != "group" {
                 SecondaryButton("Joined", symbol: .done) {
                     isConfirmingLeave = true
                 }
-                .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .accessibilityIdentifier("group.joined")
             } else {
-                PrimaryButton("Join Group", symbol: .add) {
-                    run { try await store.setJoined(true, in: group) }
+                PrimaryButton(
+                    "Join Group", symbol: .add,
+                    isLoading: joining == "group", isSuccess: justJoined == "group", successTitle: "Joined"
+                ) {
+                    join("group") { try await store.setJoined(true, in: group) }
                 }
-                .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .accessibilityIdentifier("group.join")
             }
 
@@ -188,8 +194,7 @@ struct GroupPageView: View {
             }
             .accessibilityIdentifier("group.invite")
         }
-        .harakaAnimation(Motion.celebrate, value: group.isJoined)
-        .sensoryFeedback(.success, trigger: group.isJoined) { _, joined in joined }
+        .harakaAnimation(Motion.celebrate, value: justJoined)
     }
 
     // MARK: Sections
@@ -271,24 +276,21 @@ struct GroupPageView: View {
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
 
-                Group {
-                    if event.isMemberGoing {
-                        SecondaryButton("You're Going", symbol: .done) {
-                            run { try await store.setGoing(false, to: event, in: group) }
-                        }
-                        .transition(.scale(scale: 0.92).combined(with: .opacity))
-                        .accessibilityIdentifier("event.leave.\(event.id)")
-                    } else {
-                        PrimaryButton("Join Event") {
-                            run { try await store.setGoing(true, to: event, in: group) }
-                        }
-                        .disabled(!group.isJoined)
-                        .transition(.scale(scale: 0.92).combined(with: .opacity))
-                        .accessibilityIdentifier("event.join.\(event.id)")
+                if event.isMemberGoing && justJoined != "\(event.id)" {
+                    SecondaryButton("You're Going", symbol: .done) {
+                        run { try await store.setGoing(false, to: event, in: group) }
                     }
+                    .accessibilityIdentifier("event.leave.\(event.id)")
+                } else {
+                    PrimaryButton(
+                        "Join Event",
+                        isLoading: joining == "\(event.id)", isSuccess: justJoined == "\(event.id)", successTitle: "You're Going"
+                    ) {
+                        join("\(event.id)") { try await store.setGoing(true, to: event, in: group) }
+                    }
+                    .disabled(!group.isJoined)
+                    .accessibilityIdentifier("event.join.\(event.id)")
                 }
-                .harakaAnimation(Motion.celebrate, value: event.isMemberGoing)
-                .sensoryFeedback(.success, trigger: event.isMemberGoing) { _, going in going }
 
                 if !group.isJoined {
                     Text("Join the group to join its events.")
@@ -372,6 +374,24 @@ struct GroupPageView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(showsRules ? "Expanded" : "Collapsed")
         .accessibilityIdentifier("group.rules")
+    }
+
+    /// Runs a join with a spinner in the button, then holds the green done state for a moment.
+    private func join(_ key: String, _ action: @escaping () async throws -> Void) {
+        guard joining == nil, justJoined == nil else { return }
+        joining = key
+        Task {
+            do {
+                try await action()
+                joining = nil
+                justJoined = key
+                try? await Task.sleep(for: .seconds(1.1))
+                justJoined = nil
+            } catch {
+                joining = nil
+                errorMessage = "Please try again."
+            }
+        }
     }
 
     private func run(_ action: @escaping () async throws -> Void) {
