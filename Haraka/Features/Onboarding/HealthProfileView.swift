@@ -51,6 +51,10 @@ struct HealthProfileView: View {
                     numberField("Height (cm)", prompt: "175", text: $height, error: heightError, identifier: "health.height")
                     numberField("Weight (kg)", prompt: "82", text: $weight, error: weightError, identifier: "health.weight", decimals: true)
                 }
+                // Tells people they can skip these, and what a good value looks like, before any error.
+                Text("Age, height and weight are optional. Whole numbers for age and height, for example 22 and 175.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
 
                 VStack(alignment: .leading, spacing: Spacing.xSmall) {
                     Text("Current activity level")
