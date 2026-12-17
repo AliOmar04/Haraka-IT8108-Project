@@ -102,9 +102,9 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Feature | Screens | Status |
 |---|---|---|
-| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 (sample data; bookings not saved to Firebase or the calendar yet) |
-| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 (sample data; reports and applications not saved to Firebase yet) |
+| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 |
+| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 |
+| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 |
 
 **Done (shared foundation, used by every feature):**
 - Xcode project for iOS 26 and the shared `.gitignore`.
