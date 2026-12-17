@@ -115,6 +115,7 @@ struct ExpertBookingTests {
     }()
     private var now: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 10))! }
     private var tomorrow: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 9))! }
+    private var dayAfterTomorrow: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 10))! }
 
     private func loadedStore(service: (any ExpertService)? = nil) async -> ExpertStore {
         let store = ExpertStore(service: service ?? MockExpertService(), now: { now }, calendar: calendar)
@@ -246,38 +247,89 @@ struct ExpertBookingTests {
         await expectBookingFailure(.slotUnavailable) { try await store.book(yousef, start: start, mode: .online, note: "") }
     }
 
-    @Test func bookingStopsAtTheLimitUntilOneIsCancelled() async throws {
+    @Test func aMemberCanBookTwoHoursInARowWithOneExpertAndNoMore() async throws {
         let store = await loadedStore()
         let lina = store.expert(id: "expert-lina")!
-        var booked: [Booking] = []
-        for hour in [8, 9, 10, 11, 14] {
-            booked.append(try await store.book(lina, start: slot(hour: hour, on: tomorrow), mode: .online, note: ""))
-        }
-        #expect(store.upcomingBookings.count == ExpertStore.maxUpcomingBookings)
-        #expect(store.hasReachedBookingLimit)
+        try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+        try await store.book(lina, start: slot(hour: 17, on: tomorrow), mode: .online, note: "")
 
-        await expectBookingFailure(.limitReached) { try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "") }
+        // A third hour with the same expert is refused, next to the others or not.
+        await expectBookingFailure(.expertLimitReached) { try await store.book(lina, start: slot(hour: 18, on: tomorrow), mode: .online, note: "") }
+        await expectBookingFailure(.expertLimitReached) { try await store.book(lina, start: slot(hour: 10, on: tomorrow), mode: .online, note: "") }
+        #expect(store.timeSlots(for: lina, on: tomorrow).allSatisfy { !$0.isAvailable })
+    }
 
-        try await store.cancel(booked[0])
-        #expect(!store.hasReachedBookingLimit)
+    @Test func theSecondHourMustBeRightBesideTheFirst() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: "expert-lina")!
+        try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+
+        // Only 15:00 and 17:00 are next to 16:00.
+        let open = store.timeSlots(for: lina, on: tomorrow).filter(\.isAvailable).map { calendar.component(.hour, from: $0.start) }
+        #expect(open == [15, 17])
+        await expectBookingFailure(.notBackToBack) { try await store.book(lina, start: slot(hour: 19, on: tomorrow), mode: .online, note: "") }
+        // The next day is not "in a row" either.
+        await expectBookingFailure(.notBackToBack) { try await store.book(lina, start: slot(hour: 16, on: dayAfterTomorrow), mode: .online, note: "") }
+        // The hour before works.
         try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
     }
 
-    @Test func pastSessionsDoNotCountTowardTheLimit() async throws {
+    @Test func aMemberCanHaveTwoExpertsButNotThree() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: "expert-lina")!
+        let yousef = store.expert(id: "expert-yousef")!
+        let third = store.experts.first { $0.id != lina.id && $0.id != yousef.id }!
+        try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+        try await store.book(lina, start: slot(hour: 17, on: tomorrow), mode: .online, note: "")
+        // Two hours with another expert at different times is fine.
+        try await store.book(yousef, start: slot(hour: 9, on: tomorrow), mode: .online, note: "")
+        try await store.book(yousef, start: slot(hour: 10, on: tomorrow), mode: .online, note: "")
+        #expect(store.upcomingBookings.count == ExpertStore.maxUpcomingBookings)
+
+        // A third expert is refused, at any time.
+        await expectBookingFailure(.tooManyExperts) { try await store.book(third, start: slot(hour: 14, on: tomorrow), mode: .online, note: "") }
+        #expect(store.blockingReason(for: third) == .tooManyExperts)
+    }
+
+    @Test func aThirdExpertIsRefusedEvenWithOneHourEach() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: "expert-lina")!
+        let yousef = store.expert(id: "expert-yousef")!
+        let third = store.experts.first { $0.id != lina.id && $0.id != yousef.id }!
+        try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+        try await store.book(yousef, start: slot(hour: 9, on: tomorrow), mode: .online, note: "")
+
+        await expectBookingFailure(.tooManyExperts) { try await store.book(third, start: slot(hour: 14, on: tomorrow), mode: .online, note: "") }
+    }
+
+    @Test func cancellingFreesARoomForAnotherExpert() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: "expert-lina")!
+        let yousef = store.expert(id: "expert-yousef")!
+        let third = store.experts.first { $0.id != lina.id && $0.id != yousef.id }!
+        let first = try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+        try await store.book(yousef, start: slot(hour: 9, on: tomorrow), mode: .online, note: "")
+
+        try await store.cancel(first)
+
+        #expect(store.blockingReason(for: third) == nil)
+        try await store.book(third, start: slot(hour: 14, on: tomorrow), mode: .online, note: "")
+    }
+
+    @Test func pastSessionsDoNotCountTowardTheLimits() async throws {
         let clock = TestClock(now)
         let store = ExpertStore(service: MockExpertService(), now: { clock.date }, calendar: calendar)
         await store.load()
         let lina = store.expert(id: "expert-lina")!
-        for hour in [8, 9, 10, 11, 14] {
-            try await store.book(lina, start: slot(hour: hour, on: tomorrow), mode: .online, note: "")
-        }
-        #expect(store.hasReachedBookingLimit)
+        try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+        try await store.book(lina, start: slot(hour: 17, on: tomorrow), mode: .online, note: "")
+        #expect(store.blockingReason(for: lina) == .expertLimitReached)
 
-        // The day after tomorrow, all five sessions are in the past.
+        // The day after tomorrow, both sessions are in the past.
         clock.date = calendar.date(byAdding: .day, value: 2, to: now)!
 
         #expect(store.upcomingBookings.isEmpty)
-        #expect(!store.hasReachedBookingLimit)
+        #expect(store.blockingReason(for: lina) == nil)
     }
 
     @Test func aFailedCancelKeepsTheSession() async throws {

@@ -700,12 +700,34 @@ final class HarakaUITests: XCTestCase {
 
         // Back on Find an Expert, the session is listed with the booking count.
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(element("sessions.count").label.contains("1 of 5"))
+        XCTAssertTrue(element("sessions.count").label.contains("1 of 4"))
         element("sessions.cancel.0").tap()
         app.buttons["Cancel Session"].firstMatch.tap()
 
         // "Cancelled" shows in the pill for about a second, then the row folds away.
         XCTAssertTrue(element("sessions.row.0").waitForNonExistence(timeout: 8), "The cancelled session leaves the list")
+    }
+
+    /// With a session at 15:00, only the hours right beside it (14:00 and 16:00) can be booked with the same expert.
+    @MainActor
+    func testSecondHourMustBeNextToTheFirst() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        XCTAssertTrue(element("book.backToBack").waitForExistence(timeout: 5), "The sheet explains the rule")
+        XCTAssertTrue(element("book.slot.16").isEnabled, "The hour after is open")
+        XCTAssertTrue(element("book.slot.14").isEnabled, "The hour before is open")
+        XCTAssertFalse(element("book.slot.17").isEnabled, "An hour further away is closed")
     }
 
     // MARK: - Admin moderation & expert verification (Feature 15)

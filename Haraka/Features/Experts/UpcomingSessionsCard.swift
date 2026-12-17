@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The member's upcoming expert sessions, each with a Cancel button · Feature F14 · Owner: Tariq.
 ///
-/// Shown on Find an Expert (every session, with a "2 of 5" count so the booking limit is never a
+/// Shown on Find an Expert (every session, with a "2 of 4" count so the booking limit is never a
 /// surprise) and on an Expert Profile (only that expert's sessions). Cancelling asks first, then the
 /// pill turns into a green "Cancelled" in place and the row folds away. It hides itself when empty.
 struct UpcomingSessionsCard: View {
