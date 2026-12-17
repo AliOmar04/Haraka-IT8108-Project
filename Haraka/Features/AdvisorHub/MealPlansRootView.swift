@@ -40,6 +40,8 @@ struct AdvisorMealPlanBuilder: View {
     @State private var slot: NutritionMealSlot = .breakfast
     @State private var foodID = NutritionFood.catalog[0].id
     @State private var servings = 1.0
+    /// True once the plan is assigned. The button turns green and says "Assigned", then the builder closes.
+    @State private var didAssign = false
 
     init(store: AdvisorHubStore, plan: AdvisorMealPlan = AdvisorMealPlan(), client: AdvisorClient? = nil) {
         self.store = store
@@ -95,7 +97,7 @@ struct AdvisorMealPlanBuilder: View {
                     Text("Select Client").tag("")
                     ForEach(store.clients) { Text($0.name).tag($0.id) }
                 }
-                PrimaryButton("Assign Plan") { save(assigningTo: selectedClient) }
+                PrimaryButton("Assign Plan", isSuccess: didAssign, successTitle: "Assigned") { assign() }
                     .disabled(!valid || selectedClient.isEmpty)
             }
         }
@@ -112,10 +114,25 @@ struct AdvisorMealPlanBuilder: View {
     }
 
     private func save(assigningTo clientID: String?) {
+        persist(assigningTo: clientID)
+        dismiss()
+    }
+
+    /// Saves the plan for the chosen client, shows "Assigned" in the button for a moment, then closes.
+    private func assign() {
+        guard !didAssign else { return }
+        persist(assigningTo: selectedClient)
+        didAssign = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.1))
+            dismiss()
+        }
+    }
+
+    private func persist(assigningTo clientID: String?) {
         plan.name = plan.name.trimmingCharacters(in: .whitespacesAndNewlines)
         plan.clientID = clientID
         store.save(plan)
-        dismiss()
     }
 }
 

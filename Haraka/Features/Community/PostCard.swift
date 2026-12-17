@@ -157,14 +157,21 @@ struct PostCard: View {
             } label: {
                 Label {
                     Text(post.likeCount.formatted())
+                        .contentTransition(.numericText())
                 } icon: {
                     Image(symbol: .like)
                         .symbolVariant(post.isLikedByMember ? .fill : .none)
+                        // The outline blurs into the filled heart (a morph, not a swap), then it pops once.
+                        .contentTransition(.symbolEffect(.replace))
+                        .symbolEffect(.bounce, value: post.isLikedByMember)
                 }
+                .harakaAnimation(Motion.quick, value: post.likeCount)
                 .foregroundStyle(post.isLikedByMember ? Color.textLink : Color.textSecondary)
                 .frame(minHeight: Size.minTouchTarget)
                 .contentShape(.rect)
             }
+            // A soft tap when you like a post (not when you unlike it).
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: post.isLikedByMember) { _, liked in liked }
             .accessibilityLabel(post.isLikedByMember ? Text("Unlike") : Text("Like"))
             .accessibilityValue(Text(verbatim: post.likeCount.formatted()))
             .accessibilityAddTraits(post.isLikedByMember ? .isSelected : [])

@@ -28,6 +28,7 @@ private struct NutritionDiaryView: View {
     @State private var slotToSave: NutritionMealSlot?
     @State private var mealName = ""
     @State private var confirmation: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum LoggingRoute: Identifiable {
         case search(NutritionMealSlot), scan(NutritionMealSlot), custom(NutritionMealSlot)
@@ -89,7 +90,7 @@ private struct NutritionDiaryView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let confirmation {
-                Label { Text(confirmation) } icon: { Image(symbol: .confirmed) }
+                Label { Text(confirmation) } icon: { SuccessCheckmark(size: 20) }
                     .font(.haraka.caption)
                     .padding(Spacing.small)
                     .background(.surface, in: .capsule)
@@ -187,11 +188,15 @@ private struct NutritionDiaryView: View {
             VStack {
                 Text(totals.calories, format: .number.precision(.fractionLength(0)))
                     .font(.haraka.headline.monospacedDigit())
+                    // Odometer: the calories roll to the new total.
+                    .contentTransition(.numericText())
                     .accessibilityIdentifier("nutrition.calories")
                 Text("kcal").font(.haraka.caption)
             }
         }
         .frame(width: Size.calorieRing, height: Size.calorieRing)
+        // The ring fills smoothly and the number rolls when a meal is added or removed.
+        .harakaAnimation(Motion.standard, value: totals.calories)
     }
 
     private func macroBars(_ totals: NutritionValues) -> some View {
@@ -209,6 +214,7 @@ private struct NutritionDiaryView: View {
             Text("\(amount, format: .number.precision(.fractionLength(0...1))) / \(target, format: .number) g")
         }
         .tint(.igniteStrong)
+        .harakaAnimation(Motion.standard, value: amount)
     }
 
     private func mealGroup(_ slot: NutritionMealSlot) -> some View {
@@ -234,11 +240,15 @@ private struct NutritionDiaryView: View {
                                 .foregroundStyle(.textSecondary)
                         }
                         Spacer()
-                        Button(role: .destructive) { store.remove(entry) } label: {
+                        Button(role: .destructive) {
+                            // The row folds away and the list closes the gap.
+                            withAnimation(reduceMotion ? nil : Motion.standard) { store.remove(entry) }
+                        } label: {
                             Image(symbol: .delete).frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
                         }
                         .accessibilityLabel("Remove \(entry.serving.food.name)")
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
                 }
                 if !mealEntries.isEmpty {
                     PillButton("Save as Meal") {
