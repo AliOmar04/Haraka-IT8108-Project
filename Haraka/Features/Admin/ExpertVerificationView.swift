@@ -16,16 +16,10 @@ struct ExpertVerificationView: View {
     @State private var note = ""
     @State private var viewing: SubmittedDocument?
     @State private var isSaving = false
-    @State private var decision: Decision?
+    /// The "it worked" card shown after a decision, which then closes this screen.
+    @State private var completion: CompletionMessage?
     @State private var didFail = false
     @FocusState private var isNoteFocused: Bool
-
-    /// What the admin just decided, shown in the confirmation.
-    private enum Decision: Identifiable {
-        case approved
-        case rejected
-        var id: Self { self }
-    }
 
     var body: some View {
         if let application = store.application(id: applicationID) {
@@ -73,11 +67,8 @@ struct ExpertVerificationView: View {
         .sheet(item: $viewing) { document in
             DocumentPreviewSheet(document: document, applicantName: application.name)
         }
-        .alert(decisionTitle, isPresented: Binding(get: { decision != nil }, set: { if !$0 { decision = nil } })) {
-            Button("OK") { dismiss() }
-        } message: {
-            decisionMessage(for: application)
-        }
+        // A short animated confirmation instead of an alert you have to dismiss; it closes the screen.
+        .harakaCompletion($completion) { dismiss() }
         .alert("Couldn't save your decision", isPresented: $didFail) {
             Button("OK") {}
         } message: {
@@ -160,12 +151,12 @@ struct ExpertVerificationView: View {
 
     private func decisionButtons(for application: ExpertApplication) -> some View {
         HStack(spacing: Spacing.cardGap) {
-            Button("Reject") { decide(approved: false) }
+            Button("Reject") { decide(approved: false, for: application) }
                 .buttonStyle(OutlineButtonStyle())
                 .disabled(!VerificationRules.canReject(note: note) || isSaving)
                 .accessibilityIdentifier("verify.reject")
 
-            PrimaryButton("Approve") { decide(approved: true) }
+            PrimaryButton("Approve") { decide(approved: true, for: application) }
                 .disabled(!VerificationRules.canApprove(checks: checks) || isSaving)
                 .accessibilityIdentifier("verify.approve")
         }
@@ -183,7 +174,7 @@ struct ExpertVerificationView: View {
         )
     }
 
-    private func decide(approved: Bool) {
+    private func decide(approved: Bool, for application: ExpertApplication) {
         isNoteFocused = false
         isSaving = true
         Task {
@@ -191,10 +182,16 @@ struct ExpertVerificationView: View {
             do {
                 if approved {
                     try await store.approve(applicationID, checks: checks)
-                    decision = .approved
+                    completion = CompletionMessage(
+                        "Application approved",
+                        detail: "\(application.name) now has the verified badge and can accept clients."
+                    )
                 } else {
                     try await store.reject(applicationID, note: note)
-                    decision = .rejected
+                    completion = CompletionMessage(
+                        "Application rejected",
+                        detail: "Your note was sent to \(application.name)."
+                    )
                 }
             } catch {
                 didFail = true
@@ -202,15 +199,6 @@ struct ExpertVerificationView: View {
         }
     }
 
-    private var decisionTitle: LocalizedStringKey {
-        decision == .rejected ? "Application rejected" : "Application approved"
-    }
-
-    private func decisionMessage(for application: ExpertApplication) -> Text {
-        decision == .rejected
-            ? Text("Your note was sent to \(application.name).")
-            : Text("\(application.name) now has the verified badge and can accept clients.")
-    }
 }
 
 extension VerificationCheck {

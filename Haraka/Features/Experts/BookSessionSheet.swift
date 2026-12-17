@@ -15,7 +15,8 @@ struct BookSessionSheet: View {
     @State private var start: Date?
     @State private var note = ""
     @State private var isSaving = false
-    @State private var confirmed: Booking?
+    /// The "it worked" card shown after booking, which then closes the sheet.
+    @State private var completion: CompletionMessage?
     @State private var failure: BookingError?
     @State private var didFail = false
 
@@ -66,11 +67,7 @@ struct BookSessionSheet: View {
                     .padding(.bottom, Spacing.small)
                     .accessibilityIdentifier("book.confirm")
             }
-            .alert("Booking confirmed", isPresented: Binding(get: { confirmed != nil }, set: { if !$0 { confirmed = nil } }), presenting: confirmed) { _ in
-                Button("OK") { dismiss() }
-            } message: { booking in
-                Text(verbatim: "\(expert.name) · \(booking.start.formatted(date: .abbreviated, time: .shortened)) · \(booking.mode == .online ? "Online video" : "In person")")
-            }
+            .harakaCompletion($completion) { dismiss() }
             .alert("Couldn't book this session", isPresented: $didFail) {
                 Button("OK") {}
             } message: {
@@ -197,7 +194,10 @@ struct BookSessionSheet: View {
         Task {
             defer { isSaving = false }
             do {
-                confirmed = try await store.book(expert, start: start, mode: mode, note: note)
+                let booking = try await store.book(expert, start: start, mode: mode, note: note)
+                let when = booking.start.formatted(date: .abbreviated, time: .shortened)
+                let kind = booking.mode == .online ? "Online video" : "In person"
+                completion = CompletionMessage("Booking confirmed", detail: "\(expert.name) · \(when) · \(kind)")
             } catch let error as BookingError {
                 failure = error
                 didFail = true
