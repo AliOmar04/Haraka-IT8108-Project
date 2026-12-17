@@ -11,6 +11,10 @@ final class MockExpertService: ExpertService {
     func book(_ booking: Booking) async throws {
         bookings.append(booking)
     }
+
+    func cancel(_ id: Booking.ID) async throws {
+        bookings.removeAll { $0.id == id }
+    }
 }
 
 /// The sample marketplace. Names are fictional; the verified flag stands in for Feature 15.

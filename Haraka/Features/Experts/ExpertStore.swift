@@ -7,6 +7,10 @@ enum BookingError: Error, Equatable {
     case slotUnavailable
     /// The expert doesn't offer that kind of session.
     case modeNotOffered
+    /// The member already has the most upcoming sessions allowed at once (`ExpertStore.maxUpcomingBookings`).
+    case limitReached
+    /// The session has already started, so it can no longer be cancelled.
+    case alreadyStarted
 }
 
 /// One bookable hour on the Book Session screen.
@@ -33,6 +37,9 @@ final class ExpertStore {
     static let bookableHours = 8...20
     /// Days shown on the date strip, starting today.
     static let dayCount = 7
+    /// The most upcoming sessions a member can hold at once. Enough to plan a busy week with
+    /// a coach and an advisor, but it stops one member from blocking many experts' time.
+    static let maxUpcomingBookings = 5
 
     @ObservationIgnored private let service: any ExpertService
     @ObservationIgnored private let now: () -> Date
@@ -81,6 +88,22 @@ final class ExpertStore {
         bookings.filter { $0.expertID == expertID }.sorted { $0.start < $1.start }
     }
 
+    /// Sessions that haven't started yet, with every expert, earliest first.
+    var upcomingBookings: [Booking] {
+        let current = now()
+        return bookings.filter { $0.start > current }
+    }
+
+    /// Upcoming sessions with one expert, earliest first.
+    func upcomingBookings(for expertID: Expert.ID) -> [Booking] {
+        upcomingBookings.filter { $0.expertID == expertID }
+    }
+
+    /// True when the member can't book another session until one is cancelled or has taken place.
+    var hasReachedBookingLimit: Bool {
+        upcomingBookings.count >= Self.maxUpcomingBookings
+    }
+
     // MARK: Find an Expert (14.1)
 
     /// Experts of one kind that match the search text and every selected filter.
@@ -107,19 +130,21 @@ final class ExpertStore {
     }
 
     /// Every bookable hour on `day` for this expert. A slot is unavailable when it is in the past,
-    /// the expert is busy at that hour, or another booking already uses it.
+    /// the expert is busy at that hour, or the member already has a session then (with any expert,
+    /// because nobody can attend two sessions at once).
     func timeSlots(for expert: Expert, on day: Date) -> [TimeSlot] {
         let dayStart = calendar.startOfDay(for: day)
         let current = now()
         return Self.bookableHours.compactMap { hour -> TimeSlot? in
             guard let start = calendar.date(byAdding: .hour, value: hour, to: dayStart) else { return nil }
             let isBusy = expert.busyHours.contains(hour)
-                || bookings.contains { $0.expertID == expert.id && $0.start == start }
+                || bookings.contains { $0.start == start }
             return TimeSlot(start: start, isAvailable: start > current && !isBusy)
         }
     }
 
-    /// Books one session. Throws if the slot is no longer free or the session type isn't offered.
+    /// Books one session. Throws if the member is at the booking limit, the slot is no longer free,
+    /// or the session type isn't offered.
     @discardableResult
     func book(
         _ expert: Expert,
@@ -127,6 +152,7 @@ final class ExpertStore {
         mode: CoachSession.Mode,
         note: String
     ) async throws -> Booking {
+        guard !hasReachedBookingLimit else { throw BookingError.limitReached }
         guard expert.modes.contains(mode) else { throw BookingError.modeNotOffered }
         let slot = timeSlots(for: expert, on: start).first { $0.start == start }
         guard let slot, slot.isAvailable else { throw BookingError.slotUnavailable }
@@ -143,5 +169,13 @@ final class ExpertStore {
         bookings.append(booking)
         bookings.sort { $0.start < $1.start }
         return booking
+    }
+
+    /// Cancels a session that hasn't started yet. The time slot becomes free again for everyone.
+    func cancel(_ booking: Booking) async throws {
+        guard bookings.contains(where: { $0.id == booking.id }) else { return }
+        guard booking.start > now() else { throw BookingError.alreadyStarted }
+        try await service.cancel(booking.id)
+        bookings.removeAll { $0.id == booking.id }
     }
 }
