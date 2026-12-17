@@ -163,15 +163,18 @@ struct GroupPageView: View {
 
     private func actions(for group: CommunityGroup) -> some View {
         HStack(spacing: Spacing.cardGap) {
+            // Join Group swaps to "Joined" in the same place with a short pop and a haptic.
             if group.isJoined {
                 SecondaryButton("Joined", symbol: .done) {
                     isConfirmingLeave = true
                 }
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .accessibilityIdentifier("group.joined")
             } else {
                 PrimaryButton("Join Group", symbol: .add) {
                     run { try await store.setJoined(true, in: group) }
                 }
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
                 .accessibilityIdentifier("group.join")
             }
 
@@ -185,6 +188,8 @@ struct GroupPageView: View {
             }
             .accessibilityIdentifier("group.invite")
         }
+        .harakaAnimation(Motion.celebrate, value: group.isJoined)
+        .sensoryFeedback(.success, trigger: group.isJoined) { _, joined in joined }
     }
 
     // MARK: Sections
@@ -266,18 +271,24 @@ struct GroupPageView: View {
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
 
-                if event.isMemberGoing {
-                    SecondaryButton("You're Going", symbol: .done) {
-                        run { try await store.setGoing(false, to: event, in: group) }
+                Group {
+                    if event.isMemberGoing {
+                        SecondaryButton("You're Going", symbol: .done) {
+                            run { try await store.setGoing(false, to: event, in: group) }
+                        }
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                        .accessibilityIdentifier("event.leave.\(event.id)")
+                    } else {
+                        PrimaryButton("Join Event") {
+                            run { try await store.setGoing(true, to: event, in: group) }
+                        }
+                        .disabled(!group.isJoined)
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
+                        .accessibilityIdentifier("event.join.\(event.id)")
                     }
-                    .accessibilityIdentifier("event.leave.\(event.id)")
-                } else {
-                    PrimaryButton("Join Event") {
-                        run { try await store.setGoing(true, to: event, in: group) }
-                    }
-                    .disabled(!group.isJoined)
-                    .accessibilityIdentifier("event.join.\(event.id)")
                 }
+                .harakaAnimation(Motion.celebrate, value: event.isMemberGoing)
+                .sensoryFeedback(.success, trigger: event.isMemberGoing) { _, going in going }
 
                 if !group.isJoined {
                     Text("Join the group to join its events.")
