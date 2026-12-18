@@ -166,19 +166,33 @@ final class FirestoreChatService: ChatService {
         }
     }
 
-    func people() async throws -> [ChatPerson] {
+    func searchPeople(_ term: String) async throws -> [ChatPerson] {
         let member = memberID
-        let snapshot = try await withDeadline(timeout) { [self] in
-            try await usersCollection.limit(to: 100).getDocuments()
-        }
-        return snapshot.documents
-            .compactMap { document -> ChatPerson? in
-                guard document.documentID != member, let name = document.get("name") as? String else { return nil }
-                let role = (document.get("role") as? String).flatMap(UserRole.init(rawValue:)) ?? .member
-                guard role != .admin else { return nil }
-                return ChatPerson(id: document.documentID, name: name, role: role)
+        let variants = ChatLogic.nameVariants(of: ChatLogic.trimmed(term))
+        guard !variants.isEmpty else { return [] }
+
+        return try await withDeadline(timeout) { [self] () async throws -> [ChatPerson] in
+            var found: [String: ChatPerson] = [:]
+            for variant in variants {
+                // Names that start with the text: from `variant` up to `variant` plus the last character.
+                // A range on one field needs no extra index, and only a few documents come back.
+                let snapshot = try await usersCollection
+                    .whereField("name", isGreaterThanOrEqualTo: variant)
+                    .whereField("name", isLessThan: variant + "\u{f8ff}")
+                    .limit(to: ChatLogic.maxSearchResults)
+                    .getDocuments()
+                for document in snapshot.documents {
+                    guard document.documentID != member, let name = document.get("name") as? String else { continue }
+                    let role = (document.get("role") as? String).flatMap(UserRole.init(rawValue:)) ?? .member
+                    guard role != .admin else { continue }
+                    found[document.documentID] = ChatPerson(id: document.documentID, name: name, role: role)
+                }
             }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            return found.values
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                .prefix(ChatLogic.maxSearchResults)
+                .map { $0 }
+        }
     }
 
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation {

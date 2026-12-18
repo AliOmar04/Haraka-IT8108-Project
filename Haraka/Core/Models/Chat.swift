@@ -233,7 +233,8 @@ struct ChatPresence: Hashable, Sendable, Codable {
 struct ChatPerson: Identifiable, Hashable, Sendable {
     let id: String
     var name: String
-    var role: UserRole
+    /// Nil for someone known only from a past chat, which doesn't record their role.
+    var role: UserRole?
 }
 
 /// What a screen needs to open a chat. A route value, so every chat opens the same way, whether it

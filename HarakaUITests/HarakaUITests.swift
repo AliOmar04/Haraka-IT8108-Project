@@ -936,6 +936,30 @@ final class HarakaUITests: XCTestCase {
         element("devLauncher.\(role)", timeout: 15).tap()
     }
 
+    /// New Chat doesn't list everyone: it shows recent chats, and a search finds the rest.
+    @MainActor
+    func testNewChatFindsPeopleBySearch() throws {
+        openMessages()
+        element("messages.newChat").tap()
+
+        // Recent chats first: Coach Sara has a chat already.
+        XCTAssertTrue(element("newChat.person.sample-sara").exists)
+        // Everyone else is hidden until a search finds them.
+        XCTAssertFalse(app.descendants(matching: .any)["newChat.person.sample-ali"].firstMatch.exists)
+
+        // New Chat's own search field (the Messages list behind it has a different prompt).
+        let search = app.searchFields["Search by name"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("al")
+        XCTAssertTrue(element("newChat.person.sample-ali").exists)
+
+        element("newChat.person.sample-ali").tap()
+        element("newChat.start").tap()
+        // The new chat opens, with the message bar.
+        XCTAssertTrue(element("chat.input", timeout: 8).exists)
+    }
+
     /// Signs in as a member and opens Community → Messages.
     @MainActor
     private func openMessages() {

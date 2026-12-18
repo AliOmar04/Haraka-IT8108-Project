@@ -2,36 +2,67 @@ import SwiftUI
 
 /// The pencil on Screen 12.1: pick one person to chat with them, or two or more to make a group.
 /// `onStart` receives the chat to open once the sheet has closed.
+///
+/// It never lists everyone, so it still works when the app has many members: before anything is
+/// typed it shows the people the member already chats with, and a search (two letters or more)
+/// finds anyone else by the start of their name, a few at a time.
 struct NewChatSheet: View {
     @Environment(ChatStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     let onStart: (ChatTarget) -> Void
 
-    @State private var people: [ChatPerson] = []
-    @State private var isLoading = true
-    @State private var didFailToLoad = false
-    @State private var selected: Set<ChatPerson.ID> = []
+    /// What the latest search found.
+    @State private var results: [ChatPerson] = []
+    @State private var isSearching = false
+    @State private var didFailToSearch = false
+    /// The text the latest search was for, so "No results" never shows before a search has run.
+    @State private var searchedTerm: String?
+    /// "Try Again" bumps this, which restarts the search like a change of text does.
+    @State private var retry = 0
+    /// The people picked so far, kept while the search text changes.
+    @State private var chosen: [ChatPerson] = []
     @State private var groupName = ""
     @State private var search = ""
     @State private var isStarting = false
     @State private var didFailToStart = false
 
-    private var chosen: [ChatPerson] {
-        people.filter { selected.contains($0.id) }
+    private var term: String? { ChatLogic.searchTerm(search) }
+    private var isGroup: Bool { chosen.count > 1 }
+
+    private func isChosen(_ person: ChatPerson) -> Bool {
+        chosen.contains { $0.id == person.id }
     }
 
-    private var isGroup: Bool { selected.count > 1 }
+    private var recents: [ChatPerson] {
+        store.recentPeople.filter { !isChosen($0) }
+    }
 
-    private var visiblePeople: [ChatPerson] {
-        let query = ChatLogic.trimmed(search)
-        guard !query.isEmpty else { return people }
-        return people.filter { $0.name.localizedStandardContains(query) }
+    /// The people the latest search found, once it matches what is typed. While the text has
+    /// moved on, the old results are hidden instead of lingering under the spinner.
+    private var foundPeople: [ChatPerson] {
+        guard searchedTerm == term else { return [] }
+        return results.filter { !isChosen($0) }
+    }
+
+    /// What restarts the search: the text to look for, or a retry.
+    private struct SearchKey: Hashable {
+        var term: String?
+        var retry: Int
+    }
+
+    private enum SearchStatus { case idle, searching, failed, empty, found }
+
+    private var searchStatus: SearchStatus {
+        guard let term else { return .idle }
+        if didFailToSearch && searchedTerm == term { return .failed }
+        if isSearching || searchedTerm != term { return .searching }
+        return results.isEmpty ? .empty : .found
     }
 
     /// One person is enough for a chat; a group also needs a name.
     private var canStart: Bool {
-        guard !isStarting, !selected.isEmpty else { return false }
+        guard !isStarting, !chosen.isEmpty else { return false }
         return !isGroup || !ChatLogic.trimmed(groupName).isEmpty
     }
 
@@ -47,13 +78,29 @@ struct NewChatSheet: View {
                     }
                 }
 
-                Section {
-                    ForEach(visiblePeople) { person in
-                        row(for: person)
+                if !chosen.isEmpty {
+                    Section("Chosen") {
+                        ForEach(chosen) { row(for: $0) }
                     }
-                } footer: {
-                    if !people.isEmpty {
-                        Text("Pick one person for a chat, or several for a group.")
+                }
+
+                if term != nil {
+                    if !foundPeople.isEmpty {
+                        Section("Results") {
+                            ForEach(foundPeople) { row(for: $0) }
+                        }
+                    } else if !chosen.isEmpty, searchStatus != .found {
+                        // With people already chosen the full-screen message would cover them,
+                        // so the state is one row in the list instead.
+                        Section { statusRow }
+                    }
+                } else if !recents.isEmpty {
+                    Section {
+                        ForEach(recents) { row(for: $0) }
+                    } header: {
+                        Text("Recent")
+                    } footer: {
+                        Text("Search by name to find anyone else.")
                     }
                 }
             }
@@ -62,7 +109,9 @@ struct NewChatSheet: View {
             .background(.appBackground)
             .navigationTitle("New Chat")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $search, prompt: "Search people")
+            .searchable(text: $search, prompt: "Search by name")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -86,17 +135,18 @@ struct NewChatSheet: View {
                 Text("Check your internet connection and try again.")
             }
         }
-        .task { await load() }
+        // Waits a moment after the last key press, and is cancelled by the next one.
+        .task(id: SearchKey(term: term, retry: retry)) { await runSearch() }
     }
 
     private func row(for person: ChatPerson) -> some View {
-        let isSelected = selected.contains(person.id)
+        let isSelected = isChosen(person)
 
         return Button {
             if isSelected {
-                selected.remove(person.id)
+                chosen.removeAll { $0.id == person.id }
             } else {
-                selected.insert(person.id)
+                chosen.append(person)
             }
         } label: {
             HStack(spacing: Spacing.cardGap) {
@@ -106,9 +156,11 @@ struct NewChatSheet: View {
                     Text(verbatim: person.name)
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
-                    Text(person.role.title)
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
+                    if let role = person.role {
+                        Text(role.title)
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -125,38 +177,78 @@ struct NewChatSheet: View {
         .accessibilityIdentifier("newChat.person.\(person.id)")
     }
 
+    /// The full-screen message, shown only while no one is chosen.
     @ViewBuilder
     private var placeholder: some View {
-        if isLoading {
-            ProgressView()
-        } else if didFailToLoad {
-            ContentUnavailableView {
-                Label("Can't load people", symbol: .warning)
-            } description: {
-                Text("Check your internet connection and try again.")
-            } actions: {
-                Button("Try Again") { Task { await load() } }
+        if chosen.isEmpty {
+            switch searchStatus {
+            case .idle:
+                if recents.isEmpty {
+                    ContentUnavailableView {
+                        Label("Find people", symbol: .people)
+                    } description: {
+                        Text("Type at least two letters of a name to search for coaches, advisors and other members.")
+                    }
+                }
+            case .searching:
+                ProgressView()
+            case .failed:
+                ContentUnavailableView {
+                    Label("Can't search", symbol: .warning)
+                } description: {
+                    Text("Check your internet connection and try again.")
+                } actions: {
+                    Button("Try Again") { retry += 1 }
+                }
+            case .empty:
+                ContentUnavailableView.search(text: search)
+            case .found:
+                EmptyView()
             }
-        } else if people.isEmpty {
-            ContentUnavailableView {
-                Label("No one to chat with yet", symbol: .people)
-            } description: {
-                Text("Coaches, advisors and other members appear here once they have an account.")
-            }
-        } else if visiblePeople.isEmpty {
-            ContentUnavailableView.search(text: search)
         }
     }
 
-    private func load() async {
-        isLoading = true
-        didFailToLoad = false
-        do {
-            people = try await store.loadPeople()
-        } catch {
-            didFailToLoad = true
+    /// The search state as a row, for when people are already chosen.
+    @ViewBuilder
+    private var statusRow: some View {
+        switch searchStatus {
+        case .searching:
+            HStack { ProgressView(); Text("Searching…").foregroundStyle(.textSecondary) }
+        case .failed:
+            Button("Can't search. Try Again") { retry += 1 }
+        case .empty:
+            Text("No people found. Names are matched from the start.")
+                .foregroundStyle(.textSecondary)
+        case .idle, .found:
+            EmptyView()
         }
-        isLoading = false
+    }
+
+    private func runSearch() async {
+        guard let text = term else {
+            results = []
+            isSearching = false
+            didFailToSearch = false
+            searchedTerm = nil
+            return
+        }
+        isSearching = true
+        didFailToSearch = false
+        // A short pause, so a search doesn't run for every letter while someone is typing.
+        try? await Task.sleep(for: .milliseconds(300))
+        if Task.isCancelled { return }
+        do {
+            let found = try await store.searchPeople(text)
+            if Task.isCancelled { return }
+            results = found
+            searchedTerm = text
+        } catch {
+            if Task.isCancelled { return }
+            results = []
+            didFailToSearch = true
+            searchedTerm = text
+        }
+        isSearching = false
     }
 
     private func start() async {

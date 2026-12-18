@@ -163,6 +163,48 @@ enum ChatLogic {
         return abs(latest.timeIntervalSince(message.createdAt)) < 0.001
     }
 
+    // MARK: Finding people (New Chat)
+
+    /// Fewest letters a search needs. New Chat never lists everyone, so the app keeps working
+    /// when it has many thousands of members.
+    static let minSearchLength = 2
+    /// Most people a search brings back.
+    static let maxSearchResults = 20
+    /// Most people in a recent-chats list.
+    static let maxRecentPeople = 6
+
+    /// The text to search for, or nil while there are too few letters.
+    static func searchTerm(_ text: String) -> String? {
+        let term = trimmed(text)
+        return term.count >= minSearchLength ? term : nil
+    }
+
+    /// The spellings a name search tries. Firestore matches the start of a name and cares about
+    /// capital letters, so "sara", "Sara" and "SARA" are all tried for what was typed.
+    static func nameVariants(of term: String) -> [String] {
+        let firstUpper = term.prefix(1).uppercased() + term.dropFirst()
+        var seen = Set<String>()
+        return [term, term.lowercased(), term.capitalized, firstUpper]
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    /// People the member has chatted with one to one, the most recent first. These show in
+    /// New Chat before anything is typed.
+    static func recentPeople(from conversations: [ChatConversation], viewer memberID: String) -> [ChatPerson] {
+        var seen = Set<String>()
+        return conversations
+            .filter { $0.kind == .direct && $0.memberIDs.count == 2 && $0.memberIDs.contains(memberID) }
+            .sorted { $0.activityDate > $1.activityDate }
+            .compactMap { conversation -> ChatPerson? in
+                guard let other = conversation.memberIDs.first(where: { $0 != memberID }),
+                      seen.insert(other).inserted else { return nil }
+                let name = conversation.memberNames[other] ?? conversation.title
+                return ChatPerson(id: other, name: name, role: nil)
+            }
+            .prefix(maxRecentPeople)
+            .map { $0 }
+    }
+
     /// Only a group admin pins. A direct chat has no admin.
     static func canPin(in conversation: ChatConversation, viewer memberID: String) -> Bool {
         conversation.kind != .direct && conversation.isAdmin(memberID)

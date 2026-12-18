@@ -40,7 +40,6 @@ private struct ChatRoomContent: View {
     @State private var attempt = 0
     @State private var isMakingPoll = false
     @State private var isSharingWorkout = false
-    @State private var isShowingVideoNote = false
     @State private var messageToReport: ChatMessage?
     @State private var messageToRemove: ChatMessage?
     @State private var didReport = false
@@ -66,16 +65,6 @@ private struct ChatRoomContent: View {
             ToolbarItem(placement: .principal) {
                 header
             }
-            if room.kind != .direct {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isShowingVideoNote = true
-                    } label: {
-                        Label("Group video call", symbol: .video)
-                    }
-                    .accessibilityIdentifier("chat.video")
-                }
-            }
         }
         .task(id: attempt) {
             await room.run()
@@ -87,11 +76,6 @@ private struct ChatRoomContent: View {
             ShareWorkoutSheet(workouts: workouts.history) { workout in
                 Task { await room.share(workout) }
             }
-        }
-        .alert("Group video calls", isPresented: $isShowingVideoNote) {
-            Button("OK") {}
-        } message: {
-            Text("Video calls for group sessions aren't available yet.")
         }
         .alert("Chat", isPresented: errorIsShown) {
             Button("OK") {}

@@ -59,8 +59,9 @@ protocol ChatService: AnyObject {
     /// Opens the chat for a group, a challenge or a person, making it the first time and adding
     /// the member to a group chat they haven't been in before.
     func open(_ target: ChatTarget) async throws -> ChatConversation
-    /// People the member can chat with (coaches, advisors and other members), not the member.
-    func people() async throws -> [ChatPerson]
+    /// People whose name starts with `term` (coaches, advisors and other members), not the member,
+    /// at most `ChatLogic.maxSearchResults`. New Chat never lists everyone.
+    func searchPeople(_ term: String) async throws -> [ChatPerson]
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatConversation
 

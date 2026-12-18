@@ -60,6 +60,38 @@ private func chat(
 @MainActor
 struct ChatLogicTests {
 
+    @Test func aSearchNeedsTwoLetters() {
+        #expect(ChatLogic.searchTerm("") == nil)
+        #expect(ChatLogic.searchTerm(" a ") == nil)
+        #expect(ChatLogic.searchTerm("  Sa ") == "Sa")
+    }
+
+    @Test func nameSearchTriesTheCommonSpellings() {
+        #expect(ChatLogic.nameVariants(of: "sara") == ["sara", "Sara"])
+        #expect(ChatLogic.nameVariants(of: "Sara") == ["Sara", "sara"])
+        #expect(ChatLogic.nameVariants(of: "sara m") == ["sara m", "Sara M", "Sara m"])
+        #expect(ChatLogic.nameVariants(of: "") == [])
+    }
+
+    @Test func recentPeopleAreTheOneToOneChatsNewestFirst() {
+        let older = chat("direct_ali_me", kind: .direct, members: ["me", "ali"], at: Fixture.now.addingTimeInterval(-3_600))
+        let newer = chat("direct_me_sara", kind: .direct, members: ["me", "sara"], at: Fixture.now)
+        let group = chat("g", kind: .group, members: ["me", "ali", "sara"], at: Fixture.now)
+        let sampleContact = chat("contact_me_expert", kind: .direct, members: ["me"], at: Fixture.now)
+
+        let people = ChatLogic.recentPeople(from: [older, group, sampleContact, newer], viewer: "me")
+
+        #expect(people.map(\.id) == ["sara", "ali"])
+        #expect(people.map(\.name) == ["Coach Sara", "Ali"])
+    }
+
+    @Test func recentPeopleStopAtTheLimit() {
+        let chats = (0..<10).map { index in
+            chat("direct_\(index)", kind: .direct, members: ["me", "p\(index)"], at: Fixture.now.addingTimeInterval(Double(-index)))
+        }
+        #expect(ChatLogic.recentPeople(from: chats, viewer: "me").count == ChatLogic.maxRecentPeople)
+    }
+
     @Test func filtersShowTheRightChats() {
         let group = chat("g", kind: .group)
         let challenge = chat("c", kind: .challenge)
@@ -550,11 +582,19 @@ struct MockChatServiceTests {
         await #expect(throws: ChatError.emptyMessage) { try await service.startGroupChat(title: "  ", with: [SampleChat.ali]) }
     }
 
-    @Test func peopleAreTheCoachesAdvisorsAndMembers() async throws {
-        let people = try await Fixture.service().people()
-        #expect(people.contains { $0.role == .coach })
-        #expect(people.contains { $0.role == .advisor })
-        #expect(!people.contains { $0.id == Fixture.member.id })
+    @Test func searchingFindsPeopleByNameAndNeverTheMember() async throws {
+        let service = Fixture.service()
+
+        let coach = try await service.searchPeople("coach")
+        #expect(coach.map(\.name) == ["Coach Sara M."])
+        #expect(coach.first?.role == .coach)
+        #expect(try await service.searchPeople("DR.").first?.role == .advisor)
+        // A search matches the start of a name, so a word in the middle doesn't match.
+        #expect(try await service.searchPeople("Sara").isEmpty)
+        #expect(try await service.searchPeople("zzz").isEmpty)
+        #expect(try await service.searchPeople("   ").isEmpty)
+        // The member (Naser in sample data) is never offered to themselves.
+        #expect(try await service.searchPeople(Fixture.member.name).isEmpty)
     }
 
     // MARK: Moderation
@@ -748,7 +788,7 @@ struct ChatStoreTests {
 
     @Test func aNewChatOpensItsTarget() async throws {
         let store = ChatStore(service: Fixture.service())
-        let people = try await store.loadPeople()
+        let people = try await store.searchPeople("Coach") + [SampleChat.ali]
         let person = try #require(people.first { $0.role == .coach })
 
         let target = try await store.startDirectChat(with: person)
@@ -968,7 +1008,7 @@ private final class FailingChatService: ChatService {
     func messages(in chatID: String) -> AsyncStream<[ChatMessage]> { AsyncStream { $0.finish() } }
     func presence(in chatID: String) -> AsyncStream<[ChatPresence]> { AsyncStream { $0.finish() } }
     func open(_ target: ChatTarget) async throws -> ChatConversation { throw DeadlineError() }
-    func people() async throws -> [ChatPerson] { throw DeadlineError() }
+    func searchPeople(_ term: String) async throws -> [ChatPerson] { throw DeadlineError() }
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation { throw DeadlineError() }
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatConversation { throw DeadlineError() }
     func send(_ content: ChatContent, in chatID: String) async throws { throw DeadlineError() }

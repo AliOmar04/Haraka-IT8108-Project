@@ -60,8 +60,16 @@ final class ChatStore {
 
     // MARK: New Chat
 
-    func loadPeople() async throws -> [ChatPerson] {
-        try await service.people()
+    /// People the member already chats with one to one, for New Chat before they type.
+    var recentPeople: [ChatPerson] {
+        ChatLogic.recentPeople(from: conversations, viewer: memberID)
+    }
+
+    /// People matching what the member typed. Nothing comes back for fewer than
+    /// `ChatLogic.minSearchLength` letters, so New Chat never lists everyone.
+    func searchPeople(_ text: String) async throws -> [ChatPerson] {
+        guard let term = ChatLogic.searchTerm(text) else { return [] }
+        return try await service.searchPeople(term)
     }
 
     func startDirectChat(with person: ChatPerson) async throws -> ChatTarget {

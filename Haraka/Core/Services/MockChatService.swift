@@ -106,8 +106,14 @@ final class MockChatService: ChatService {
         return chat
     }
 
-    func people() async throws -> [ChatPerson] {
-        SampleChat.people
+    func searchPeople(_ term: String) async throws -> [ChatPerson] {
+        // Names that start with the text, ignoring capitals: what the Firestore search finds.
+        let term = ChatLogic.trimmed(term).lowercased()
+        guard !term.isEmpty else { return [] }
+        return SampleChat.people
+            .filter { $0.id != memberID && $0.name.lowercased().hasPrefix(term) }
+            .prefix(ChatLogic.maxSearchResults)
+            .map { $0 }
     }
 
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation {
