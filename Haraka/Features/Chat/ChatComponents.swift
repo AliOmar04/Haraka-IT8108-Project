@@ -285,7 +285,7 @@ struct MessageBar: View {
             Button {
                 Task { await room.sendDraft() }
             } label: {
-                Image(symbol: .send)
+                Image(symbol: .sendMessage)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.textOnAction)
                     .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)

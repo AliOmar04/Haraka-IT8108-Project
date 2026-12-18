@@ -150,7 +150,7 @@ enum AppSymbol: String, CaseIterable, Sendable {
     // MARK: Chat (Feature 12). Messages uses `messages`, Share a workout uses `train`, Report uses `reports`.
 
     /// Send the message in the message bar.
-    case send = "paperplane"
+    case sendMessage = "paperplane"
     /// The pinned message of a chat.
     case pin = "pin"
     /// A poll in a chat.

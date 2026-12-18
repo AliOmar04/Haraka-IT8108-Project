@@ -110,6 +110,8 @@ struct NewChatSheet: View {
             .navigationTitle("New Chat")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, prompt: "Search by name")
+            // Keeps Cancel and Start on screen while the search field is in use.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .toolbar {
