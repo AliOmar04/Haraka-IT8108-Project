@@ -1,0 +1,152 @@
+import Foundation
+
+/// Sample reports, applications and platform numbers matching the Feature 15 mockups.
+final class MockAdminService: AdminService {
+    private let now: () -> Date
+
+    init(now: @escaping () -> Date = { .now }) {
+        self.now = now
+    }
+
+    func platformStats() async throws -> PlatformStats {
+        SampleAdmin.stats
+    }
+
+    func reports() async throws -> [ModerationReport] {
+        SampleAdmin.reports(now: now())
+    }
+
+    func applications() async throws -> [ExpertApplication] {
+        SampleAdmin.applications(now: now())
+    }
+
+    func flaggedGroups() async throws -> [FlaggedGroup] {
+        SampleAdmin.flaggedGroups
+    }
+
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
+
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
+}
+
+/// The sample moderation queue. Names and messages are made up.
+enum SampleAdmin {
+    static let stats = PlatformStats(
+        activeUsers: 12_480,
+        newThisWeek: 640,
+        // Monday to Sunday. Saturday is the busiest day.
+        dailyActiveUsers: [
+            DailyActiveUsers(weekday: 1, count: 7_800),
+            DailyActiveUsers(weekday: 2, count: 8_600),
+            DailyActiveUsers(weekday: 3, count: 8_200),
+            DailyActiveUsers(weekday: 4, count: 9_400),
+            DailyActiveUsers(weekday: 5, count: 9_000),
+            DailyActiveUsers(weekday: 6, count: 10_400),
+            DailyActiveUsers(weekday: 7, count: 9_800),
+        ]
+    )
+
+    static let flaggedGroups = [
+        FlaggedGroup(id: "group-deals", name: "Daily Shred Deals", reason: "Spam", memberCount: 128),
+        FlaggedGroup(id: "group-quickfix", name: "Quick Fix Diets", reason: "Unsafe advice", memberCount: 342),
+    ]
+
+    static func reports(now: Date) -> [ModerationReport] {
+        let hour: TimeInterval = 3_600
+        let day: TimeInterval = 86_400
+        return [
+            ModerationReport(
+                id: 2041, contentKind: .post, authorHandle: "user_fit99", source: "Community feed",
+                postedAt: now - 3 * hour,
+                text: "Lose 10 kg in a week with these pills! DM me to order.",
+                hasPhoto: true, reason: "Spam and misleading health claims", reporterCount: 5, aiRisk: .high,
+                authorWarnings: 2, authorJoinedAt: now - 270 * day
+            ),
+            ModerationReport(
+                id: 2040, contentKind: .post, authorHandle: "user_slimfast", source: "Community feed",
+                postedAt: now - 5 * hour,
+                text: "Eat one apple a day for a month. It works every time, no matter what.",
+                hasPhoto: false, reason: "Unsafe health advice", reporterCount: 4, aiRisk: .high,
+                authorWarnings: 1, authorJoinedAt: now - 120 * day
+            ),
+            ModerationReport(
+                id: 2038, contentKind: .message, authorHandle: "user_gymtroll", source: "Group chat",
+                postedAt: now - day,
+                text: "You people are so lazy. Just delete the app and stop wasting everyone's time.",
+                hasPhoto: false, reason: "Harassment", reporterCount: 3, aiRisk: .medium,
+                authorWarnings: 0, authorJoinedAt: now - 45 * day
+            ),
+            ModerationReport(
+                id: 2037, contentKind: .post, authorHandle: "user_growfast", source: "Community feed",
+                postedAt: now - 8 * hour,
+                text: "Follow my page for free followers!!! Link in my bio.",
+                hasPhoto: false, reason: "Spam", reporterCount: 2, aiRisk: .medium,
+                authorWarnings: 3, authorJoinedAt: now - 20 * day
+            ),
+            ModerationReport(
+                id: 2035, contentKind: .post, authorHandle: "user_runner22", source: "Community feed",
+                postedAt: now - 2 * day,
+                text: "This coach is a fraud. Do not book him, he just takes your money.",
+                hasPhoto: false, reason: "Accusation without evidence", reporterCount: 1, aiRisk: .low,
+                authorWarnings: 0, authorJoinedAt: now - 300 * day
+            ),
+            ModerationReport(
+                id: 2034, contentKind: .post, authorHandle: "user_proteinhub", source: "Community feed",
+                postedAt: now - 30 * hour,
+                text: "Selling protein powder, message me for prices.",
+                hasPhoto: true, reason: "Selling without permission", reporterCount: 2, aiRisk: .low,
+                authorWarnings: 1, authorJoinedAt: now - 60 * day
+            ),
+            ModerationReport(
+                id: 2031, contentKind: .message, authorHandle: "user_boost77", source: "Group chat",
+                postedAt: now - 10 * hour,
+                text: "Take two of these tablets before every workout. No doctor needed.",
+                hasPhoto: false, reason: "Unsafe health advice", reporterCount: 3, aiRisk: .high,
+                authorWarnings: 0, authorJoinedAt: now - 15 * day
+            ),
+        ]
+    }
+
+    static func applications(now: Date) -> [ExpertApplication] {
+        let day: TimeInterval = 86_400
+        func documents(certificate: String, size: String) -> [SubmittedDocument] {
+            [
+                SubmittedDocument(title: certificate, detail: "PDF · \(size)", kind: .certificate),
+                SubmittedDocument(title: "First Aid / CPR certificate", detail: "PDF · 640 KB · expires 2027", kind: .certificate),
+                SubmittedDocument(title: "National ID (CPR)", detail: "Image · identity match", kind: .identity),
+            ]
+        }
+        return [
+            ExpertApplication(
+                id: "application-reem", name: "Reem A.", kind: .fitnessCoach, appliedAt: now - 2 * day,
+                documents: documents(certificate: "Yoga Alliance RYT-200 certificate", size: "1.2 MB"),
+                expertID: "expert-reem-a"
+            ),
+            ExpertApplication(
+                id: "application-dana", name: "Dana R.", kind: .nutritionAdvisor, appliedAt: now - 1 * day,
+                documents: documents(certificate: "Bachelor of Nutrition degree", size: "2.4 MB"),
+                expertID: "expert-dana"
+            ),
+            ExpertApplication(
+                id: "application-omar", name: "Omar T.", kind: .fitnessCoach, appliedAt: now - 1 * day,
+                documents: documents(certificate: "NASM Certified Personal Trainer", size: "980 KB"),
+                expertID: "expert-omar"
+            ),
+            ExpertApplication(
+                id: "application-salma", name: "Salma N.", kind: .nutritionAdvisor, appliedAt: now - 12 * 3_600,
+                documents: documents(certificate: "Registered Dietitian licence", size: "1.8 MB"),
+                expertID: "expert-salma"
+            ),
+            ExpertApplication(
+                id: "application-yaser", name: "Yaser H.", kind: .fitnessCoach, appliedAt: now - 6 * 3_600,
+                documents: documents(certificate: "ACE Group Fitness Instructor", size: "1.1 MB"),
+                expertID: "expert-yaser"
+            ),
+            ExpertApplication(
+                id: "application-mona", name: "Mona F.", kind: .fitnessCoach, appliedAt: now - 3 * 3_600,
+                documents: documents(certificate: "Certified Pilates Instructor", size: "1.5 MB"),
+                expertID: "expert-mona"
+            ),
+        ]
+    }
+}

@@ -10,6 +10,7 @@ struct ProgramBuilderView: View {
     @Environment(CoachStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The program being edited, or nil for a new program.
     let programID: CoachProgram.ID?
@@ -26,6 +27,12 @@ struct ProgramBuilderView: View {
     @State private var renamingDay: Int?
     @State private var dayName = ""
     @State private var errorMessage: LocalizedStringResource?
+    /// True once the program is saved. The Save button turns into a green "Saved", then the builder closes.
+    @State private var didSave = false
+    /// True once the program is assigned. The Assign button turns green and says "Assigned", then the builder closes.
+    @State private var didAssign = false
+    /// The exercise just added, which glows green for a moment so it is easy to spot.
+    @State private var highlightedExerciseID: ProgramExercise.ID?
 
     init(programID: CoachProgram.ID?, week: Int = 0) {
         self.programID = programID
@@ -50,7 +57,7 @@ struct ProgramBuilderView: View {
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Assign to Clients") {
+            PrimaryButton("Assign to Clients", isSuccess: didAssign, successTitle: "Assigned") {
                 isAssigning = true
             }
             .disabled(!draft.canSave)
@@ -73,9 +80,23 @@ struct ProgramBuilderView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
-                    .disabled(!draft.canSave)
-                    .accessibilityIdentifier("builder.save")
+                Button { save() } label: {
+                    if didSave {
+                        // The tick draws itself where "Save" was.
+                        HStack(spacing: Spacing.xSmall) {
+                            SuccessCheckmark(tint: .success, size: 18)
+                            Text("Saved")
+                        }
+                        .foregroundStyle(.success)
+                    } else {
+                        Text("Save")
+                    }
+                }
+                .harakaAnimation(Motion.celebrate, value: didSave)
+                .sensoryFeedback(.success, trigger: didSave) { _, saved in saved }
+                .allowsHitTesting(!didSave)
+                .disabled(!draft.canSave)
+                .accessibilityIdentifier("builder.save")
             }
         }
         .task {
@@ -99,7 +120,12 @@ struct ProgramBuilderView: View {
         .sheet(isPresented: $isAssigning) {
             AssignClientsSheet(program: draft) { _ in
                 original = draft
-                dismiss()
+                didAssign = true
+                // Let the button show "Assigned" for a moment, then close the builder.
+                Task {
+                    try? await Task.sleep(for: .seconds(1.1))
+                    dismiss()
+                }
             }
         }
         .alert("Rename day", isPresented: Binding { renamingDay != nil } set: { if !$0 { renamingDay = nil } }) {
@@ -247,6 +273,8 @@ struct ProgramBuilderView: View {
                         ForEach(programDay.exercises) { exercise in
                             exerciseRow(exercise, day: day, isFirst: exercise.id == programDay.exercises.first?.id,
                                         isLast: exercise.id == programDay.exercises.last?.id)
+                                // A new exercise pops in; a removed one folds away.
+                                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
                         }
                     }
                 }
@@ -281,11 +309,11 @@ struct ProgramBuilderView: View {
                     editing = EditTarget(week: weekIndex, day: day, exercise: exercise)
                 }
                 Button("Move Up", systemImage: AppSymbol.moveUp.rawValue) {
-                    draft.move(exercise.id, by: -1, week: weekIndex, day: day)
+                    animated { draft.move(exercise.id, by: -1, week: weekIndex, day: day) }
                 }
                 .disabled(isFirst)
                 Button("Move Down", systemImage: AppSymbol.moveDown.rawValue) {
-                    draft.move(exercise.id, by: 1, week: weekIndex, day: day)
+                    animated { draft.move(exercise.id, by: 1, week: weekIndex, day: day) }
                 }
                 .disabled(isLast)
                 Button("Swap Exercise", systemImage: AppSymbol.swap.rawValue) {
@@ -293,7 +321,7 @@ struct ProgramBuilderView: View {
                 }
                 Divider()
                 Button("Remove", systemImage: AppSymbol.delete.rawValue, role: .destructive) {
-                    draft.remove(exercise.id, week: weekIndex, day: day)
+                    animated { draft.remove(exercise.id, week: weekIndex, day: day) }
                 }
             } label: {
                 Image(symbol: .more)
@@ -304,6 +332,12 @@ struct ProgramBuilderView: View {
             }
             .accessibilityLabel("Options for \(exercise.exercise.name)")
             .accessibilityIdentifier("builder.exerciseMenu.\(exercise.exercise.id)")
+        }
+        // A just-added exercise glows green for a moment.
+        .background {
+            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                .fill(highlightedExerciseID == exercise.id ? Color.mintTint : Color.clear)
+                .padding(-Spacing.xSmall)
         }
         .accessibilityElement(children: .contain)
     }
@@ -325,7 +359,26 @@ struct ProgramBuilderView: View {
             swapped.exercise = exercise
             draft.update(swapped, week: target.week, day: target.day)
         } else {
-            draft.add(.standard(exercise), week: target.week, day: target.day)
+            animated { draft.add(.standard(exercise), week: target.week, day: target.day) }
+            highlightNewestExercise(week: target.week, day: target.day)
+        }
+    }
+
+    /// Runs a change with a short animation (none when Reduce Motion is on).
+    private func animated(_ change: () -> Void) {
+        withAnimation(reduceMotion ? nil : Motion.standard, change)
+    }
+
+    /// Makes the exercise just added to a day glow green for a moment, so it is easy to spot.
+    private func highlightNewestExercise(week: Int, day: Int) {
+        guard draft.weeks.indices.contains(week), draft.weeks[week].days.indices.contains(day),
+              let newest = draft.weeks[week].days[day].exercises.last?.id else { return }
+        withAnimation(reduceMotion ? nil : Motion.quick) { highlightedExerciseID = newest }
+        Task {
+            try? await Task.sleep(for: .seconds(1.3))
+            withAnimation(reduceMotion ? nil : Motion.standard) {
+                if highlightedExerciseID == newest { highlightedExerciseID = nil }
+            }
         }
     }
 
@@ -334,6 +387,9 @@ struct ProgramBuilderView: View {
             do {
                 try await store.save(draft)
                 original = draft
+                didSave = true
+                // Let the button show "Saved" for a moment, then close the builder.
+                try? await Task.sleep(for: .seconds(0.9))
                 dismiss()
             } catch {
                 errorMessage = "Please try again."

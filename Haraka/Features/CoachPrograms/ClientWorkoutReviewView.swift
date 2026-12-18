@@ -287,8 +287,8 @@ private struct SentFeedbackCard: View {
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
                 } icon: {
-                    Image(symbol: .done)
-                        .foregroundStyle(.success)
+                    // The tick draws itself when the Send Feedback form turns into this card.
+                    SuccessCheckmark(tint: .success, size: 22)
                 }
                 if !feedback.cues.isEmpty {
                     Text(feedback.cues.map { String(localized: $0.title) }.formatted(.list(type: .and)))

@@ -11,6 +11,10 @@ final class MockExpertService: ExpertService {
     func book(_ booking: Booking) async throws {
         bookings.append(booking)
     }
+
+    func cancel(_ id: Booking.ID) async throws {
+        bookings.removeAll { $0.id == id }
+    }
 }
 
 /// The sample marketplace. Names are fictional; the verified flag stands in for Feature 15.
@@ -142,6 +146,107 @@ enum SampleExperts {
             clientCount: 11,
             credentials: ["Bachelor of Nutrition"],
             bio: "Simple eating plans for people managing blood sugar.",
+            reviews: [],
+            busyHours: []
+        ),
+        // Applicants waiting in Feature 15. Their profiles exist but stay hidden until an Admin approves them.
+        Expert(
+            id: "expert-reem-a",
+            name: "Reem A.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: true,
+            specialties: ["Yoga", "Mobility"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate],
+            modes: [.online, .inPerson],
+            pricePerSession: 11,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 4,
+            clientCount: 0,
+            credentials: ["Yoga Alliance RYT-200"],
+            bio: "Gentle yoga and mobility sessions for every level.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-omar",
+            name: "Omar T.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: false,
+            specialties: ["Strength", "Weight loss"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate, .advanced],
+            modes: [.online, .inPerson],
+            pricePerSession: 13,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 6,
+            clientCount: 0,
+            credentials: ["NASM Certified Personal Trainer"],
+            bio: "Strength training plans built around your week.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-salma",
+            name: "Salma N.",
+            kind: .nutritionAdvisor,
+            isVerified: false,
+            isFemale: true,
+            specialties: ["Weight management", "Family meals"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate],
+            modes: [.online],
+            pricePerSession: 15,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 5,
+            clientCount: 0,
+            credentials: ["Registered Dietitian"],
+            bio: "Practical meal plans that fit family life.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-yaser",
+            name: "Yaser H.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: false,
+            specialties: ["Group fitness", "Cardio"],
+            languages: ["Arabic"],
+            levels: [.beginner, .intermediate],
+            modes: [.inPerson],
+            pricePerSession: 9,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 3,
+            clientCount: 0,
+            credentials: ["ACE Group Fitness Instructor"],
+            bio: "Energetic cardio and group training sessions.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-mona",
+            name: "Mona F.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: true,
+            specialties: ["Pilates", "Posture"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate],
+            modes: [.online, .inPerson],
+            pricePerSession: 12,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 5,
+            clientCount: 0,
+            credentials: ["Certified Pilates Instructor"],
+            bio: "Pilates for posture, core strength and back care.",
             reviews: [],
             busyHours: []
         ),

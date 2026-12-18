@@ -64,8 +64,9 @@ struct SignInView: View {
                     .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .trailing)
                     .accessibilityIdentifier("signIn.forgot")
 
-                PrimaryButton(isSigningIn ? "Signing In…" : "Sign In", action: signIn)
-                    .disabled(!canSignIn)
+                PrimaryButton(isSigningIn ? "Signing In…" : "Sign In", isLoading: isSigningIn, action: signIn)
+                    // While signing in the button shows its own spinner (and ignores taps), so it is not dimmed.
+                    .disabled(!canSignIn && !isSigningIn)
                     .accessibilityIdentifier("signIn.submit")
 
                 orDivider

@@ -7,11 +7,14 @@ import SwiftUI
 /// trust), the key facts, the heat and safety note, and who is going, with one primary button.
 struct ActivityDetailsView: View {
     @Environment(GroupActivityStore.self) private var store
+    @Environment(AppState.self) private var appState
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     let activityID: GroupActivity.ID
 
     @State private var isWorking = false
     @State private var isConfirmingLeave = false
+    /// The live session shown full screen (Screen 5.3), if the member has opened it.
+    @State private var liveSession: LiveSessionStore?
     @State private var errorMessage: LocalizedStringResource?
 
     var body: some View {
@@ -64,6 +67,8 @@ struct ActivityDetailsView: View {
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
             joinControl(activity)
+                .harakaAnimation(Motion.celebrate, value: store.isJoined(activity))
+                .sensoryFeedback(.success, trigger: store.isJoined(activity)) { _, joined in joined }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.top, Spacing.small)
@@ -79,6 +84,9 @@ struct ActivityDetailsView: View {
                 }
                 .accessibilityIdentifier("activity.share")
             }
+        }
+        .fullScreenCover(item: $liveSession) { session in
+            LiveSessionFlow(session: session)
         }
         .confirmationDialog("Leave this activity?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
             Button("Leave Activity", role: .destructive) {
@@ -179,11 +187,28 @@ struct ActivityDetailsView: View {
     @ViewBuilder
     private func joinControl(_ activity: GroupActivity) -> some View {
         if store.isJoined(activity) {
-            SecondaryButton("You're going · Leave", symbol: .done) {
-                isConfirmingLeave = true
+            VStack(spacing: Spacing.small) {
+                if store.canOpenLiveSession(activity) {
+                    PrimaryButton("Join Live Session", symbol: .play) {
+                        liveSession = store.makeLiveSession(
+                            for: activity,
+                            memberName: appState.currentUser?.name ?? String(localized: "Member")
+                        )
+                    }
+                    .accessibilityIdentifier("activity.liveSession")
+                } else if activity.route.count > 1 {
+                    Text("The live session opens 30 minutes before the start.")
+                        .font(.haraka.caption)
+                        .foregroundStyle(.textSecondary)
+                        .accessibilityIdentifier("activity.liveSessionLater")
+                }
+                SecondaryButton("You're going · Leave", symbol: .done) {
+                    isConfirmingLeave = true
+                }
+                .disabled(isWorking)
+                .accessibilityIdentifier("activity.leave")
             }
-            .disabled(isWorking)
-            .accessibilityIdentifier("activity.leave")
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
         } else if activity.isFull {
             PrimaryButton("Activity Full") {}
                 .disabled(true)
@@ -193,6 +218,7 @@ struct ActivityDetailsView: View {
                 run { try await store.join(activity) }
             }
             .disabled(isWorking)
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
             .accessibilityIdentifier("activity.joinActivity")
         }
     }
@@ -293,6 +319,8 @@ private struct SafetyNote: View {
         ActivityDetailsView(activityID: "sunset-walk-bahrain-bay")
     }
     .environment(PreviewStores.groupActivities())
+    .environment(AppState())
+    .environment(WorkoutStore())
 }
 
 #Preview("Activity Details — Dark") {
@@ -300,6 +328,8 @@ private struct SafetyNote: View {
         ActivityDetailsView(activityID: "sunrise-yoga-arad-fort")
     }
     .environment(PreviewStores.groupActivities())
+    .environment(AppState())
+    .environment(WorkoutStore())
     .preferredColorScheme(.dark)
 }
 

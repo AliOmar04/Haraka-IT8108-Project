@@ -41,6 +41,16 @@ struct AccountValidationTests {
         #expect(!draft.isValid, "Admins can't sign up from the app")
     }
 
+    // Sprint 2 testing: "22.5" passed the check on Screen 1.3 but was saved as an empty age.
+    @Test func ageAndHeightMustBeWholeNumbers() {
+        #expect(HealthProfileView.check("22", 13...100, wholeNumber: true))
+        #expect(!HealthProfileView.check("22.5", 13...100, wholeNumber: true))
+        #expect(!HealthProfileView.check("175,5", 100...250, wholeNumber: true))
+        #expect(HealthProfileView.check("", 13...100, wholeNumber: true), "Empty is allowed: the step is optional")
+        #expect(!HealthProfileView.check("12", 13...100, wholeNumber: true))
+        #expect(HealthProfileView.check("82.5", 30...300), "Weight may have decimals")
+    }
+
     @Test func emailIsTrimmedAndLowerCased() {
         let draft = AccountDraft(name: "Naser", email: "  Naser@Example.COM ", password: "Haraka123")
         #expect(draft.trimmedEmail == "naser@example.com")

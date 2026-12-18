@@ -70,6 +70,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
                     .symbolVariant(.fill)
                     .font(.title2)
                     .frame(height: iconHeight)
+                    // The icon of the tab you just opened bounces.
+                    .symbolEffect(.bounce, options: .nonRepeating, value: isSelected)
                     .accessibilityHidden(true)
                 Text(tab.title)
                     .font(.haraka.tabLabel)
@@ -93,6 +95,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        // A light selection tick when a tab becomes the selected one.
+        .sensoryFeedback(.selection, trigger: isSelected) { _, selected in selected }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(tab.accessibilityIdentifier)
         // Tab bars don't grow with Dynamic Type; long-press shows the enlarged item instead.
@@ -100,8 +104,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
     }
 }
 
-/// The bottom bar area: `HarakaTabBar` plus an optional trailing view (the Member `+`),
-/// inset from the screen edges. Capped at a moderate Dynamic Type size, like the system bar.
+/// The bottom bar area: `HarakaTabBar` plus an optional floating view (the Member `+`) above
+/// its trailing end, inset from the screen edges. Capped at a moderate Dynamic Type size, like the system bar.
 /// On iPad it keeps a phone-like width, centred, instead of stretching across the screen.
 struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
     @Binding var selection: TabValue
@@ -112,11 +116,12 @@ struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
         // rendered together: they share the same light and shadow, and blend into each other
         // when they come within `spacing` of one another.
         GlassEffectContainer(spacing: Spacing.small) {
-            // A little wider than the container's blend distance, so the pill and the `+`
-            // stay separate at rest and only merge while being pressed.
-            HStack(spacing: Spacing.cardGap) {
-                HarakaTabBar(selection: $selection)
+            // The pill takes the whole width and the `+` sits in its own row above its trailing
+            // end, `cardGap` clear of the pill, so the two glass shapes stay separate at rest.
+            // The row is part of the bar area (not an overlay), so touches on the `+` reach it.
+            VStack(alignment: .trailing, spacing: Spacing.cardGap) {
                 trailing
+                HarakaTabBar(selection: $selection)
             }
         }
         .frame(maxWidth: Size.tabBarMaxWidth)

@@ -17,9 +17,7 @@ struct FeedView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.cardGap) {
             if !store.hasLoaded {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Spacing.cardGap * 3)
+                SkeletonCards()
             } else if store.didFailToLoad {
                 ContentUnavailableView {
                     Label("Couldn't load the feed", symbol: .community)

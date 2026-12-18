@@ -16,6 +16,8 @@ import SwiftUI
     @State private var coachStore = CoachStore()
     /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
     @State private var expertStore = ExpertStore()
+    /// Moderation reports, expert applications and platform numbers (Feature 15), shared by the Admin tabs.
+    @State private var adminStore = AdminStore()
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
@@ -45,7 +47,10 @@ import SwiftUI
             ))
             // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
             _groupActivityStore = State(initialValue: GroupActivityStore(
-                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() })
+                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() }),
+                // The live session shares positions through the database, and uses the phone's GPS.
+                liveService: FirestoreLiveSessionService(memberID: { DeviceMemberID.current() }),
+                positionSource: GPSPositionSource()
             ))
             // The feed and the groups are shared by every phone.
             _communityStore = State(initialValue: CommunityStore(
@@ -69,6 +74,7 @@ import SwiftUI
                 .environment(chatStore)
                 .environment(coachStore)
                 .environment(expertStore)
+                .environment(adminStore)
                 .environment(wellnessStore)
         }
     }

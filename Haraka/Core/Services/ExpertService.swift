@@ -8,4 +8,7 @@ protocol ExpertService {
 
     /// Saves a booking for the member.
     func book(_ booking: Booking) async throws
+
+    /// Cancels one of the member's bookings, which frees the expert's time slot again.
+    func cancel(_ id: Booking.ID) async throws
 }

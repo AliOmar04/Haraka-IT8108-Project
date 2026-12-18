@@ -209,6 +209,27 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("tab.member.nutrition").isSelected, "Eat opens the Nutrition tab")
     }
 
+    @MainActor
+    func testLogFoodAndUpdateDiaryCalories() {
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        let search = element("nutrition.search")
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        if !search.isHittable { app.swipeUp() }
+        search.tap()
+
+        let foodSearch = app.textFields["nutrition.foodSearch"]
+        XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
+        foodSearch.tap()
+        foodSearch.typeText("Machboos")
+        element("nutrition.food.machboos").tap()
+        element("nutrition.log").tap()
+
+        let calories = app.staticTexts["nutrition.calories"]
+        XCTAssertTrue(calories.waitForExistence(timeout: 5))
+        XCTAssertEqual(calories.label, "520")
+    }
+
     // MARK: - Workout tracking (Feature 4)
 
     /// Train Hub → Start Workout → tick a set → End → Summary → Save → shown first in History.
@@ -283,6 +304,58 @@ final class HarakaUITests: XCTestCase {
         element("activity.joinActivity").tap()
         XCTAssertTrue(element("activity.leave").exists, "Joining switches the button to Leave")
         XCTAssertTrue(participants.label.contains("13 going"), "After joining: \(participants.label)")
+    }
+
+    /// Join the Sunset Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
+    @MainActor
+    func testJoinAndRunALiveGroupSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.groupActivities").tap()
+        allowLocationIfAsked()
+        element("activity.pin.sunset-walk-bahrain-bay").tap()
+        element("activity.preview").tap()
+
+        // The live session is only for members who joined.
+        XCTAssertFalse(app.descendants(matching: .any)["activity.liveSession"].exists)
+        element("activity.joinActivity").tap()
+        element("activity.liveSession").tap()
+
+        // Status pill, map, stats, leaderboard and message ticker are all there.
+        XCTAssertTrue(element("live.status").label.contains("LIVE"))
+        XCTAssertTrue(element("live.map").exists)
+        XCTAssertTrue(element("live.distance").exists)
+        XCTAssertTrue(element("live.leaderboard").exists)
+        XCTAssertTrue(element("live.ticker").label.contains("Great pace"), element("live.ticker").label)
+
+        // Pause stops tracking; Resume starts it again.
+        element("live.pause").tap()
+        XCTAssertTrue(element("live.status").label.contains("PAUSED"))
+        element("live.resume").tap()
+        XCTAssertTrue(element("live.status").label.contains("LIVE"))
+
+        // Write to the group; the new message becomes the ticker.
+        element("live.chat").tap()
+        let field = element("live.chat.field")
+        field.tap()
+        field.typeText("On my way")
+        element("live.chat.send").tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(element("live.ticker").label.contains("On my way"), element("live.ticker").label)
+
+        // SOS asks first, then tells the group.
+        element("live.sos").tap()
+        app.buttons["Send SOS"].tap()
+        XCTAssertTrue(app.alerts["SOS sent"].waitForExistence(timeout: 5))
+        app.alerts["SOS sent"].buttons["OK"].tap()
+        XCTAssertTrue(element("live.ticker").label.contains("needs help"), element("live.ticker").label)
+
+        // End asks first, then opens the Summary, and Save closes the whole flow.
+        element("live.end").tap()
+        app.buttons["End Session"].tap()
+        XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
+        element("summary.save").tap()
+        XCTAssertTrue(element("activity.leave").exists, "Back on Activity Details")
     }
 
     /// Taps "Allow" on the location permission alert if iOS shows it.
@@ -510,12 +583,12 @@ final class HarakaUITests: XCTestCase {
     func testNudgeAClientWhoMissedWorkouts() throws {
         signIn(as: "coach")
 
-        element("coach.attention.client-omar").tap()
-        let alert = app.alerts["Nudge sent"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        let pill = element("coach.attention.client-omar")
+        pill.tap()
 
-        XCTAssertTrue(app.descendants(matching: .any)["coach.attention.client-omar"].waitForNonExistence(timeout: 5))
+        // The pill turns green and says "Nudged" for a moment (too short for a UI test to catch
+        // reliably), then Omar's task folds away.
+        XCTAssertTrue(app.descendants(matching: .any)["coach.attention.client-omar"].waitForNonExistence(timeout: 8))
     }
 
     @MainActor
@@ -606,9 +679,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("book.summary").label.contains("Total: 12 BD"))
         element("book.confirm").tap()
 
-        let alert = app.alerts["Booking confirmed"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        // An animated confirmation card shows for about a second, then closes the sheet by itself.
 
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5), "The profile shows the booked session")
     }
@@ -680,6 +751,148 @@ final class HarakaUITests: XCTestCase {
         // The chosen answer is marked as selected.
         expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: option)
         waitForExpectations(timeout: 5)
+    }
+
+    /// Book a session, go back to Find an Expert, cancel it from "Your upcoming sessions".
+    @MainActor
+    func testCancelABookedSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        // Back on Find an Expert, the session is listed with the booking count.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(element("sessions.count").label.contains("1 of 4"))
+        element("sessions.cancel.0").tap()
+        app.buttons["Cancel Session"].firstMatch.tap()
+
+        // "Cancelled" shows in the pill for about a second, then the row folds away.
+        XCTAssertTrue(element("sessions.row.0").waitForNonExistence(timeout: 8), "The cancelled session leaves the list")
+    }
+
+    /// With a session at 15:00, only the hours right beside it (14:00 and 16:00) can be booked with the same expert.
+    @MainActor
+    func testSecondHourMustBeNextToTheFirst() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        XCTAssertTrue(element("book.backToBack").waitForExistence(timeout: 5), "The sheet explains the rule")
+        XCTAssertTrue(element("book.slot.16").isEnabled, "The hour after is open")
+        XCTAssertTrue(element("book.slot.14").isEnabled, "The hour before is open")
+        XCTAssertFalse(element("book.slot.17").isEnabled, "An hour further away is closed")
+    }
+
+    // MARK: - Admin moderation & expert verification (Feature 15)
+
+    @MainActor
+    func testReviewAndRemoveAReportedPost() throws {
+        signIn(as: "admin")
+        XCTAssertTrue(element("admin.stats").exists)
+
+        element("tab.admin.reports").tap()
+        // The riskiest report is first in the queue; open #2041 (AI risk: High, 5 reporters).
+        element("reports.row.2041").tap()
+        XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
+        element("report.remove").tap()
+
+        // Removing needs a confirmation, because it affects another member.
+        let alert = app.alerts["Remove this post?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Remove"].tap()
+
+        // Back in the queue, the report is gone.
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    @MainActor
+    func testApproveAnExpertApplicationAfterTheChecklist() throws {
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-reem").tap()
+
+        let approve = element("verify.approve")
+        XCTAssertFalse(approve.isEnabled, "Approving needs every check")
+        for check in ["certificateValid", "nameMatchesID", "profileAppropriate"] {
+            turnOn("verify.check.\(check)")
+        }
+        XCTAssertTrue(approve.isEnabled)
+        approve.tap()
+
+        // An animated confirmation card shows for about a second, then closes the screen by itself.
+        // The card is gone before a UI test can reliably catch it, so the test checks what happens
+        // after it: the screen closes without anyone tapping an OK button.
+
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-reem"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRejectingAnApplicationNeedsANote() throws {
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-omar").tap()
+
+        let reject = element("verify.reject")
+        XCTAssertFalse(reject.isEnabled, "Rejecting needs a note")
+        let note = element("verify.note")
+        note.tap()
+        note.typeText("Please upload a clearer profile photo.")
+        element("verify.keyboardDone").tap() // the keyboard covers the buttons
+        XCTAssertTrue(reject.isEnabled)
+        reject.tap()
+
+        // An animated confirmation card shows for about a second, then closes the screen by itself.
+        // The card is gone before a UI test can reliably catch it, so the test checks what happens
+        // after it: the screen closes without anyone tapping an OK button.
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-omar"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAnApprovedExpertAppearsInFindAnExpert() throws {
+        // Dana R. is a nutrition advisor who is not verified yet, so members can't find her.
+        signIn(as: "admin")
+        element("tab.admin.verify").tap()
+        element("verify.row.application-dana").tap()
+        for check in ["certificateValid", "nameMatchesID", "profileAppropriate"] {
+            turnOn("verify.check.\(check)")
+        }
+        element("verify.approve").tap()
+        // The confirmation card closes the screen by itself; wait for the application to leave the queue.
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-dana"].waitForNonExistence(timeout: 8))
+
+        // Same app run: switch to a Member and look under Nutrition Advisors.
+        element("tab.admin.settings").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.kind").buttons["Nutrition Advisors"].tap()
+        XCTAssertTrue(element("findExpert.row.expert-dana").waitForExistence(timeout: 5), "The approved expert is now listed")
+    }
+
+    /// Turns a switch on. The identifier is on the row, so look for the switch inside it first.
+    @MainActor
+    private func turnOn(_ identifier: String) {
+        let row = element(identifier)
+        let toggle = row.switches.firstMatch
+        (toggle.exists ? toggle : row).tap()
     }
 
     // MARK: - Other roles

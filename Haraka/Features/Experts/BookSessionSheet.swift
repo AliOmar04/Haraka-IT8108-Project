@@ -15,7 +15,8 @@ struct BookSessionSheet: View {
     @State private var start: Date?
     @State private var note = ""
     @State private var isSaving = false
-    @State private var confirmed: Booking?
+    /// True once the booking is saved. The Confirm button turns green and says "Booked", then the sheet closes.
+    @State private var isBooked = false
     @State private var failure: BookingError?
     @State private var didFail = false
 
@@ -30,7 +31,22 @@ struct BookSessionSheet: View {
     }
 
     private var canConfirm: Bool {
-        start != nil && !isSaving
+        start != nil && !isSaving && !isBooked && !isAtLimit
+    }
+
+    /// Why this expert can't be booked at all right now (two hours already booked with them, or two
+    /// other experts already booked). Once this booking is saved the rules may start to apply, but then
+    /// the button is showing "Booked", so it doesn't count.
+    private var blockReason: BookingError? {
+        isBooked ? nil : store.blockingReason(for: expert)
+    }
+
+    private var isAtLimit: Bool { blockReason != nil }
+
+    /// The one session the member already has with this expert, when a second hour can still be added.
+    private var firstSession: Booking? {
+        guard !isBooked, !isAtLimit else { return nil }
+        return store.upcomingBookings(for: expert.id).first
     }
 
     var body: some View {
@@ -43,6 +59,11 @@ struct BookSessionSheet: View {
                     dateStrip
                     timeGrid
                     noteField
+                    if isAtLimit {
+                        limitNote
+                    } else if let firstSession {
+                        backToBackNote(firstSession)
+                    }
                     summary
                 }
                 .screenMargins()
@@ -58,25 +79,31 @@ struct BookSessionSheet: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                PrimaryButton("Confirm Booking") { confirm() }
-                    .disabled(!canConfirm)
+                PrimaryButton("Confirm Booking", isLoading: isSaving, isSuccess: isBooked, successTitle: "Booked") { confirm() }
+                    // The button shows its own spinner and "Booked" state, so it is only greyed out
+                    // while no time is chosen or the member is at the booking limit.
+                    .disabled(start == nil || isAtLimit)
                     .frame(maxWidth: Size.controlMaxWidth)
                     .screenMargins()
                     .padding(.top, Spacing.small)
                     .padding(.bottom, Spacing.small)
                     .accessibilityIdentifier("book.confirm")
             }
-            .alert("Booking confirmed", isPresented: Binding(get: { confirmed != nil }, set: { if !$0 { confirmed = nil } }), presenting: confirmed) { _ in
-                Button("OK") { dismiss() }
-            } message: { booking in
-                Text(verbatim: "\(expert.name) · \(booking.start.formatted(date: .abbreviated, time: .shortened)) · \(booking.mode == .online ? "Online video" : "In person")")
-            }
             .alert("Couldn't book this session", isPresented: $didFail) {
                 Button("OK") {}
             } message: {
-                Text(failure == .modeNotOffered
-                     ? "This expert doesn't offer that session type."
-                     : "This time is no longer available. Please choose another.")
+                switch failure {
+                case .modeNotOffered:
+                    Text("This expert doesn't offer that session type.")
+                case .expertLimitReached:
+                    Text("You already have \(ExpertStore.maxSessionsPerExpert) sessions with \(expert.name). Cancel one to book another.")
+                case .tooManyExperts:
+                    Text("You already have sessions with \(ExpertStore.maxExperts) other experts. Cancel one to book \(expert.name).")
+                case .notBackToBack:
+                    Text("A second session with \(expert.name) must be the hour right before or after the first.")
+                default:
+                    Text("This time is no longer available. Please choose another.")
+                }
             }
         }
     }
@@ -165,6 +192,42 @@ struct BookSessionSheet: View {
         }
     }
 
+    /// Explains why Confirm is unavailable before the member tries it.
+    private var limitNote: some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            Image(symbol: .schedule)
+                .foregroundStyle(.igniteStrong)
+                .accessibilityHidden(true)
+            Text(blockReason == .expertLimitReached
+                ? "You already have \(ExpertStore.maxSessionsPerExpert) sessions with \(expert.name), the most for one expert. Cancel one in Find an Expert to book another."
+                : "You already have sessions with \(ExpertStore.maxExperts) other experts, the most at once. Cancel one in Find an Expert to book \(expert.name).")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.cardPadding)
+        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("book.limit")
+    }
+
+    /// Explains why only the hours next to the first session can be chosen.
+    private func backToBackNote(_ first: Booking) -> some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            Image(symbol: .schedule)
+                .foregroundStyle(.igniteStrong)
+                .accessibilityHidden(true)
+            Text("You can book \(ExpertStore.maxSessionsPerExpert) hours in a row. Your second hour with \(expert.name) must be right before or after \(first.start.formatted(date: .abbreviated, time: .shortened)).")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.cardPadding)
+        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("book.backToBack")
+    }
+
     private var summary: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
@@ -192,16 +255,22 @@ struct BookSessionSheet: View {
     // MARK: Actions
 
     private func confirm() {
-        guard let start else { return }
+        guard let start, canConfirm else { return }
         isSaving = true
         Task {
-            defer { isSaving = false }
             do {
-                confirmed = try await store.book(expert, start: start, mode: mode, note: note)
+                _ = try await store.book(expert, start: start, mode: mode, note: note)
+                isSaving = false
+                isBooked = true
+                // Let the button show "Booked" for a moment, then close the sheet.
+                try? await Task.sleep(for: .seconds(1.1))
+                dismiss()
             } catch let error as BookingError {
+                isSaving = false
                 failure = error
                 didFail = true
             } catch {
+                isSaving = false
                 failure = .slotUnavailable
                 didFail = true
             }

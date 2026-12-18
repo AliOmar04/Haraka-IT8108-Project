@@ -77,6 +77,17 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case water = "drop"
     /// Ratings, e.g. a host's 4.8 (always filled, so it can sit inside text).
     case rating = "star.fill"
+    case favoriteOutline = "star"
+    case confirmed = "checkmark.circle.fill"
+
+    // MARK: Live Group Session (Screen 5.3)
+
+    /// SOS: shares the member's location with the host.
+    case sos = "exclamationmark.circle"
+    /// End the session.
+    case stop = "stop"
+    /// Send a chat message.
+    case send = "arrow.up.circle.fill"
 
     // MARK: Friend challenges (Steps uses `outdoorRun`, Active minutes `duration`, Workouts `train`)
 

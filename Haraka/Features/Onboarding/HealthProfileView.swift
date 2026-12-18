@@ -51,6 +51,10 @@ struct HealthProfileView: View {
                     numberField("Height (cm)", prompt: "175", text: $height, error: heightError, identifier: "health.height")
                     numberField("Weight (kg)", prompt: "82", text: $weight, error: weightError, identifier: "health.weight", decimals: true)
                 }
+                // Tells people they can skip these, and what a good value looks like, before any error.
+                Text("Age, height and weight are optional. Whole numbers for age and height, for example 22 and 175.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
 
                 VStack(alignment: .leading, spacing: Spacing.xSmall) {
                     Text("Current activity level")
@@ -73,8 +77,7 @@ struct HealthProfileView: View {
                         .foregroundStyle(.alert)
                 }
 
-                PrimaryButton(isSaving ? "Saving…" : "Continue", action: save)
-                    .disabled(isSaving)
+                PrimaryButton(isSaving ? "Saving…" : "Continue", isLoading: isSaving, action: save)
                     .padding(.top, Spacing.small)
                     .accessibilityIdentifier("health.continue")
 
@@ -118,20 +121,22 @@ struct HealthProfileView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// `true` when the field is empty or its number is in range.
-    private static func check(_ text: String, _ range: ClosedRange<Double>) -> Bool {
+    /// `true` when the field is empty or its number is in range. Age and height are saved as whole
+    /// numbers, so "22.5" is refused instead of being saved as empty.
+    static func check(_ text: String, _ range: ClosedRange<Double>, wholeNumber: Bool = false) -> Bool {
         let text = text.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return true }
         guard let value = Double(text) else { return false }
+        if wholeNumber, Int(text) == nil { return false }
         return range.contains(value)
     }
 
     private var ageError: LocalizedStringResource? {
-        showsErrors && !Self.check(age, 13...100) ? "13–100" : nil
+        showsErrors && !Self.check(age, 13...100, wholeNumber: true) ? "13–100" : nil
     }
 
     private var heightError: LocalizedStringResource? {
-        showsErrors && !Self.check(height, 100...250) ? "100–250" : nil
+        showsErrors && !Self.check(height, 100...250, wholeNumber: true) ? "100–250" : nil
     }
 
     private var weightError: LocalizedStringResource? {

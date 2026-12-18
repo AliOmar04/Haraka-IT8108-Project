@@ -16,18 +16,18 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 11 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 18 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
 | Naser Alrayes | F1, F2 ★, F3 | 7 / 10 | 70% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
-| Mohammed Jaffar | F4, F5 ★, F6 | 5 / 8 | 63% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
-| Ali Salem | F7, F8, F9 | 0 / 9 | 0% | Created the GitHub repository |
+| Mohammed Jaffar | F4, F5 ★, F6 | 6 / 8 | 75% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
+| Ali Salem | F7, F8, F9 | 6 / 9 | 67% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
-| Tariq Ahmed Guthyan | F13, F14, F15 | 6 / 9 | 67% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **26 / 44** | **59%** | |
+| Tariq Ahmed Guthyan | F13, F14, F15 | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| **Team** | 15 features | **36 / 44** | **82%** | |
 
 ★ = advanced feature.
 
@@ -39,6 +39,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Liquid Glass tab bar, dark mode, iPad support and adaptive layouts (`AdaptiveColumns`, `CardGrid`), `StatTile`, `SecondaryButton` | Mohammed | ✅ Done |
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
+| Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)); screens still have to use it | Mohammed | 🟡 Service done, not used by any screen yet |
 | Firestore security rules (the test rules expire on 15 Feb 2027) | Mohammed | ⬜ Not started |
 | Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
@@ -59,27 +60,34 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Done (F1):** Sign In with email and password (inline errors, Forgot password, Sign in with Apple note), Create Account with a password strength label and role choice (Member, Fitness Coach, Nutrition Advisor), Goals & Health Profile (goal chips, age, height, weight, activity level, Apple Health, Ramadan Mode, accessibility), and a three-card Quick Tour. Real accounts use Firebase Authentication, and the app remembers who is signed in. Unit tests (`AccountTests`) and UI tests run on the in-memory accounts.
 
-**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile opens F7's 7.2 placeholder; Ask Haraka AI opens F2's 2.1 placeholder.
+**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile still needs to be connected to the merged F7 scan screen; Ask Haraka AI opens F2's 2.1 placeholder.
 
-### Mohammed Jaffar: F4, F5 ★, F6 (5 / 8)
+### Mohammed Jaffar: F4, F5 ★, F6 (6 / 8)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F4 Workout Tracking | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session | 🟡 2 / 3 (activities and joins are saved in Firestore; 5.3 not started) |
+| F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session ✅ | ✅ 3 / 3 (activities, joins and live sessions are in Firestore; other members' movement is sample data in the demo) |
 | F6 Wellness Goals & Habits | 6.1 Habits · 6.2 New Goal | ⬜ 0 / 2 |
 
-**Left:** F5's 5.3 Live Group Session (real-time positions, leaderboard and chat ticker), F6, and saving workouts to Firestore.
+**Left:** F6, and saving workouts to Firestore. The Live Group Session's SOS reaches the other members of the session, but there is no emergency contact or push notification yet (see the design decisions table).
 
-### Ali Salem: F7, F8, F9 (0 / 9)
+### Ali Salem: F7, F8, F9 (6 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F7 Meal & Nutrition Logging | 7.1 Nutrition Diary · 7.2 Meal Scan · 7.3 Food Search | ⬜ 0 / 3 |
-| F8 Nutrition Advisor Hub | 8.1 Advisor Clients · 8.2 Client Nutrition Review · 8.3 Meal Plan Builder | ⬜ 0 / 3 |
+| F7 Meal & Nutrition Logging | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 merged in PR #20, revised Simulator flows pending |
+| F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 merged with sample clients and local data, Simulator verification pending |
 | F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
 
-**Left:** everything. F9 can award badges from saved workouts (`WorkoutStore.history`) and personal records.
+**F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. The diary is saved locally.
+
+**Left:** Run the revised F7 flows and nutrition tests in Xcode. Connect Quick Log to F7, agree on a shared calorie source with F3, and add personalized targets and authenticated Firestore storage. F9 will be reviewed separately.
+
+**F8 local demo:** With `-sampleData`, log a meal as Member, switch to Advisor, and open Naser in Clients. Send feedback and assign a meal plan, then switch back to Member and open Nutrition → Advisor Updates. Both roles read the same in-memory data for the app run.
+
+**F8 left:** Verify the meal review, feedback and plan handoff in Xcode. Replace the sample clients with assigned member accounts, connect shared meal logs, feedback and plans to the database, and enforce advisor access rules.
+
 
 ### Khalid Albuainain: F10, F11, F12 ★ (8 / 8)
 
@@ -93,13 +101,13 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** photos, voice messages and locations in chat (Cloudinary and Core Location aren't connected), group video calls, and push notifications for new messages (Firebase Cloud Messaging). Chats with a sample coach, client or expert are saved but nobody answers, because those people have no account yet. F11's posts, likes, comments, groups, events and reports are saved in Firestore (the feed and groups are shared by every phone), but photos are stored inside the post until Cloudinary is connected, and "Friends" posts of other phones are hidden until there are real friends (F1). F10's challenges are saved in Firestore per phone with the sample friends (see Firebase below), and its challenge chat button and the group chat tab open that challenge's or group's chat (F12). The Workout Summary already saves a "Share to Community feed" choice that F11 turns into a feed post.
 
-### Tariq Ahmed Guthyan: F13, F14, F15 (6 / 9)
+### Tariq Ahmed Guthyan: F13, F14, F15 (9 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
-| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 (sample data; bookings not saved to Firebase or the calendar yet) |
-| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview · 15.2 Review Report · 15.3 Expert Verification | ⬜ 0 / 3 |
+| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 |
+| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 |
+| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 |
 
 **Done (shared foundation, used by every feature):**
 - Xcode project for iOS 26 and the shared `.gitignore`.
@@ -110,11 +118,11 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 - Fixed a flaky UI test: signing in now waits up to 15 seconds for the role picker, because the first launch on a fresh Simulator can be slow.
 - `PillButtonStyle` is now shared, so other buttons can use the pill look.
 
-**Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), and the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation). All on sample data in `ExpertStore`, with 14 unit tests and 2 UI tests.
+**Done (F15):** the Admin Overview (platform numbers, daily active users chart, "Action required" list), the report queue and Review Report (AI risk, the reported content, the author's history, Remove with a confirmation, Warn, Dismiss), and Expert Verification (applications queue, submitted documents with a preview, checklist, note to the applicant, Approve and Reject). Approving an expert who has a listing makes them appear in Find an Expert (F14). Built on `AdminStore`, with 16 unit tests and 4 UI tests.
 
-**Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). All on sample data in `CoachStore`, with unit tests (`CoachTests`) and UI tests.
+**Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation), and the member's upcoming sessions on Find an Expert and each profile, with Cancel. A member can book up to two hours in a row with one expert and sessions with at most two experts at a time, and can't book two sessions at the same hour; cancelling frees the slot again. Built on `ExpertStore`, with 26 unit tests and 4 UI tests.
 
-**Left:** F14 and F15, and saving F13's programs and feedback to Firebase. The Train Hub's "Work with a coach or advisor" card already links to a placeholder for 14.1. F13's "Message" button opens a chat with the client (F12), and AI-plan tasks link to F2's 2.2 placeholder.
+**Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). Built on `CoachStore`, with unit tests (`CoachTests`) and UI tests. F13's "Message" button opens a chat with the client (F12).
 
 ## Firebase
 
@@ -124,6 +132,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Config:** `Haraka/GoogleService-Info.plist` holds the project settings. `HarakaApp` calls `FirebaseSetup.configure()` once when the app starts.
 - **Check it works:** in a Debug build the role picker shows **Firebase: connected ✓** at the bottom. It writes one small document (`_health/ping`) and reads it back from the server.
 - **Already on Firestore:** group activities (F5). The activities are in `groupActivities`, who joined is in `groupActivities/{id}/participants`, and each member's joins are in `members/{id}/joinedActivities`. `FirestoreGroupActivityService` adds a set of sample activities (their ids end with the date) the first time, and again when fewer than three are still to come, so there is always something to join; it never overwrites an activity that already exists. Joining and leaving run in a database transaction, so the last spot can't be taken twice. Until real sign-in exists, each phone is its own member (`DeviceMemberID`). If Firestore doesn't answer within 10 seconds (no internet), the map shows "Couldn't load activities" with a Try again button.
+- **Live Group Session (5.3):** while a session runs, each member's own document in `groupActivities/{id}/participants/{memberID}` gets `name`, `latitude`, `longitude`, `distanceKm`, `isLive` and `updatedAt`, and chat messages and SOS alerts are in `groupActivities/{id}/liveMessages`. `FirestoreLiveSessionService` uses snapshot listeners, so a change on one phone reaches the others in a moment. A member who stops sending positions for two minutes drops off the map.
 - **Sign-in (Feature 1):** Firebase Authentication with email and password (product `FirebaseAuth`). Each user has a document `users/{uid}` with `name`, `email`, `role` (`member`, `coach`, `advisor` or `admin`), `createdAt`, `verification` (`pending` for new coaches and advisors, until an Admin approves them in F15) and `healthProfile` (Screen 1.3). `FirebaseSessionService` does this behind the `SessionService` protocol; the app remembers who is signed in and opens their tab bar on launch. Admin accounts are made by the team: create the user in the app or console, then set `role` to `admin` in their document. **Email/Password must be enabled** in the console (Authentication → Sign-in method). Now that members have real ids (`appState.currentUser?.id`), features can use them instead of `DeviceMemberID`, and the Firestore rules can check them.
 - **Debug role picker:** a normal Debug run opens the real Sign In, with a small "Developer: choose a role" button that opens the role picker (offline sample users, as before). UI tests start with `-sampleData` and still get the role picker first; add `-signInFlow` to test the real Sign In with in-memory accounts (sample: `naser@example.com` / `Haraka123`).
 - **Also on Firestore:** friend challenges (F10). Each phone's challenges are in `members/{id}/challenges/{challengeID}` (with `cheers` under each one), and `members/{id}` has `challengesSeededAt`. `FirestoreChallengeService` adds the sample challenges the first time, and again when none is running or coming up. The sample friends answer for themselves while a leaderboard is open: they accept invitations, and the Steps Battle gets one step update (remembered in the `stepsSynced` field so it is added only once). Real friends and a shared `challenges` collection come with sign-in (F1).
@@ -135,13 +144,24 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Rules:** the database is in test mode, which lets anyone with the project read and write. The date in the rule was moved to **15 Feb 2027**. The rules are kept in `firestore.rules`, and the console must match that file. Real rules come when sign-in (F1) exists. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine to commit: it only says which project to talk to. What protects the data is the Firestore rules, not hiding this file.
 
+## Cloudinary
+
+Photos and videos are stored in Cloudinary (the brief asks for it). The shared service is ready; the screens that upload (for example F11 post photos, F7 meal scans, F13 form videos) still have to call it.
+
+- **No package.** The app sends one `multipart/form-data` request with `URLSession`, so Cloudinary adds no outside library. Firebase is still the only one.
+- **Account:** cloud name `k1nv5uaw`, folder `haraka`. The upload preset is **`haraka_unsigned`** (Unsigned, no overwrite). Both names are in `CloudinaryConfig.haraka`. They are not secret: an unsigned preset needs no key.
+- **Never put the API secret in the app or in git.** Anyone can read it out of an iOS app. If the team ever needs to delete or transform files from the server, that needs a backend, which this project does not have.
+- **How a screen uses it:** `let uploads = MediaUploads.makeService()`, then `try await uploads.upload(data, kind: .image, filename: "meal.jpg")`. It returns an `UploadedMedia` with the `https` address to save in Firestore. Photos are limited to 10 MB and videos to 100 MB, and errors are `MediaUploadError`.
+- **Sample data:** with `-sampleData` (UI tests) the service is `MockMediaUploadService`, which returns a made-up address and sends nothing. `CloudinaryMediaUploadService` is the real one.
+- **Tests:** `MediaUploadTests` covers the request, the form body, reading the server's answer, the size rules and the mock. The real preset was also checked by uploading a one-pixel test image.
+
 ## Design decisions
 
 The Design Document allows the design to evolve as long as every change is documented. These are the places where the app differs from the Figma prototype, and why.
 
 | Decision | Prototype | App | Why |
 |---|---|---|---|
-| Liquid Glass navigation | Floating white tab bar pill with grey outline icons, a solid peach highlight behind the selected tab, and a solid orange `+` | Same pill-and-circle layout with the orange selected tab and `+`, drawn with iOS 26 Liquid Glass (`glassEffect`) and sized like the system tab bar: 62 pt tall, 21 pt above the bottom of the screen, filled icons with 11 pt labels, and a translucent highlight that slides to the selected tab. Screen content scrolls underneath the bar | Liquid Glass is the native iOS 26 material for navigation (Apple Human Interface Guidelines), and matching the system bar's measurements makes it feel native. It is used for the navigation layer only; cards and lists stay solid so content stays easy to read |
+| Liquid Glass navigation | Floating white tab bar pill with grey outline icons, a solid peach highlight behind the selected tab, and a solid orange `+` | The same pill with the orange selected tab, but the orange `+` floats above the pill's right end instead of sitting beside it, so the bar is one wide glass capsule. Drawn with iOS 26 Liquid Glass (`glassEffect`) and sized like the system tab bar: 62 pt tall, 21 pt above the bottom of the screen, filled icons with 11 pt labels, and a translucent highlight that slides to the selected tab. Screen content scrolls underneath the bar | Liquid Glass is the native iOS 26 material for navigation (Apple Human Interface Guidelines), and matching the system bar's measurements makes it feel native. It is used for the navigation layer only; cards and lists stay solid so content stays easy to read |
 | Dark mode | Light mode only | Every neutral, Tint and Strong colour has a dark appearance, generated in OKLCH with the same hues as the light palette. `ColorContrastTests` checks the pairings against WCAG AA in both modes | The brief requires light and dark mode support |
 | iPad | iPhone only | Runs natively on iPad in all orientations. Screens adapt by size class: with room (regular width) they switch to two columns (`AdaptiveColumns`) and card grids (`CardGrid`), and in narrow space (iPhone, or iPad Split View) they keep the prototype's single column. Text keeps the same sizes as on iPhone. The bottom bar keeps a phone-like width, centred | The brief requires the app to work on iPhone and iPad using adaptive layouts. Apple's guidelines say to use the extra space for more content, not to enlarge everything |
 | Font | Inter | SF Pro (the iOS system font) | Scales automatically with Dynamic Type, includes Arabic letters (Inter has none, and the app supports Arabic/English), and uses Apple's default 17 pt body size |
@@ -152,6 +172,11 @@ The Design Document allows the design to evolve as long as every change is docum
 | Heart rate (4.2) | Live bpm from an Apple Watch | Shows "–" | Needs HealthKit and an Apple Watch, which the Simulator demo doesn't have |
 | Workout Summary "Done" (4.3) | "Done" in the top bar and "Save Workout" at the bottom | "Save Workout" only | "Done" sat exactly where "End" is on the previous screen, so tapping End twice saved the workout before it could be rated. One primary action per screen |
 | Nearby map (5.1) | Map zoomed into one neighbourhood, with filter chips and a search bar above it | The map starts on central Manama and zooms to fit the matching activities when a filter is chosen. The filter chips float over the map in Liquid Glass | Zoomed out to all of Bahrain, pins a few hundred metres apart overlap and can't be tapped. The chips are controls floating over content, so they use the navigation material |
+| Live Group Session entry (5.3) | Opened from the activity | A **Join Live Session** button on Activity Details, for members who joined, from 30 minutes before the start until 4 hours after it, and only for activities with a route | Without a rule nothing says when "live" starts. Yoga and other activities without a route have no distance or leaderboard to show, so they have no live session |
+| Live Group Session in the demo (5.3) | Real members moving | In sample mode (`-sampleData`, UI tests and the demo) eight sample members and the member walk the route a little faster than real walking (about 2 m/s), so progress shows in minutes. Real builds use the phone's GPS and Firestore | A demo has one phone and one person, and a real walk is too slow to show. Two phones on the real database already see each other |
+| Live leaderboard (5.3) | Rows 1 and 2 | The top two members, plus the member's own row with their real rank if they are lower | Keeps the screen short, and the member can always find themselves |
+| SOS (5.3) | Shares location with the host and an emergency contact | Sends an SOS message with the member's location to everyone in the session, shown to them in the message strip and the chat | The app has no emergency contact yet, and push notifications need Firebase Cloud Messaging. The host sees it while the session is open |
+| End (5.3) | End finishes and opens the Summary | Asks "End this session?" first, then opens the Workout Summary (4.3), which saves the session to History | One accidental tap must not end a walk. Walks and runs are saved as an Outdoor Run |
 | Activity host (5.2) | "Verified coach · 4.8 ★" | Same for coaches. Members who host show "Member", and only verified coaches link to a profile (Feature 14) | The Design Document allows members as well as coaches to host activities |
 | New Challenge "Create" (10.2) | "Create" in the top bar and "Create Challenge" at the bottom | "Create Challenge" only | The two did the same thing. One primary action per screen |
 | Inviting a group (10.2) | Group row with a chevron | The group row is ticked like a friend | The whole group is invited, so there is no further screen to open |
@@ -218,3 +243,13 @@ The Design Document allows the design to evolve as long as every change is docum
 | Tab bar in a chat (12.2) | The tab bar is visible | The tab bar is hidden while a chat is open | The message bar sits at the bottom, where the tab bar would cover it and the keyboard |
 | Expert profile link (14.2) | Profile opens from the expert in the list | Opened by the expert's name, because the activity host link (Feature 5) only knows the name | Keeps Feature 5's code unchanged; move to an expert id once Firebase stores experts |
 | Expert names and photos (14.1, 14.2) | Real photos | Fictional names and initials instead of photos | No real expert data yet |
+| Report queue (15.2) | Only the Review Report screen is drawn | The Reports tab lists open reports, riskiest first (AI risk, then reporters, then newest), with a switch for high risk only. Review on the Overview opens the same list | The admin needs a way to reach each report |
+| Warn User (15.2) | Warn User sends a warning | Warn User asks for confirmation first. Remove Post keeps its own alert | A warning goes to another member, so it should not happen with one accidental tap |
+| Application queue (15.3) | Only the Expert Verification screen is drawn | The Verify tab lists applications, oldest first. Verify on the Overview opens the same list | The admin needs a way to reach each application |
+| Approve and Reject rules (15.3) | Approve and Reject are always shown | Approve stays disabled until all three checks are on. Reject stays disabled until there is a note | The checklist is there to be used, and an applicant who is rejected must be told what to fix |
+| Document View (15.3) | View opens each document | View opens an in-app preview sheet with the file name and details. The sample documents have no real file behind them yet | Real files need storage, which comes with Firebase |
+| Verified badge for experts (15.3, 14.1) | Approve gives the verified badge | Approving an application that belongs to a listed expert shows them in Find an Expert; rejecting hides them | Connects F15 to F14 while both use sample data |
+| Overview numbers (15.1) | Fixed numbers in the mockup | Open reports and pending experts are counted from the queues and change as the admin works. Active users, new this week and the weekly chart are sample numbers | The counts stay true to the lists |
+| Flagged groups (15.1) | "2 groups flagged" with an arrow | The arrow opens a read-only list of flagged groups | Group moderation belongs to the Community feature; the admin can already see what was flagged |
+| Reports source (15.2) | Reports from members | Sample reports. F11 already saves member reports in the `reports` collection; reading them is the next step | Keeps F15 independent of the database for now |
+| Expert price tile (14.2) | Price shown as a stat | The tile is labelled "Price" instead of "Per session" | "Per session" wrapped to two lines and pushed the number out of line with the other tiles |
