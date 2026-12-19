@@ -124,7 +124,7 @@ struct AdminOverviewRootView: View {
                 symbol: .community,
                 tint: .indigoStrong,
                 background: .indigoTint,
-                title: groupsTitle(store.flaggedGroups.count),
+                title: groupsTitle(store.openFlaggedGroups.count),
                 subtitle: groupReasons
             ) {
                 Image(symbol: .disclosure)
@@ -192,7 +192,7 @@ struct AdminOverviewRootView: View {
     /// "Spam or unsafe advice": the distinct reasons, with the later ones in lower case.
     private var groupReasons: Text {
         var reasons: [String] = []
-        for reason in store.flaggedGroups.map(\.reason) where !reasons.contains(reason) {
+        for reason in store.openFlaggedGroups.map(\.reason) where !reasons.contains(reason) {
             reasons.append(reason)
         }
         let sentence = reasons.enumerated()

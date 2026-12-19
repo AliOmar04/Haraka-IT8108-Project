@@ -243,12 +243,30 @@ struct DailyActiveUsers: Identifiable, Hashable, Sendable, Codable {
     var id: Int { weekday }
 }
 
+/// What an admin can do about a flagged group.
+enum GroupModerationAction: String, CaseIterable, Hashable, Sendable, Codable {
+    /// Tells the group's owner to fix the problem. The group stays.
+    case warnOwner
+    /// Closes the group for everyone.
+    case removeGroup
+    /// Closes the flag without action.
+    case dismiss
+}
+
 /// A community group that was flagged for review.
 struct FlaggedGroup: Identifiable, Hashable, Sendable, Codable {
+    enum Status: String, Hashable, Sendable, Codable {
+        case open
+        case warned
+        case removed
+        case dismissed
+    }
+
     var id: String
     var name: String
     var reason: String
     var memberCount: Int
+    var status: Status = .open
 }
 
 /// Platform numbers on the Admin Overview (Screen 15.1). Open reports and pending experts are not

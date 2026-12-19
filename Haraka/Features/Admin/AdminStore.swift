@@ -103,6 +103,25 @@ final class AdminStore {
         }
     }
 
+    // MARK: Flagged groups
+
+    /// Flagged groups that still need a decision.
+    var openFlaggedGroups: [FlaggedGroup] {
+        flaggedGroups.filter { $0.status == .open }
+    }
+
+    /// Warns the owner, removes the group or dismisses the flag. The group then leaves the open list.
+    func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {
+        guard let index = flaggedGroups.firstIndex(where: { $0.id == groupID }),
+              flaggedGroups[index].status == .open else { return }
+        try await service.resolveGroup(groupID, with: action)
+        switch action {
+        case .warnOwner: flaggedGroups[index].status = .warned
+        case .removeGroup: flaggedGroups[index].status = .removed
+        case .dismiss: flaggedGroups[index].status = .dismissed
+        }
+    }
+
     // MARK: Suspensions and bans (15.2, 15.4)
 
     /// Suspensions and bans that are in force now, newest first.

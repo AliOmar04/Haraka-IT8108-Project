@@ -935,6 +935,20 @@ final class HarakaUITests: XCTestCase {
     }
 
     @MainActor
+    func testAdminHandlesFlaggedGroups() throws {
+        signIn(as: "admin")
+        element("admin.action.groups").tap()
+        XCTAssertTrue(element("groups.row.group-deals").waitForExistence(timeout: 5))
+
+        element("groups.warn.group-deals").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["groups.row.group-deals"].waitForNonExistence(timeout: 5), "A warned group leaves the list")
+
+        element("groups.remove.group-quickfix").tap()
+        element("groups.confirmRemove").tap()
+        XCTAssertTrue(element("groups.empty").waitForExistence(timeout: 8), "Nothing is left to decide")
+    }
+
+    @MainActor
     func testApproveAnExpertApplicationAfterTheChecklist() throws {
         signIn(as: "admin")
         element("tab.admin.verify").tap()

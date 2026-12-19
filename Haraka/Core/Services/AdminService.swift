@@ -21,6 +21,9 @@ protocol AdminService {
     /// Like `resolve(_:with:)`, and also stores the reason sent to the author when content is removed.
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason?) async throws
 
+    /// Saves the admin's decision on a flagged group.
+    func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws
+
     /// Suspensions and bans that were saved earlier, lifted ones included.
     func sanctions() async throws -> [UserSanction]
 
@@ -35,6 +38,7 @@ protocol AdminService {
 }
 
 extension AdminService {
+    func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {}
     func sanctions() async throws -> [UserSanction] { [] }
     func save(_ sanction: UserSanction) async throws {}
     func lift(_ sanctionID: UserSanction.ID) async throws {}

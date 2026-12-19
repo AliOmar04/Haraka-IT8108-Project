@@ -145,6 +145,27 @@ struct AdminStoreTests {
         }
     }
 
+    @Test func warningRemovingOrDismissingAGroupTakesItOffTheOpenList() async throws {
+        let store = await loadedStore()
+        #expect(store.openFlaggedGroups.count == 2)
+
+        try await store.resolveGroup("group-deals", with: .removeGroup)
+        try await store.resolveGroup("group-quickfix", with: .warnOwner)
+
+        #expect(store.openFlaggedGroups.isEmpty)
+        #expect(store.flaggedGroups.first { $0.id == "group-deals" }?.status == .removed)
+        #expect(store.flaggedGroups.first { $0.id == "group-quickfix" }?.status == .warned)
+    }
+
+    @Test func aDecidedGroupCannotBeDecidedAgain() async throws {
+        let store = await loadedStore()
+        try await store.resolveGroup("group-deals", with: .dismiss)
+
+        try await store.resolveGroup("group-deals", with: .removeGroup)
+
+        #expect(store.flaggedGroups.first { $0.id == "group-deals" }?.status == .dismissed)
+    }
+
     @Test func sampleSanctionsShowOnTheUsersTab() async {
         let store = await loadedStore()
         #expect(store.activeSanctions.map(\.userHandle) == ["user_spamking", "user_fakecoach"])
