@@ -199,6 +199,8 @@ struct ClientWorkout: Identifiable, Hashable, Sendable, Codable {
     var heartRate: [HeartRateSample]
     /// Exercise the client recorded a form-check video for, if any.
     var formVideoExercise: String?
+    /// Where the client's form-check video is stored online (Cloudinary), once it is uploaded.
+    var formVideoURL: URL?
     var feedback: CoachFeedback?
 
     var isReviewed: Bool { feedback != nil }
