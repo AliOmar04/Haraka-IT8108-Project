@@ -162,6 +162,26 @@ final class CoachStore {
         try await save(assigned)
     }
 
+    /// Takes a client off their program. The program stays in the library (as a draft if nobody
+    /// else is enrolled), and the client keeps their workout history.
+    func unassign(_ clientID: Client.ID) async throws {
+        guard var program = program(for: clientID) else { return }
+        program.assignedClientIDs.removeAll { $0 == clientID }
+        try await save(program)
+    }
+
+    /// How far a client has got: workouts they completed and sets done compared with the sets
+    /// their program planned for those workouts.
+    func progress(for clientID: Client.ID) -> ClientProgress {
+        let workouts = clientWorkouts.filter { $0.clientID == clientID }
+        return ClientProgress(
+            workouts: workouts.count,
+            reviewed: workouts.filter(\.isReviewed).count,
+            completedSets: workouts.reduce(0) { $0 + $1.workout.completedSets },
+            plannedSets: workouts.reduce(0) { $0 + $1.plannedSets }
+        )
+    }
+
     /// Sends feedback on a client workout, which takes it off the "Needs attention" list.
     func sendFeedback(cues: Set<FeedbackCue>, message: String, for workoutID: ClientWorkout.ID) async throws {
         guard CoachFeedback.canSend(cues: cues, message: message),

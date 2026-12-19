@@ -216,6 +216,37 @@ struct CoachStoreTests {
         #expect(store.enrolledClientCount == 8)
     }
 
+    @Test func removingAClientKeepsTheProgramAndTheirHistory() async throws {
+        let store = await loadedStore()
+        let fatima = SampleCoaching.fatima.id
+        let before = store.progress(for: fatima)
+        #expect(before.workouts > 0)
+
+        try await store.unassign(fatima)
+
+        #expect(store.program(for: fatima) == nil)
+        let program = try #require(store.program(id: SampleCoaching.beginnerStrength.id))
+        #expect(!program.assignedClientIDs.contains(fatima))
+        #expect(program.assignedClientIDs.count == 2)
+        #expect(store.progress(for: fatima) == before)
+    }
+
+    @Test func removingTheLastClientTurnsTheProgramBackIntoADraft() async throws {
+        let store = await loadedStore()
+        try await store.unassign(SampleCoaching.hassan.id)
+        let program = try #require(store.program(id: SampleCoaching.tenKPrep.id))
+        #expect(program.isDraft)
+    }
+
+    @Test func progressComparesSetsDoneWithSetsPlanned() async {
+        let store = await loadedStore()
+        let progress = store.progress(for: SampleCoaching.fatima.id)
+        #expect(progress.plannedSets == 9)
+        #expect(progress.completedSets <= progress.plannedSets)
+        #expect((0...1).contains(progress.fraction))
+        #expect(store.progress(for: SampleCoaching.omar.id).fraction == 0)
+    }
+
     @Test func memberSeesOnlyTheirOwnWorkoutsAndTheCoachsFeedback() async throws {
         let store = await loadedStore()
         let me = CoachStore.demoMemberClientID

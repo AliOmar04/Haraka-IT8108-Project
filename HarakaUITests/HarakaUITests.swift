@@ -635,6 +635,20 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.label.contains("1 client enrolled"))
     }
 
+    @MainActor
+    func testCoachRemovesAClientFromAProgram() throws {
+        signIn(as: "coach")
+        element("tab.coach.programs").tap()
+        element("programs.4-Week Beginner Strength").tap()
+        element("builder.enrolled").tap()
+
+        XCTAssertTrue(element("enrolled.row.client-fatima").waitForExistence(timeout: 5))
+        element("enrolled.remove.client-fatima").tap()
+        app.buttons["Remove Fatima K."].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["enrolled.row.client-fatima"].waitForNonExistence(timeout: 5), "The client is off the program")
+        XCTAssertTrue(element("enrolled.row.client-layla").exists, "Other clients stay enrolled")
+    }
+
     // MARK: - Find & book an expert (Feature 14)
 
     @MainActor

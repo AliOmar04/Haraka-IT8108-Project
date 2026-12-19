@@ -212,6 +212,20 @@ struct ClientWorkout: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
+/// How far a client has got in their program (Screen 13.5).
+struct ClientProgress: Hashable, Sendable {
+    var workouts: Int
+    var reviewed: Int
+    var completedSets: Int
+    var plannedSets: Int
+
+    /// Sets done as a share of the planned sets, 0...1. Nothing planned counts as 0.
+    var fraction: Double {
+        guard plannedSets > 0 else { return 0 }
+        return min(1, Double(completedSets) / Double(plannedSets))
+    }
+}
+
 /// A coaching session on the coach's schedule.
 struct CoachSession: Identifiable, Hashable, Sendable, Codable {
     enum Mode: String, Hashable, Sendable, Codable {
