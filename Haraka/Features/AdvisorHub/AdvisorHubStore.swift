@@ -24,7 +24,7 @@ struct AdvisorPlanItem: Identifiable, Codable {
     var id = UUID()
     let day: Int
     let slot: NutritionMealSlot
-    let serving: NutritionServing
+    var serving: NutritionServing
 }
 
 struct AdvisorMealPlan: Identifiable, Codable {

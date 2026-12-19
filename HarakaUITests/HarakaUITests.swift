@@ -952,7 +952,9 @@ final class HarakaUITests: XCTestCase {
         element("tab.member.nutrition").tap()
         app.swipeUp()
         element("Advisor Updates").tap()
-        XCTAssertTrue(app.staticTexts["Training Meals · Day 1"].waitForExistence(timeout: 5))
+        // Section headers can be shown in capitals, so match the day header without caring about case.
+        let dayHeader = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Training Meals · Day 1")).firstMatch
+        XCTAssertTrue(dayHeader.waitForExistence(timeout: 5))
 
         element("tab.member.profile").tap()
         element("devLauncher.switchRole").tap()

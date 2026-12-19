@@ -54,8 +54,9 @@ struct AdvisorMealPlanBuilder: View {
     private var selectedClientID: String? { selectedClient.isEmpty ? nil : selectedClient }
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
     private var total: NutritionValues { dailyItems.reduce(NutritionValues()) { $0 + $1.serving.values } }
+    private var hasName: Bool { !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var valid: Bool {
-        !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !plan.items.isEmpty
+        hasName && !plan.items.isEmpty
     }
 
     var body: some View {
@@ -121,7 +122,8 @@ struct AdvisorMealPlanBuilder: View {
                         persist(assigningTo: nil)
                         dismiss()
                     }
-                    .disabled(!valid || didAssign)
+                    // Only a name is needed here, so a plan emptied of foods can still be taken off the client.
+                    .disabled(!hasName || didAssign)
                 }
             }
             if isSaved {
