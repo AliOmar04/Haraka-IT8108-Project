@@ -730,6 +730,19 @@ final class HarakaUITests: XCTestCase {
         XCTAssertFalse(element("book.slot.17").isEnabled, "An hour further away is closed")
     }
 
+    // MARK: - Coach feedback, member side (Feature 13)
+
+    @MainActor
+    func testMemberSeesCoachFeedbackScreenAndCannotSendWithoutAVideo() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.coachFeedback").tap()
+
+        XCTAssertTrue(element("memberFeedback.send").waitForExistence(timeout: 5), "The form video card is shown")
+        XCTAssertFalse(element("memberFeedback.send").isEnabled, "Send waits for a chosen video")
+        XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
+    }
+
     // MARK: - Admin moderation & expert verification (Feature 15)
 
     @MainActor

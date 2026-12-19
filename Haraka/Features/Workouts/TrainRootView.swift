@@ -103,6 +103,8 @@ enum TrainDestination: Hashable {
     case groupActivities
     /// Screen 14.1 Find an Expert (Feature 14).
     case findExpert
+    /// Screen 13.4 Coach Feedback: form videos and the coach's replies (Feature 13).
+    case coachFeedback
     /// Screen 14.2 Expert Profile (Feature 14), e.g. an activity's verified host.
     case expertProfile(name: String)
 
@@ -113,6 +115,8 @@ enum TrainDestination: Hashable {
             NearbyActivitiesView()
         case .findExpert:
             FindExpertView()
+        case .coachFeedback:
+            MemberCoachFeedbackView()
         case .expertProfile(let name):
             ExpertProfileView(name: name)
         }
@@ -126,6 +130,7 @@ enum TrainDestination: Hashable {
     .environment(WorkoutStore())
     .environment(GroupActivityStore())
     .environment(ExpertStore())
+    .environment(CoachStore())
 }
 
 #Preview("Train Hub — Dark") {

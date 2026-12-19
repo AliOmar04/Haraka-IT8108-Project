@@ -92,6 +92,17 @@ struct ForYouSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("train.findExpert")
+
+        NavigationLink(value: TrainDestination.coachFeedback) {
+            LinkCard(
+                symbol: .video,
+                tint: .igniteStrong,
+                title: "Coach feedback",
+                subtitle: "Send a form video · read your coach's replies"
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("train.coachFeedback")
     }
 }
 
