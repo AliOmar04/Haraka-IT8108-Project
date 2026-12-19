@@ -25,8 +25,8 @@ private enum AIFixture {
         )
     }
 
-    static func context(_ day: WellnessDay = day, feelsLike: Double? = nil) -> CoachContext {
-        CoachContext(day: day, firstName: "Naser", feelsLikeCelsius: feelsLike)
+    static func context(_ custom: WellnessDay? = nil, feelsLike: Double? = nil) -> CoachContext {
+        CoachContext(day: custom ?? day, firstName: "Naser", feelsLikeCelsius: feelsLike)
     }
 }
 
@@ -207,10 +207,13 @@ struct AIGuardTests {
         var limiter = AIRateLimiter()
         let start = AIFixture.date
         for second in 0..<8 {
-            #expect(limiter.allow(at: start.addingTimeInterval(Double(second))))
+            let ok = limiter.allow(at: start.addingTimeInterval(Double(second)))
+            #expect(ok)
         }
-        #expect(!limiter.allow(at: start.addingTimeInterval(10)))
-        #expect(limiter.allow(at: start.addingTimeInterval(61)))
+        let refused = limiter.allow(at: start.addingTimeInterval(10))
+        #expect(!refused)
+        let allowedAgain = limiter.allow(at: start.addingTimeInterval(61))
+        #expect(allowedAgain)
     }
 }
 
