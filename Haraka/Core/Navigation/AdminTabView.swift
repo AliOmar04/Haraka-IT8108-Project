@@ -57,8 +57,8 @@ struct AdminTabView: View {
         case .overview: AdminOverviewRootView()
         case .reports: ReportsRootView()
         case .verify: VerifyRootView()
-        // Users and Settings are not specified in the Design Document.
-        case .users: PlaceholderScreen(title: "Users")
+        // Settings is not specified in the Design Document.
+        case .users: AdminUsersRootView()
         case .settings: PlaceholderScreen(title: "Settings", showsSwitchRole: true)
         }
     }

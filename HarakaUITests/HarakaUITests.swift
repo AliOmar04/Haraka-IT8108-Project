@@ -892,6 +892,49 @@ final class HarakaUITests: XCTestCase {
     }
 
     @MainActor
+    func testAdminSuspendsTheAuthorOfAReportedPost() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.sanction").tap()
+
+        XCTAssertFalse(element("sanction.save").isEnabled, "A reason has to be chosen first")
+        element("sanction.reason.spam").tap()
+        XCTAssertTrue(element("sanction.save").isEnabled)
+        element("sanction.save").tap()
+
+        XCTAssertTrue(element("report.accountStatus").waitForExistence(timeout: 8), "The report shows the author is suspended")
+    }
+
+    @MainActor
+    func testAdminBansAUserOnlyAfterConfirming() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.sanction").tap()
+        element("sanction.kind").buttons["Ban"].tap()
+        element("sanction.reason.dangerousAdvice").tap()
+        element("sanction.save").tap()
+        XCTAssertTrue(element("sanction.confirmBan").waitForExistence(timeout: 5), "A ban asks first")
+        element("sanction.confirmBan").tap()
+
+        XCTAssertTrue(element("report.accountStatus").waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    func testAdminLiftsASuspensionFromTheUsersTab() throws {
+        signIn(as: "admin")
+        element("tab.admin.users").tap()
+        XCTAssertTrue(element("users.row.user_spamking").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("users.row.user_fakecoach").exists)
+
+        element("users.lift.user_spamking").tap()
+        element("users.confirmLift").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("users.row.user_fakecoach").exists, "The ban stays")
+    }
+
+    @MainActor
     func testApproveAnExpertApplicationAfterTheChecklist() throws {
         signIn(as: "admin")
         element("tab.admin.verify").tap()
