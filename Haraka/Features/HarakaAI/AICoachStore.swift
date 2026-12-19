@@ -1,0 +1,74 @@
+import Foundation
+import Observation
+
+/// One message in the AI Coach Chat.
+struct AIChatMessage: Identifiable, Equatable, Sendable {
+    let id = UUID()
+    var isFromMember: Bool
+    var text: String
+    /// Where Haraka AI's answer came from (nil for the member's own messages).
+    var source: AIReplySource?
+}
+
+/// The conversation on Screen 2.1 AI Coach Chat: the messages, the draft and whether Haraka AI
+/// is still answering. The view passes today's data (`CoachContext`) with each question, so
+/// the answer always uses the latest Quick Log entries.
+@Observable
+final class AICoachStore {
+    private(set) var messages: [AIChatMessage] = []
+    var draft = ""
+    private(set) var isThinking = false
+
+    /// What answers the questions (Gemini, the on-device model or the offline coach), for the header.
+    let engine: AIReplySource
+
+    @ObservationIgnored private let service: any HarakaAIService
+
+    init(service: any HarakaAIService, engine: AIReplySource) {
+        self.service = service
+        self.engine = engine
+    }
+
+    /// The app's Haraka AI: Gemini if a key is set, else the on-device model, else the offline coach.
+    convenience init() {
+        let ai = HarakaAI()
+        self.init(service: ai, engine: ai.engine)
+    }
+
+    /// The draft without spaces at the ends, cut to the longest question allowed.
+    var trimmedDraft: String {
+        String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(HarakaAICoach.maximumQuestionLength))
+    }
+
+    var canSend: Bool { !trimmedDraft.isEmpty && !isThinking }
+
+    /// Whether the member has asked anything yet (the suggestions show until then).
+    var hasStarted: Bool { messages.contains { $0.isFromMember } }
+
+    /// Sends the draft.
+    func sendDraft(context: CoachContext) async {
+        guard canSend else { return }
+        let question = trimmedDraft
+        draft = ""
+        await ask(question, context: context)
+    }
+
+    /// Sends a question, e.g. a suggestion chip, and waits for Haraka AI's answer.
+    func ask(_ question: String, context: CoachContext) async {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, !isThinking else { return }
+        let history = messages
+        messages.append(AIChatMessage(isFromMember: true, text: question))
+        isThinking = true
+        let reply = await service.reply(to: question, context: context, history: history)
+        messages.append(AIChatMessage(isFromMember: false, text: reply.text, source: reply.source))
+        isThinking = false
+    }
+
+    /// Starts a new chat.
+    func clear() {
+        guard !isThinking else { return }
+        messages = []
+        draft = ""
+    }
+}

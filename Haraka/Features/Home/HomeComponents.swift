@@ -194,7 +194,7 @@ enum HomeDestination: Hashable {
         case .habits:
             PlaceholderScreen(title: "Habits", screen: "6.1 Habits & Goals", feature: "F6", owner: "Mohammed")
         case .aiCoach:
-            PlaceholderScreen(title: "Haraka AI", screen: "2.1 AI Coach Chat", feature: "F2", owner: "Naser")
+            AICoachChatView()
         case .notifications:
             PlaceholderScreen(title: "Notifications")
         }
