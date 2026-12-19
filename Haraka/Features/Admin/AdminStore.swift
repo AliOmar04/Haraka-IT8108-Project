@@ -85,12 +85,16 @@ final class AdminStore {
 
     // MARK: Moderation (15.2)
 
-    /// Carries out a moderation action on an open report, which then leaves the queue.
-    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {
+    /// Carries out a moderation action on an open report, which then leaves the queue. Removing
+    /// content sends the author a reason: the admin's choice, or "breaks the community rules".
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason? = nil) async throws {
         guard let index = reports.firstIndex(where: { $0.id == reportID }), reports[index].status == .open else { return }
-        try await service.resolve(reportID, with: action)
+        let reason: RemovalReason? = action == .removeContent ? (removalReason ?? .other) : nil
+        try await service.resolve(reportID, with: action, removalReason: reason)
         switch action {
-        case .removeContent: reports[index].status = .removed
+        case .removeContent:
+            reports[index].status = .removed
+            reports[index].removalReason = reason
         case .warnAuthor: reports[index].status = .warned
         case .dismiss: reports[index].status = .dismissed
         }

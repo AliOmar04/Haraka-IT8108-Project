@@ -30,6 +30,42 @@ enum ModerationAction: String, CaseIterable, Hashable, Sendable, Codable {
     case dismiss
 }
 
+/// Why an admin removed content. The author is sent this reason (Screen 15.2).
+enum RemovalReason: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case harassment
+    case spam
+    case inappropriate
+    case misinformation
+    case dangerous
+    case other
+
+    var id: Self { self }
+
+    /// The name on the reason button.
+    var title: LocalizedStringResource {
+        switch self {
+        case .harassment: "Harassment or bullying"
+        case .spam: "Spam or advertising"
+        case .inappropriate: "Inappropriate content"
+        case .misinformation: "Misleading health advice"
+        case .dangerous: "Dangerous advice"
+        case .other: "Breaks the community rules"
+        }
+    }
+
+    /// The sentence the author receives with the removal notice.
+    var authorMessage: LocalizedStringResource {
+        switch self {
+        case .harassment: "We removed your content because it harassed or bullied another member."
+        case .spam: "We removed your content because it was spam or advertising."
+        case .inappropriate: "We removed your content because it was not appropriate for Haraka."
+        case .misinformation: "We removed your content because it gave misleading health advice."
+        case .dangerous: "We removed your content because it gave advice that could hurt someone."
+        case .other: "We removed your content because it broke the community rules."
+        }
+    }
+}
+
 /// A post or message that members reported (Screen 15.2).
 struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     enum Status: String, Hashable, Sendable, Codable {
@@ -55,6 +91,8 @@ struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     var authorWarnings: Int
     var authorJoinedAt: Date
     var status: Status = .open
+    /// The reason sent to the author once the content is removed.
+    var removalReason: RemovalReason?
 }
 
 /// A certificate, ID or similar file an expert submitted.

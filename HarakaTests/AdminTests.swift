@@ -61,6 +61,37 @@ struct AdminStoreTests {
         #expect(store.highRiskCount == 2)
     }
 
+    @Test func removingContentRecordsTheReasonTheAuthorIsSent() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2041, with: .removeContent, removalReason: .misinformation)
+
+        #expect(store.report(id: 2041)?.removalReason == .misinformation)
+    }
+
+    @Test func removingWithoutAChoiceUsesTheCommunityRulesReason() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2041, with: .removeContent)
+
+        #expect(store.report(id: 2041)?.removalReason == .other)
+    }
+
+    @Test func otherActionsSendNoRemovalReason() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2038, with: .warnAuthor, removalReason: .spam)
+
+        #expect(store.report(id: 2038)?.removalReason == nil)
+    }
+
+    @Test func everyRemovalReasonHasATitleAndAMessage() {
+        for reason in RemovalReason.allCases {
+            #expect(!String(localized: reason.title).isEmpty)
+            #expect(!String(localized: reason.authorMessage).isEmpty)
+        }
+    }
+
     @Test func warningAndDismissingCloseTheReportToo() async throws {
         let store = await loadedStore()
 

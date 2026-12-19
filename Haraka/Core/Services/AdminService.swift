@@ -18,6 +18,16 @@ protocol AdminService {
     /// Carries out a moderation action on a report. The content is hidden or the author warned.
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws
 
+    /// Like `resolve(_:with:)`, and also stores the reason sent to the author when content is removed.
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason?) async throws
+
     /// Saves the decision on an expert application. A rejection includes the note for the applicant.
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws
+}
+
+extension AdminService {
+    /// Services that don't keep the reason treat it as a plain `resolve`.
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason?) async throws {
+        try await resolve(reportID, with: action)
+    }
 }

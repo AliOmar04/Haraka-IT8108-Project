@@ -26,6 +26,8 @@ final class MockAdminService: AdminService {
 
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
 
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason?) async throws {}
+
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
 }
 

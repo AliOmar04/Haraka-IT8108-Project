@@ -882,10 +882,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
         element("report.remove").tap()
 
-        // Removing needs a confirmation, because it affects another member.
-        let alert = app.alerts["Remove this post?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Remove"].tap()
+        // Removing asks for the reason the author will be sent, because it affects another member.
+        XCTAssertTrue(element("report.reason.misinformation").waitForExistence(timeout: 5))
+        element("report.reason.misinformation").tap()
 
         // Back in the queue, the report is gone.
         XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
