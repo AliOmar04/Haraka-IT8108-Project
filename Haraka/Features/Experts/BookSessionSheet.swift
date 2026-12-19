@@ -9,6 +9,8 @@ struct BookSessionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let expert: Expert
+    /// The session being moved when the member taps Reschedule, or nil when booking a new one.
+    var rescheduling: Booking?
 
     @State private var mode: CoachSession.Mode
     @State private var day: Date
@@ -20,14 +22,15 @@ struct BookSessionSheet: View {
     @State private var failure: BookingError?
     @State private var didFail = false
 
-    init(expert: Expert, firstDay: Date) {
+    init(expert: Expert, firstDay: Date, rescheduling: Booking? = nil) {
         self.expert = expert
-        _mode = State(initialValue: expert.modes.sorted { $0.rawValue < $1.rawValue }.first ?? .online)
+        self.rescheduling = rescheduling
+        _mode = State(initialValue: rescheduling?.mode ?? expert.modes.sorted { $0.rawValue < $1.rawValue }.first ?? .online)
         _day = State(initialValue: firstDay)
     }
 
     private var slots: [TimeSlot] {
-        store.timeSlots(for: expert, on: day)
+        store.timeSlots(for: expert, on: day, excluding: rescheduling?.id)
     }
 
     private var canConfirm: Bool {
@@ -38,7 +41,7 @@ struct BookSessionSheet: View {
     /// other experts already booked). Once this booking is saved the rules may start to apply, but then
     /// the button is showing "Booked", so it doesn't count.
     private var blockReason: BookingError? {
-        isBooked ? nil : store.blockingReason(for: expert)
+        isBooked ? nil : store.blockingReason(for: expert, excluding: rescheduling?.id)
     }
 
     private var isAtLimit: Bool { blockReason != nil }
@@ -46,19 +49,21 @@ struct BookSessionSheet: View {
     /// The one session the member already has with this expert, when a second hour can still be added.
     private var firstSession: Booking? {
         guard !isBooked, !isAtLimit else { return nil }
-        return store.upcomingBookings(for: expert.id).first
+        return store.upcomingBookings(for: expert.id, excluding: rescheduling?.id).first
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                    if expert.modes.count > 1 {
+                    if expert.modes.count > 1 && rescheduling == nil {
                         sessionTypePicker
                     }
                     dateStrip
                     timeGrid
-                    noteField
+                    if rescheduling == nil {
+                        noteField
+                    }
                     if isAtLimit {
                         limitNote
                     } else if let firstSession {
@@ -70,7 +75,7 @@ struct BookSessionSheet: View {
                 .padding(.vertical, Spacing.small)
             }
             .background(.appBackground)
-            .navigationTitle("Book Session")
+            .navigationTitle(rescheduling == nil ? "Book Session" : "Reschedule Session")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -79,7 +84,12 @@ struct BookSessionSheet: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                PrimaryButton("Confirm Booking", isLoading: isSaving, isSuccess: isBooked, successTitle: "Booked") { confirm() }
+                PrimaryButton(
+                    rescheduling == nil ? "Confirm Booking" : "Confirm New Time",
+                    isLoading: isSaving,
+                    isSuccess: isBooked,
+                    successTitle: rescheduling == nil ? "Booked" : "Rescheduled"
+                ) { confirm() }
                     // The button shows its own spinner and "Booked" state, so it is only greyed out
                     // while no time is chosen or the member is at the booking limit.
                     .disabled(start == nil || isAtLimit)
@@ -259,7 +269,11 @@ struct BookSessionSheet: View {
         isSaving = true
         Task {
             do {
-                _ = try await store.book(expert, start: start, mode: mode, note: note)
+                if let rescheduling {
+                    try await store.reschedule(rescheduling, to: start)
+                } else {
+                    try await store.book(expert, start: start, mode: mode, note: note)
+                }
                 isSaving = false
                 isBooked = true
                 // Let the button show "Booked" for a moment, then close the sheet.

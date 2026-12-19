@@ -235,6 +235,46 @@ struct ExpertBookingTests {
         #expect(store.availableHours(for: ExpertStore.demoCoachID) == before)
     }
 
+    @Test func reschedulingMovesTheSessionAndAsksTheExpertAgain() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "Knee")
+        try await store.respond(to: booking, accept: true)
+        let old = store.bookings[0]
+
+        let moved = try await store.reschedule(old, to: slot(hour: 16, on: tomorrow))
+
+        #expect(store.bookings.count == 1)
+        #expect(moved.start == slot(hour: 16, on: tomorrow))
+        #expect(moved.status == .requested)
+        #expect(moved.note == "Knee")
+        #expect(store.timeSlots(for: lina, on: tomorrow).first { $0.start == slot(hour: 15, on: tomorrow) }?.isAvailable == true)
+    }
+
+    @Test func reschedulingFollowsTheTwoHoursInARowRule() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let first = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        let second = try await store.book(lina, start: slot(hour: 16, on: tomorrow), mode: .online, note: "")
+
+        // The second hour cannot jump away from the first.
+        await expectBookingFailure(.notBackToBack) { try await store.reschedule(second, to: slot(hour: 19, on: tomorrow)) }
+        // It can move to the hour on the other side of the first one.
+        let moved = try await store.reschedule(second, to: slot(hour: 14, on: tomorrow))
+        #expect(moved.start == slot(hour: 14, on: tomorrow))
+        #expect(store.bookings.map(\.start) == [slot(hour: 14, on: tomorrow), first.start])
+    }
+
+    @Test func aSessionCannotBeMovedToItsOwnHourOrABusyOne() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+
+        await expectBookingFailure(.slotUnavailable) { try await store.reschedule(booking, to: booking.start) }
+        await expectBookingFailure(.slotUnavailable) { try await store.reschedule(booking, to: slot(hour: 12, on: tomorrow)) }
+        #expect(store.bookings == [booking])
+    }
+
     @Test func aBookedSlotCannotBeBookedAgain() async throws {
         let store = await loadedStore()
         let lina = store.expert(id: "expert-lina")!
