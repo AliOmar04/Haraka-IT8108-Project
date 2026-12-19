@@ -14,6 +14,7 @@ struct ReviewReportView: View {
 
     @State private var isConfirmingRemoval = false
     @State private var isConfirmingWarning = false
+    @State private var isSanctioning = false
     @State private var isSaving = false
     @State private var didFail = false
     /// The action that was saved. Its button turns into a green "done" state in place, then this screen closes.
@@ -52,19 +53,30 @@ struct ReviewReportView: View {
                 // Sits above the floating tab bar, which this screen is pushed under.
                 .padding(.bottom, tabBarHeight + Spacing.small)
         }
-        .alert(report.contentKind == .post ? "Remove this post?" : "Remove this message?", isPresented: $isConfirmingRemoval) {
+        .confirmationDialog(
+            report.contentKind == .post ? "Remove this post?" : "Remove this message?",
+            isPresented: $isConfirmingRemoval,
+            titleVisibility: .visible
+        ) {
+            // The admin picks the reason, which is sent to the author with the removal notice.
+            ForEach(RemovalReason.allCases) { reason in
+                Button(String(localized: reason.title), role: .destructive) { perform(.removeContent, removalReason: reason) }
+                    .accessibilityIdentifier("report.reason.\(reason.rawValue)")
+            }
             Button("Cancel", role: .cancel) {}
-            Button("Remove", role: .destructive) { perform(.removeContent) }
         } message: {
             Text(report.contentKind == .post
-                 ? "The post will be hidden for everyone and the author will be notified with the reason."
-                 : "The message will be hidden for everyone and the author will be notified with the reason.")
+                 ? "The post will be hidden for everyone. Choose the reason the author will be sent."
+                 : "The message will be hidden for everyone. Choose the reason the author will be sent.")
         }
         .confirmationDialog("Warn \(report.authorHandle)?", isPresented: $isConfirmingWarning, titleVisibility: .visible) {
             Button("Send Warning") { perform(.warnAuthor) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("They will get a warning about this content. The content stays visible.")
+        }
+        .sheet(isPresented: $isSanctioning) {
+            SanctionSheet(userHandle: report.authorHandle, reportID: report.id)
         }
         .alert("Couldn't save your decision", isPresented: $didFail) {
             Button("OK") {}
@@ -142,6 +154,17 @@ struct ReviewReportView: View {
                 LabeledContent("Previous warnings") {
                     Text(report.authorWarnings.formatted())
                 }
+                if let sanction = store.activeSanction(for: report.authorHandle) {
+                    Divider()
+                    LabeledContent("Account") {
+                        if let endsAt = sanction.endsAt {
+                            Text("Suspended until \(endsAt.formatted(date: .abbreviated, time: .omitted))")
+                        } else {
+                            Text("Banned")
+                        }
+                    }
+                    .accessibilityIdentifier("report.accountStatus")
+                }
             }
             .font(.haraka.subheadline)
             .foregroundStyle(.textPrimary)
@@ -172,6 +195,16 @@ struct ReviewReportView: View {
             .sensoryFeedback(.success, trigger: resolved) { _, new in new == .removeContent }
             .opacity(fades(.removeContent))
             .accessibilityIdentifier("report.remove")
+
+            // Locks the author out of the app, separately from what happens to this content.
+            Button {
+                isSanctioning = true
+            } label: {
+                Text("Suspend or Ban \(report.authorHandle)")
+            }
+            .buttonStyle(OutlineButtonStyle())
+            .opacity(resolved == nil ? 1 : 0.35)
+            .accessibilityIdentifier("report.sanction")
 
             HStack(spacing: Spacing.cardGap) {
                 SecondaryButton("Warn User", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
@@ -217,12 +250,12 @@ struct ReviewReportView: View {
 
     // MARK: Actions
 
-    private func perform(_ action: ModerationAction) {
+    private func perform(_ action: ModerationAction, removalReason: RemovalReason? = nil) {
         guard resolved == nil, !isSaving else { return }
         isSaving = true
         Task {
             do {
-                try await store.resolve(reportID, with: action)
+                try await store.resolve(reportID, with: action, removalReason: removalReason)
                 isSaving = false
                 resolved = action
                 // Let the chosen button show its green "done" state for a moment, then close the screen.

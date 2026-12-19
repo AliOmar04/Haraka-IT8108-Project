@@ -30,6 +30,42 @@ enum ModerationAction: String, CaseIterable, Hashable, Sendable, Codable {
     case dismiss
 }
 
+/// Why an admin removed content. The author is sent this reason (Screen 15.2).
+enum RemovalReason: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case harassment
+    case spam
+    case inappropriate
+    case misinformation
+    case dangerous
+    case other
+
+    var id: Self { self }
+
+    /// The name on the reason button.
+    var title: LocalizedStringResource {
+        switch self {
+        case .harassment: "Harassment or bullying"
+        case .spam: "Spam or advertising"
+        case .inappropriate: "Inappropriate content"
+        case .misinformation: "Misleading health advice"
+        case .dangerous: "Dangerous advice"
+        case .other: "Breaks the community rules"
+        }
+    }
+
+    /// The sentence the author receives with the removal notice.
+    var authorMessage: LocalizedStringResource {
+        switch self {
+        case .harassment: "We removed your content because it harassed or bullied another member."
+        case .spam: "We removed your content because it was spam or advertising."
+        case .inappropriate: "We removed your content because it was not appropriate for Haraka."
+        case .misinformation: "We removed your content because it gave misleading health advice."
+        case .dangerous: "We removed your content because it gave advice that could hurt someone."
+        case .other: "We removed your content because it broke the community rules."
+        }
+    }
+}
+
 /// A post or message that members reported (Screen 15.2).
 struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     enum Status: String, Hashable, Sendable, Codable {
@@ -55,6 +91,85 @@ struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     var authorWarnings: Int
     var authorJoinedAt: Date
     var status: Status = .open
+    /// The reason sent to the author once the content is removed.
+    var removalReason: RemovalReason?
+}
+
+/// How long an account is suspended. A ban has no end date.
+enum SuspensionDuration: Int, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case oneDay = 1
+    case threeDays = 3
+    case sevenDays = 7
+    case thirtyDays = 30
+
+    var id: Self { self }
+    var days: Int { rawValue }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .oneDay: "1 day"
+        case .threeDays: "3 days"
+        case .sevenDays: "7 days"
+        case .thirtyDays: "30 days"
+        }
+    }
+}
+
+/// Why an account is suspended or banned. Sent to the user with the notice.
+enum SanctionReason: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
+    case repeatedViolations
+    case harassment
+    case spam
+    case dangerousAdvice
+    case fakeAccount
+    case other
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .repeatedViolations: "Repeated rule violations"
+        case .harassment: "Harassment or bullying"
+        case .spam: "Spam or scams"
+        case .dangerousAdvice: "Dangerous advice"
+        case .fakeAccount: "Fake or impersonating account"
+        case .other: "Other"
+        }
+    }
+}
+
+/// A suspension (for a set time) or a ban (until an admin lifts it) on one user (Screen 15.2, 15.4).
+struct UserSanction: Identifiable, Hashable, Sendable, Codable {
+    enum Kind: String, Hashable, Sendable, Codable {
+        case suspension
+        case ban
+    }
+
+    var id = UUID()
+    var userHandle: String
+    var kind: Kind
+    var reason: SanctionReason
+    /// An optional note for the user and the admin team.
+    var note: String
+    var startedAt: Date
+    /// When a suspension ends. A ban has no end date.
+    var endsAt: Date?
+    /// The report that led to this decision, if any.
+    var reportID: ModerationReport.ID?
+    var isLifted = false
+
+    /// True while the user is locked out: not lifted, and not past the end of a suspension.
+    func isActive(at date: Date) -> Bool {
+        guard !isLifted else { return false }
+        guard let endsAt else { return true }
+        return endsAt > date
+    }
+}
+
+/// Why a suspension or ban could not be saved.
+enum SanctionError: Error, Equatable {
+    /// The user is already suspended or banned. Lift that first, or ban them to replace a suspension.
+    case alreadySanctioned
 }
 
 /// A certificate, ID or similar file an expert submitted.
@@ -128,12 +243,30 @@ struct DailyActiveUsers: Identifiable, Hashable, Sendable, Codable {
     var id: Int { weekday }
 }
 
+/// What an admin can do about a flagged group.
+enum GroupModerationAction: String, CaseIterable, Hashable, Sendable, Codable {
+    /// Tells the group's owner to fix the problem. The group stays.
+    case warnOwner
+    /// Closes the group for everyone.
+    case removeGroup
+    /// Closes the flag without action.
+    case dismiss
+}
+
 /// A community group that was flagged for review.
 struct FlaggedGroup: Identifiable, Hashable, Sendable, Codable {
+    enum Status: String, Hashable, Sendable, Codable {
+        case open
+        case warned
+        case removed
+        case dismissed
+    }
+
     var id: String
     var name: String
     var reason: String
     var memberCount: Int
+    var status: Status = .open
 }
 
 /// Platform numbers on the Admin Overview (Screen 15.1). Open reports and pending experts are not

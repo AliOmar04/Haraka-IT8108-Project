@@ -882,14 +882,70 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
         element("report.remove").tap()
 
-        // Removing needs a confirmation, because it affects another member.
-        let alert = app.alerts["Remove this post?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Remove"].tap()
+        // Removing asks for the reason the author will be sent, because it affects another member.
+        XCTAssertTrue(element("report.reason.misinformation").waitForExistence(timeout: 5))
+        element("report.reason.misinformation").tap()
 
         // Back in the queue, the report is gone.
         XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    @MainActor
+    func testAdminSuspendsTheAuthorOfAReportedPost() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.sanction").tap()
+
+        XCTAssertFalse(element("sanction.save").isEnabled, "A reason has to be chosen first")
+        element("sanction.reason.spam").tap()
+        XCTAssertTrue(element("sanction.save").isEnabled)
+        element("sanction.save").tap()
+
+        XCTAssertTrue(element("report.accountStatus").waitForExistence(timeout: 8), "The report shows the author is suspended")
+    }
+
+    @MainActor
+    func testAdminBansAUserOnlyAfterConfirming() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.sanction").tap()
+        element("sanction.kind").buttons["Ban"].tap()
+        element("sanction.reason.dangerousAdvice").tap()
+        element("sanction.save").tap()
+        XCTAssertTrue(element("sanction.confirmBan").waitForExistence(timeout: 5), "A ban asks first")
+        element("sanction.confirmBan").tap()
+
+        XCTAssertTrue(element("report.accountStatus").waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    func testAdminLiftsASuspensionFromTheUsersTab() throws {
+        signIn(as: "admin")
+        element("tab.admin.users").tap()
+        XCTAssertTrue(element("users.row.user_spamking").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("users.row.user_fakecoach").exists)
+
+        element("users.lift.user_spamking").tap()
+        element("users.confirmLift").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("users.row.user_fakecoach").exists, "The ban stays")
+    }
+
+    @MainActor
+    func testAdminHandlesFlaggedGroups() throws {
+        signIn(as: "admin")
+        element("admin.action.groups").tap()
+        XCTAssertTrue(element("groups.row.group-deals").waitForExistence(timeout: 5))
+
+        element("groups.warn.group-deals").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["groups.row.group-deals"].waitForNonExistence(timeout: 5), "A warned group leaves the list")
+
+        element("groups.remove.group-quickfix").tap()
+        element("groups.confirmRemove").tap()
+        XCTAssertTrue(element("groups.empty").waitForExistence(timeout: 8), "Nothing is left to decide")
     }
 
     @MainActor

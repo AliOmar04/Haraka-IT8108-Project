@@ -61,6 +61,127 @@ struct AdminStoreTests {
         #expect(store.highRiskCount == 2)
     }
 
+    @Test func removingContentRecordsTheReasonTheAuthorIsSent() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2041, with: .removeContent, removalReason: .misinformation)
+
+        #expect(store.report(id: 2041)?.removalReason == .misinformation)
+    }
+
+    @Test func removingWithoutAChoiceUsesTheCommunityRulesReason() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2041, with: .removeContent)
+
+        #expect(store.report(id: 2041)?.removalReason == .other)
+    }
+
+    @Test func otherActionsSendNoRemovalReason() async throws {
+        let store = await loadedStore()
+
+        try await store.resolve(2038, with: .warnAuthor, removalReason: .spam)
+
+        #expect(store.report(id: 2038)?.removalReason == nil)
+    }
+
+    @Test func everyRemovalReasonHasATitleAndAMessage() {
+        for reason in RemovalReason.allCases {
+            #expect(!String(localized: reason.title).isEmpty)
+            #expect(!String(localized: reason.authorMessage).isEmpty)
+        }
+    }
+
+    @Test func suspendingAUserSetsAnEndDateAndTheUserIsLockedOutUntilThen() async throws {
+        let store = await loadedStore()
+        let sanction = try await store.suspend("user_fit99", for: .sevenDays, reason: .harassment, note: "  Second warning  ", reportID: 2041)
+
+        #expect(sanction.kind == .suspension)
+        #expect(sanction.note == "Second warning")
+        #expect(sanction.endsAt == sanction.startedAt.addingTimeInterval(7 * 86_400))
+        #expect(store.activeSanction(for: "user_fit99")?.id == sanction.id)
+        #expect(sanction.isActive(at: sanction.startedAt.addingTimeInterval(6 * 86_400)))
+        #expect(!sanction.isActive(at: sanction.startedAt.addingTimeInterval(8 * 86_400)))
+    }
+
+    @Test func aBanHasNoEndDateAndLastsUntilLifted() async throws {
+        let store = await loadedStore()
+        let ban = try await store.ban("user_fit99", reason: .dangerousAdvice)
+
+        #expect(ban.kind == .ban)
+        #expect(ban.endsAt == nil)
+        #expect(ban.isActive(at: ban.startedAt.addingTimeInterval(365 * 86_400)))
+
+        try await store.lift(ban.id)
+        #expect(store.activeSanction(for: "user_fit99") == nil)
+        #expect(store.sanctions.contains { $0.id == ban.id && $0.isLifted }, "The record stays as history")
+    }
+
+    @Test func aUserWhoIsAlreadySanctionedCannotBeSuspendedAgain() async throws {
+        let store = await loadedStore()
+        try await store.suspend("user_fit99", for: .oneDay, reason: .spam)
+
+        do {
+            try await store.suspend("user_fit99", for: .threeDays, reason: .spam)
+            Issue.record("A second suspension should be refused")
+        } catch let error as SanctionError {
+            #expect(error == .alreadySanctioned)
+        }
+    }
+
+    @Test func aBanReplacesARunningSuspensionButNotAnotherBan() async throws {
+        let store = await loadedStore()
+        let suspension = try await store.suspend("user_fit99", for: .thirtyDays, reason: .repeatedViolations)
+        let ban = try await store.ban("user_fit99", reason: .repeatedViolations)
+
+        #expect(store.activeSanction(for: "user_fit99")?.id == ban.id)
+        #expect(store.sanctions.first { $0.id == suspension.id }?.isLifted == true)
+
+        do {
+            try await store.ban("user_fit99", reason: .other)
+            Issue.record("A second ban should be refused")
+        } catch let error as SanctionError {
+            #expect(error == .alreadySanctioned)
+        }
+    }
+
+    @Test func warningRemovingOrDismissingAGroupTakesItOffTheOpenList() async throws {
+        let store = await loadedStore()
+        #expect(store.openFlaggedGroups.count == 2)
+
+        try await store.resolveGroup("group-deals", with: .removeGroup)
+        try await store.resolveGroup("group-quickfix", with: .warnOwner)
+
+        #expect(store.openFlaggedGroups.isEmpty)
+        #expect(store.flaggedGroups.first { $0.id == "group-deals" }?.status == .removed)
+        #expect(store.flaggedGroups.first { $0.id == "group-quickfix" }?.status == .warned)
+    }
+
+    @Test func aDecidedGroupCannotBeDecidedAgain() async throws {
+        let store = await loadedStore()
+        try await store.resolveGroup("group-deals", with: .dismiss)
+
+        try await store.resolveGroup("group-deals", with: .removeGroup)
+
+        #expect(store.flaggedGroups.first { $0.id == "group-deals" }?.status == .dismissed)
+    }
+
+    @Test func sampleSanctionsShowOnTheUsersTab() async {
+        let store = await loadedStore()
+        #expect(store.activeSanctions.map(\.userHandle) == ["user_spamking", "user_fakecoach"])
+    }
+
+    @Test func aFailedSaveDoesNotSanctionTheUser() async throws {
+        let store = AdminStore(service: SanctionSaveFailingService())
+        await store.load()
+
+        do {
+            try await store.ban("user_fit99", reason: .spam)
+            Issue.record("The save should fail")
+        } catch {}
+        #expect(store.activeSanction(for: "user_fit99") == nil)
+    }
+
     @Test func warningAndDismissingCloseTheReportToo() async throws {
         let store = await loadedStore()
 
@@ -195,4 +316,18 @@ private final class FailingAdminService: AdminService {
     func flaggedGroups() async throws -> [FlaggedGroup] { throw LoadError() }
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws { throw LoadError() }
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws { throw LoadError() }
+}
+
+/// Loads the sample data but cannot save a suspension or ban.
+private final class SanctionSaveFailingService: AdminService {
+    struct SaveError: Error {}
+    private let base = MockAdminService()
+
+    func platformStats() async throws -> PlatformStats { try await base.platformStats() }
+    func reports() async throws -> [ModerationReport] { try await base.reports() }
+    func applications() async throws -> [ExpertApplication] { try await base.applications() }
+    func flaggedGroups() async throws -> [FlaggedGroup] { try await base.flaggedGroups() }
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
+    func save(_ sanction: UserSanction) async throws { throw SaveError() }
 }

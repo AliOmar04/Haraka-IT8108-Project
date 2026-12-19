@@ -24,7 +24,17 @@ final class MockAdminService: AdminService {
         SampleAdmin.flaggedGroups
     }
 
+    func sanctions() async throws -> [UserSanction] {
+        SampleAdmin.sanctions(now: now())
+    }
+
+    func save(_ sanction: UserSanction) async throws {}
+
+    func lift(_ sanctionID: UserSanction.ID) async throws {}
+
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
+
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason?) async throws {}
 
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
 }
@@ -50,6 +60,21 @@ enum SampleAdmin {
         FlaggedGroup(id: "group-deals", name: "Daily Shred Deals", reason: "Spam", memberCount: 128),
         FlaggedGroup(id: "group-quickfix", name: "Quick Fix Diets", reason: "Unsafe advice", memberCount: 342),
     ]
+
+    /// Two earlier decisions, so the Users tab has something to show: a spammer suspended for a few
+    /// more days, and a banned account.
+    static func sanctions(now: Date) -> [UserSanction] {
+        [
+            UserSanction(
+                userHandle: "user_spamking", kind: .suspension, reason: .spam, note: "",
+                startedAt: now.addingTimeInterval(-2 * 86_400), endsAt: now.addingTimeInterval(5 * 86_400)
+            ),
+            UserSanction(
+                userHandle: "user_fakecoach", kind: .ban, reason: .fakeAccount, note: "Pretended to be a verified coach.",
+                startedAt: now.addingTimeInterval(-9 * 86_400), endsAt: nil
+            ),
+        ]
+    }
 
     static func reports(now: Date) -> [ModerationReport] {
         let hour: TimeInterval = 3_600
