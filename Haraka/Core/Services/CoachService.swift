@@ -24,6 +24,9 @@ protocol CoachService {
     /// Stores feedback on a client workout (delivered to the client's notifications later).
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws
 
+    /// Saves the form-check video a client uploaded for one of their workouts.
+    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws
+
     /// Sends a reminder to a client who missed workouts.
     func nudge(_ clientID: Client.ID) async throws
 }

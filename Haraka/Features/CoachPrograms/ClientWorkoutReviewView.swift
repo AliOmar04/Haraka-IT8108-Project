@@ -47,7 +47,7 @@ private struct ReviewContent: View {
                 SummaryCard(review: review)
                 HeartRateCard(samples: review.heartRate)
                 if let exercise = review.formVideoExercise {
-                    FormVideoCard(exercise: exercise)
+                    FormVideoCard(exercise: exercise, url: review.formVideoURL)
                 }
             } trailing: {
                 if let feedback = review.feedback {
@@ -251,6 +251,8 @@ private struct HeartRateCard: View {
 /// was recorded.
 private struct FormVideoCard: View {
     let exercise: String
+    /// The uploaded video, or nil for sample workouts that only record which exercise was filmed.
+    var url: URL?
 
     var body: some View {
         VStack(spacing: Spacing.small) {
@@ -262,9 +264,17 @@ private struct FormVideoCard: View {
             .font(.haraka.body)
             .foregroundStyle(.textSecondary)
 
-            Text("Video playback is coming soon.")
-                .font(.haraka.caption)
-                .foregroundStyle(.textSecondary)
+            if let url {
+                Link(destination: url) {
+                    Text("Open video")
+                        .font(.haraka.headline)
+                }
+                .accessibilityIdentifier("review.video.open")
+            } else {
+                Text("Video playback is coming soon.")
+                    .font(.haraka.caption)
+                    .foregroundStyle(.textSecondary)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(Spacing.cardPadding)

@@ -178,6 +178,33 @@ struct ProgramBuilderView: View {
             .accessibilityIdentifier("builder.level")
         }
 
+        if let programID, let saved = store.program(id: programID), !saved.isDraft {
+            NavigationLink(value: CoachRoute.enrolledClients(programID)) {
+                HStack {
+                    Label("Enrolled clients", symbol: .people)
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                    Spacer()
+                    Text(verbatim: "\(saved.assignedClientIDs.count)")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                    Image(symbol: .disclosure)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, Spacing.cardPadding)
+                .frame(minHeight: Size.minTouchTarget + Spacing.small)
+                .background(.surface, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                        .strokeBorder(.border)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("builder.enrolled")
+        }
+
         weekChips
     }
 

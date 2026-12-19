@@ -199,6 +199,8 @@ struct ClientWorkout: Identifiable, Hashable, Sendable, Codable {
     var heartRate: [HeartRateSample]
     /// Exercise the client recorded a form-check video for, if any.
     var formVideoExercise: String?
+    /// Where the client's form-check video is stored online (Cloudinary), once it is uploaded.
+    var formVideoURL: URL?
     var feedback: CoachFeedback?
 
     var isReviewed: Bool { feedback != nil }
@@ -207,6 +209,20 @@ struct ClientWorkout: Identifiable, Hashable, Sendable, Codable {
     var averageHeartRate: Int? {
         guard !heartRate.isEmpty else { return nil }
         return heartRate.map(\.bpm).reduce(0, +) / heartRate.count
+    }
+}
+
+/// How far a client has got in their program (Screen 13.5).
+struct ClientProgress: Hashable, Sendable {
+    var workouts: Int
+    var reviewed: Int
+    var completedSets: Int
+    var plannedSets: Int
+
+    /// Sets done as a share of the planned sets, 0...1. Nothing planned counts as 0.
+    var fraction: Double {
+        guard plannedSets > 0 else { return 0 }
+        return min(1, Double(completedSets) / Double(plannedSets))
     }
 }
 

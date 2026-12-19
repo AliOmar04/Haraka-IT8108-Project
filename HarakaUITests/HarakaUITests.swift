@@ -635,6 +635,20 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.label.contains("1 client enrolled"))
     }
 
+    @MainActor
+    func testCoachRemovesAClientFromAProgram() throws {
+        signIn(as: "coach")
+        element("tab.coach.programs").tap()
+        element("programs.4-Week Beginner Strength").tap()
+        element("builder.enrolled").tap()
+
+        XCTAssertTrue(element("enrolled.row.client-fatima").waitForExistence(timeout: 5))
+        element("enrolled.remove.client-fatima").tap()
+        app.buttons["Remove Fatima K."].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["enrolled.row.client-fatima"].waitForNonExistence(timeout: 5), "The client is off the program")
+        XCTAssertTrue(element("enrolled.row.client-layla").exists, "Other clients stay enrolled")
+    }
+
     // MARK: - Find & book an expert (Feature 14)
 
     @MainActor
@@ -728,6 +742,19 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("book.slot.16").isEnabled, "The hour after is open")
         XCTAssertTrue(element("book.slot.14").isEnabled, "The hour before is open")
         XCTAssertFalse(element("book.slot.17").isEnabled, "An hour further away is closed")
+    }
+
+    // MARK: - Coach feedback, member side (Feature 13)
+
+    @MainActor
+    func testMemberSeesCoachFeedbackScreenAndCannotSendWithoutAVideo() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.coachFeedback").tap()
+
+        XCTAssertTrue(element("memberFeedback.send").waitForExistence(timeout: 5), "The form video card is shown")
+        XCTAssertFalse(element("memberFeedback.send").isEnabled, "Send waits for a chosen video")
+        XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
     }
 
     // MARK: - Admin moderation & expert verification (Feature 15)
