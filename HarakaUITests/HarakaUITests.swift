@@ -1053,6 +1053,62 @@ final class HarakaUITests: XCTestCase {
         }
     }
 
+    // MARK: - Account Settings & Notifications
+
+    @MainActor
+    private func openAccountSettings() {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+        element("profile.accountSettings").tap()
+    }
+
+    @MainActor
+    func testEditingTheProfileShowsSavedAndCloses() throws {
+        openAccountSettings()
+        element("settings.editProfile").tap()
+        let name = element("editProfile.name")
+        name.tap()
+        name.typeText("x")
+        element("editProfile.save").tap()
+        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5), "The Save button turns green and says Saved")
+        XCTAssertTrue(element("settings.header", timeout: 6).exists, "The screen closes back to Account Settings")
+    }
+
+    @MainActor
+    func testWrongCurrentPasswordIsRejected() throws {
+        openAccountSettings()
+        element("settings.password").tap()
+        type("Wrongpass1", into: "password.current")
+        type("NewPassword1", into: "password.new")
+        type("NewPassword1", into: "password.confirm")
+        element("password.save").tap()
+        XCTAssertTrue(app.staticTexts["That isn't your current password."].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testDeletingTheAccountNeedsTheWordAndSignsOut() throws {
+        openAccountSettings()
+        element("settings.deleteAccount").tap()
+        XCTAssertFalse(element("deleteAccount.confirm").isEnabled, "Locked until DELETE is typed")
+        type("DELETE", into: "deleteAccount.field")
+        XCTAssertTrue(element("deleteAccount.confirm").isEnabled)
+        element("deleteAccount.confirm").tap()
+        XCTAssertTrue(element("devLauncher.member", timeout: 10).exists, "Signed out, back to the start")
+    }
+
+    @MainActor
+    func testMarkAllReadClearsTheBell() throws {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+        element("bell").tap()
+        let markAll = element("notifications.markAll")
+        XCTAssertTrue(markAll.isEnabled, "Sample data has unread notifications")
+        markAll.tap()
+        let disabled = NSPredicate(format: "isEnabled == false")
+        expectation(for: disabled, evaluatedWith: markAll)
+        waitForExpectations(timeout: 5)
+    }
+
     // MARK: - Helpers
 
     @MainActor
