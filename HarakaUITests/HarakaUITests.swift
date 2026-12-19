@@ -757,6 +757,49 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
     }
 
+    @MainActor
+    func testCoachAcceptsAMembersBookingRequest() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+
+        XCTAssertTrue(element("schedule.request.0").waitForExistence(timeout: 5), "The request is waiting")
+        element("schedule.accept.0").tap()
+        XCTAssertTrue(element("schedule.session.0").waitForExistence(timeout: 5), "The accepted session is listed")
+        XCTAssertTrue(element("schedule.noRequests").waitForExistence(timeout: 5), "The request folds away")
+    }
+
+    @MainActor
+    func testClosingAnHourStopsMembersBookingIt() throws {
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        let hour = element("schedule.hour.9")
+        hour.tap()
+
+        element("tab.coach.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+
+        XCTAssertTrue(element("book.slot.10").isEnabled, "Other hours stay open")
+        XCTAssertFalse(element("book.slot.9").isEnabled, "The closed hour cannot be booked")
+    }
+
     // MARK: - Admin moderation & expert verification (Feature 15)
 
     @MainActor
