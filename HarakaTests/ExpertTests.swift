@@ -165,6 +165,76 @@ struct ExpertBookingTests {
         #expect(store.bookings(for: lina.id) == [booking])
     }
 
+    @Test func aNewBookingIsARequestUntilTheExpertAnswers() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+
+        #expect(booking.status == .requested)
+        #expect(store.requests(for: lina.id) == [booking])
+        #expect(store.confirmedSessions(for: lina.id).isEmpty)
+    }
+
+    @Test func acceptingARequestConfirmsTheSession() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+
+        try await store.respond(to: booking, accept: true)
+
+        #expect(store.requests(for: lina.id).isEmpty)
+        #expect(store.confirmedSessions(for: lina.id).map(\.id) == [booking.id])
+        #expect(store.declinedBookings.isEmpty)
+    }
+
+    @Test func decliningARequestFreesTheHourAndTellsTheMember() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let start = slot(hour: 15, on: tomorrow)
+        let booking = try await store.book(lina, start: start, mode: .online, note: "")
+
+        try await store.respond(to: booking, accept: false)
+
+        #expect(store.bookings.isEmpty)
+        #expect(store.declinedBookings.map(\.id) == [booking.id])
+        #expect(store.timeSlots(for: lina, on: tomorrow).first { $0.start == start }?.isAvailable == true)
+        store.dismissDeclined(booking)
+        #expect(store.declinedBookings.isEmpty)
+    }
+
+    @Test func anAnsweredRequestCannotBeAnsweredAgain() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        try await store.respond(to: booking, accept: true)
+
+        try await store.respond(to: booking, accept: false)
+
+        #expect(store.confirmedSessions(for: lina.id).count == 1)
+        #expect(store.declinedBookings.isEmpty)
+    }
+
+    @Test func closingAnHourRemovesItFromTheBookingSheetAndOpeningBringsItBack() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        #expect(store.availableHours(for: lina.id).contains(15))
+
+        try await store.setAvailable(false, hour: 15, for: lina.id)
+        #expect(!store.availableHours(for: lina.id).contains(15))
+        let closed = store.expert(id: lina.id)!
+        #expect(store.timeSlots(for: closed, on: tomorrow).first { $0.start == slot(hour: 15, on: tomorrow) }?.isAvailable == false)
+
+        try await store.setAvailable(true, hour: 15, for: lina.id)
+        #expect(store.availableHours(for: lina.id).contains(15))
+    }
+
+    @Test func hoursOutsideTheBookableDayAreIgnored() async throws {
+        let store = await loadedStore()
+        let before = store.availableHours(for: ExpertStore.demoCoachID)
+        try await store.setAvailable(false, hour: 3, for: ExpertStore.demoCoachID)
+        #expect(store.availableHours(for: ExpertStore.demoCoachID) == before)
+    }
+
     @Test func aBookedSlotCannotBeBookedAgain() async throws {
         let store = await loadedStore()
         let lina = store.expert(id: "expert-lina")!

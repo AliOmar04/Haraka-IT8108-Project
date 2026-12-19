@@ -15,6 +15,13 @@ final class MockExpertService: ExpertService {
     func cancel(_ id: Booking.ID) async throws {
         bookings.removeAll { $0.id == id }
     }
+
+    func respond(to id: Booking.ID, status: BookingStatus) async throws {
+        guard let index = bookings.firstIndex(where: { $0.id == id }) else { return }
+        bookings[index].status = status
+    }
+
+    func setBusyHours(_ hours: Set<Int>, for expertID: Expert.ID) async throws {}
 }
 
 /// The sample marketplace. Names are fictional; the verified flag stands in for Feature 15.

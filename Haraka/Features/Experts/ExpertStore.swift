@@ -34,8 +34,15 @@ final class ExpertStore {
     var experts: [Expert] { allExperts.filter(\.isVerified) }
     /// Bookings the member has made this session, earliest first.
     private(set) var bookings: [Booking] = []
+    /// Requests an expert declined, kept so the member is told. `dismissDeclined(_:)` clears one.
+    private(set) var declinedBookings: [Booking] = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
+
+    /// The expert the signed-in demo coach is, and the one the demo advisor is. Until real accounts
+    /// are linked to experts (Firebase), the Coach and Advisor roles stand in for these two.
+    static let demoCoachID = "expert-lina"
+    static let demoAdvisorID = "expert-yousef"
 
     /// Hours offered for booking each day, e.g. 8 means 08:00.
     static let bookableHours = 8...20
@@ -126,6 +133,55 @@ final class ExpertStore {
         guard first.start != start else { return nil }
         let gap = abs(start.timeIntervalSince(first.start))
         return gap == TimeInterval(first.minutes * 60) ? nil : .notBackToBack
+    }
+
+    // MARK: Expert side (14.4): booking requests and availability
+
+    /// Requests this expert has not answered yet, earliest first. Past requests are dropped.
+    func requests(for expertID: Expert.ID) -> [Booking] {
+        upcomingBookings(for: expertID).filter { $0.status == .requested }
+    }
+
+    /// Confirmed upcoming sessions for this expert, earliest first.
+    func confirmedSessions(for expertID: Expert.ID) -> [Booking] {
+        upcomingBookings(for: expertID).filter { $0.status == .confirmed }
+    }
+
+    /// The expert accepts or declines a request. Declining removes the booking, which frees the
+    /// hour for everyone, and tells the member through `declinedBookings`.
+    func respond(to booking: Booking, accept: Bool) async throws {
+        guard let index = bookings.firstIndex(where: { $0.id == booking.id }),
+              bookings[index].status == .requested else { return }
+        let status: BookingStatus = accept ? .confirmed : .declined
+        try await service.respond(to: booking.id, status: status)
+        if accept {
+            bookings[index].status = .confirmed
+        } else {
+            var declined = bookings.remove(at: index)
+            declined.status = .declined
+            declinedBookings.append(declined)
+        }
+    }
+
+    /// The member has read that a request was declined.
+    func dismissDeclined(_ booking: Booking) {
+        declinedBookings.removeAll { $0.id == booking.id }
+    }
+
+    /// Hours of the day this expert can be booked, in order.
+    func availableHours(for expertID: Expert.ID) -> [Int] {
+        guard let expert = allExperts.first(where: { $0.id == expertID }) else { return [] }
+        return Self.bookableHours.filter { !expert.busyHours.contains($0) }
+    }
+
+    /// Opens or closes one hour of the day for new bookings. Sessions already booked stay.
+    func setAvailable(_ isAvailable: Bool, hour: Int, for expertID: Expert.ID) async throws {
+        guard Self.bookableHours.contains(hour),
+              let index = allExperts.firstIndex(where: { $0.id == expertID }) else { return }
+        var busy = allExperts[index].busyHours
+        if isAvailable { busy.remove(hour) } else { busy.insert(hour) }
+        try await service.setBusyHours(busy, for: expertID)
+        allExperts[index].busyHours = busy
     }
 
     // MARK: Find an Expert (14.1)
