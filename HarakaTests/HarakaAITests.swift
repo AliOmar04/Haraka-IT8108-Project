@@ -271,7 +271,7 @@ struct GeminiClientTests {
     @Test func keyGoesInAHeaderNotTheURL() throws {
         let client = GeminiClient(apiKey: "test-key-1234567890abcdef")
         let request = try client.makeRequest(prompt: "hi", history: [])
-        #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
+        #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
         #expect(request.url?.absoluteString.contains("test-key") == false)
         #expect(request.value(forHTTPHeaderField: "x-goog-api-key") == "test-key-1234567890abcdef")
         #expect(request.httpMethod == "POST")

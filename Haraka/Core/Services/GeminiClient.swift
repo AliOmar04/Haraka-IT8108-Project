@@ -16,7 +16,7 @@ final class GeminiClient {
     /// How many earlier messages are sent with each question, so answers follow the conversation.
     static let historyLimit = 6
 
-    init(apiKey: String, model: String = "gemini-2.5-flash", session: URLSession = .shared) {
+    init(apiKey: String, model: String = "gemini-3.5-flash-lite", session: URLSession = .shared) {
         self.apiKey = apiKey
         self.model = model
         self.session = session
@@ -31,7 +31,7 @@ final class GeminiClient {
             let key = (values["GEMINI_API_KEY"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
             isUsableKey(key)
         else { return nil }
-        let model = (values["GEMINI_MODEL"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-2.5-flash"
+        let model = (values["GEMINI_MODEL"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.5-flash-lite"
         return GeminiClient(apiKey: key, model: model)
     }
 
