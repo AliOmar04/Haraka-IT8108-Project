@@ -1,0 +1,266 @@
+import Foundation
+
+// Haraka AI (Feature 2 · Screen 2.1 AI Coach Chat). The offline coach: it reads the member's
+// question, works out what it is about and answers with the member's own numbers for today.
+// Plain logic with no UI, so it is covered by unit tests (`HarakaAITests`). The on-device
+// language model (`HarakaAIService`) uses `summary(of:)` from here as its facts, and falls back
+// to `reply(to:context:)` when the model isn't available.
+
+/// What a question to Haraka AI is about.
+enum CoachTopic: Equatable, Sendable {
+    /// Pain, injury or feeling faint. Always answered by the offline coach, never the model.
+    case safety
+    case greeting
+    case score
+    case move
+    case water
+    case eat
+    case rest
+    case mind
+    case heat
+    /// Anything else: the coach explains what it can help with.
+    case help
+}
+
+/// Today's data that Haraka AI answers from.
+struct CoachContext: Sendable {
+    var day: WellnessDay
+    var targets: WellnessTargets = .standard
+    /// The member's first name, for the greeting.
+    var firstName: String?
+    var feelsLikeCelsius: Double?
+
+    var scores: PillarScores { WellnessMath.scores(for: day, targets: targets) }
+}
+
+enum HarakaAICoach {
+    /// The longest question the chat accepts.
+    static let maximumQuestionLength = 500
+
+    // MARK: Topic
+
+    /// Works out what the question is about. Safety comes first, so "my chest hurts when I walk"
+    /// is a safety question, not a Move question. Water is checked before Eat, so "drink" isn't
+    /// treated as food.
+    static func topic(for question: String) -> CoachTopic {
+        let text = question.lowercased()
+        let words = Set(text.split { !$0.isLetter }.map(String.init))
+
+        func has(_ list: [String]) -> Bool {
+            list.contains { word in
+                word.contains(" ") ? text.contains(word) : words.contains(word)
+            }
+        }
+        func starts(_ prefixes: [String]) -> Bool {
+            words.contains { word in prefixes.contains { word.hasPrefix($0) } }
+        }
+
+        if has(["chest pain", "chest hurts", "can't breathe", "cannot breathe", "faint", "fainted",
+                "dizzy", "bleeding", "injured", "injury", "pain", "hurts", "hurt", "sprained"]) {
+            return .safety
+        }
+        if has(["water", "drink", "drank", "thirsty", "glasses", "glass"]) || starts(["hydrat"]) {
+            return .water
+        }
+        if has(["hot", "heat", "weather", "summer", "humid", "outside", "outdoors"]) {
+            return .heat
+        }
+        if has(["sleep", "slept", "tired", "rest", "bed", "bedtime", "nap", "insomnia"]) {
+            return .rest
+        }
+        if has(["mood", "stress", "stressed", "anxious", "sad", "mind", "calm", "calmer", "breathe",
+                "breathing", "relax", "mindful", "worried"]) || starts(["meditat"]) {
+            return .mind
+        }
+        if has(["eat", "ate", "food", "meal", "meals", "protein", "calorie", "calories", "diet",
+                "breakfast", "lunch", "dinner", "snack", "hungry", "iftar", "suhoor"]) {
+            return .eat
+        }
+        if has(["walk", "walked", "steps", "step", "workout", "exercise", "run", "running", "move",
+                "active", "train", "training", "gym", "cardio"]) {
+            return .move
+        }
+        if has(["score", "wellness", "progress", "today", "doing", "summary", "overall"]) {
+            return .score
+        }
+        if has(["hi", "hello", "hey", "salam", "marhaba", "morning", "evening"]) {
+            return .greeting
+        }
+        return .help
+    }
+
+    // MARK: Reply
+
+    /// The offline coach's answer to a question, using the member's numbers for today.
+    static func reply(to question: String, context: CoachContext) -> String {
+        let day = context.day
+        let targets = context.targets
+        let scores = context.scores
+
+        switch topic(for: question) {
+        case .safety:
+            return "I'm not a doctor, so please stop the activity and rest. If the pain is strong, "
+                + "you feel faint or it's hard to breathe, call 999 or see a doctor straight away."
+
+        case .greeting:
+            let name = context.firstName.map { " \($0)" } ?? ""
+            return "Hi\(name)! I'm Haraka AI. Your Wellness Score today is \(scores.overall). "
+                + "Ask me about your steps, water, meals, sleep or mood."
+
+        case .help:
+            return "I can help with your Wellness Score, steps and workouts, water, meals and protein, "
+                + "sleep, mood and training in the heat. Try \"How is my score today?\""
+
+        case .score:
+            let weakest = scores.weakest
+            let tip = String(localized: WellnessMath.tip(for: day, targets: targets).message)
+            return "Your Wellness Score today is \(scores.overall): Move \(scores.move), Eat \(scores.eat), "
+                + "Rest \(scores.rest) and Mind \(scores.mind). "
+                + "\(String(localized: weakest.title)) is your lowest pillar. \(tip)"
+
+        case .move:
+            let stepsLeft = max(targets.steps - day.steps, 0)
+            let minutesLeft = max(targets.activeMinutes - day.activeMinutes, 0)
+            var text = "You have \(day.steps.formatted()) of \(targets.steps.formatted()) steps "
+                + "and \(day.activeMinutes) of \(targets.activeMinutes) active minutes today. "
+            switch (stepsLeft, minutesLeft) {
+            case (0, 0):
+                text += "You've reached both targets, great work. A few minutes of stretching will help you recover."
+            case (0, _):
+                text += "Your steps are done. A \(min(minutesLeft, 15))-minute workout would raise your Move score."
+            case (_, 0):
+                text += "Your workout is done. A \(walkMinutes(forSteps: stepsLeft))-minute walk would cover the "
+                    + "\(stepsLeft.formatted()) steps left."
+            default:
+                text += "A \(walkMinutes(forSteps: stepsLeft))-minute brisk walk covers the "
+                    + "\(stepsLeft.formatted()) steps left and counts as active minutes too."
+            }
+            return text
+
+        case .water:
+            let left = max(targets.waterGlasses - day.waterGlasses, 0)
+            var text = "You've had \(day.waterGlasses) of \(targets.waterGlasses) glasses of water today. "
+            text += left == 0
+                ? "That's your target, well done."
+                : "Try one glass every hour to drink the \(left) left before evening."
+            if isHot(context) {
+                text += " It's very hot outside, so drink a little more than usual."
+            }
+            return text
+
+        case .eat:
+            let caloriesLeft = targets.calories - day.caloriesEaten
+            let proteinLeft = max(targets.proteinGrams - day.proteinGrams, 0)
+            if day.caloriesEaten == 0 {
+                return "You haven't logged a meal today. Log your meals with Quick Log so I can track "
+                    + "your \(targets.calories.formatted()) calories and \(targets.proteinGrams) g of protein."
+            }
+            var text = "You've eaten \(day.caloriesEaten.formatted()) of \(targets.calories.formatted()) calories "
+                + "and \(day.proteinGrams) of \(targets.proteinGrams) g of protein. "
+            if proteinLeft > 0 {
+                text += "For the \(proteinLeft) g of protein left, try grilled chicken, eggs, laban or lentils."
+            } else if caloriesLeft < 0 {
+                text += "You're \((-caloriesLeft).formatted()) calories over, so keep your next meal light."
+            } else {
+                text += "Your protein is done. Vegetables and fruit are a good choice for the rest of the day."
+            }
+            return text
+
+        case .rest:
+            let slept = hoursAndMinutes(day.sleepMinutes)
+            let target = hoursAndMinutes(targets.sleepMinutes)
+            if day.sleepMinutes == 0 {
+                return "You haven't logged your sleep yet. Tell Quick Log something like \"slept 7 hours\"."
+            }
+            if day.sleepMinutes >= targets.sleepMinutes {
+                return "You slept \(slept) last night, which meets your \(target) target. Keep the same bedtime tonight."
+            }
+            return "You slept \(slept) last night, short of your \(target) target. Try going to bed "
+                + "\(hoursAndMinutes(targets.sleepMinutes - day.sleepMinutes)) earlier and put your phone away 30 minutes before."
+
+        case .mind:
+            let minutesLeft = max(targets.mindfulMinutes - day.mindfulMinutes, 0)
+            var text: String
+            if let mood = day.mood {
+                text = "You checked in feeling \(String(localized: mood.title).lowercased()) today. "
+            } else {
+                text = "You haven't checked in your mood today. "
+            }
+            text += minutesLeft > 0
+                ? "A \(minutesLeft)-minute breathing break, breathing in for 4 seconds and out for 6, can help you feel calmer."
+                : "You've done your \(targets.mindfulMinutes) mindful minutes. A short walk or a call with a friend helps too."
+            return text
+
+        case .heat:
+            guard let feelsLike = context.feelsLikeCelsius else {
+                return "I don't have today's weather. In Bahrain's summer, train before 8 am or after sunset "
+                    + "and drink water every 15 to 20 minutes."
+            }
+            let degrees = Int(feelsLike.rounded())
+            if isHot(context) {
+                return "It feels like \(degrees)°C outside. Train indoors or after sunset today, "
+                    + "and drink water every 15 to 20 minutes."
+            }
+            return "It feels like \(degrees)°C outside, which is fine for training. Take water with you."
+        }
+    }
+
+    // MARK: Suggestions
+
+    /// Short questions shown as chips above the message bar, starting with the weakest pillar.
+    static func suggestions(for context: CoachContext) -> [String] {
+        let first: String = switch context.scores.weakest {
+        case .move: "How can I reach my steps?"
+        case .eat: "What should I eat today?"
+        case .rest: "How can I sleep better?"
+        case .mind: "Help me feel calmer"
+        }
+        return [first, "How is my score today?", "How much water is left?"]
+    }
+
+    // MARK: Model facts
+
+    /// Today's numbers as plain sentences, given to the on-device model so its answer uses the
+    /// member's real data instead of made-up numbers.
+    static func summary(of context: CoachContext) -> String {
+        let day = context.day
+        let targets = context.targets
+        let scores = context.scores
+        var lines = [
+            "Wellness Score \(scores.overall) of 100 (Move \(scores.move), Eat \(scores.eat), Rest \(scores.rest), Mind \(scores.mind)).",
+            "Steps \(day.steps) of \(targets.steps). Active minutes \(day.activeMinutes) of \(targets.activeMinutes).",
+            "Calories eaten \(day.caloriesEaten) of \(targets.calories). Protein \(day.proteinGrams) of \(targets.proteinGrams) g.",
+            "Water \(day.waterGlasses) of \(targets.waterGlasses) glasses.",
+            "Sleep \(day.sleepMinutes) of \(targets.sleepMinutes) minutes.",
+            "Mindful minutes \(day.mindfulMinutes) of \(targets.mindfulMinutes).",
+            "Mood: \(day.mood.map { String(localized: $0.title) } ?? "not checked in").",
+        ]
+        if let feelsLike = context.feelsLikeCelsius {
+            lines.append("Feels like \(Int(feelsLike.rounded())) °C outside.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: Helpers
+
+    /// About 100 steps a minute at a brisk walk, rounded up to 5 minutes.
+    static func walkMinutes(forSteps steps: Int) -> Int {
+        let minutes = Int((Double(steps) / 100).rounded(.up))
+        return max(5, Int((Double(minutes) / 5).rounded(.up)) * 5)
+    }
+
+    /// "7 h 30 min", "8 h" or "45 min".
+    static func hoursAndMinutes(_ minutes: Int) -> String {
+        let hours = minutes / 60
+        let rest = minutes % 60
+        switch (hours, rest) {
+        case (0, _): return "\(rest) min"
+        case (_, 0): return "\(hours) h"
+        default: return "\(hours) h \(rest) min"
+        }
+    }
+
+    private static func isHot(_ context: CoachContext) -> Bool {
+        (context.feelsLikeCelsius ?? 0) >= WellnessMath.heatWarningCelsius
+    }
+}
