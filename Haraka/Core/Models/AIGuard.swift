@@ -15,7 +15,7 @@ import Foundation
 // A rate limit stops one member from sending many requests (and spending the API quota).
 
 /// Why a question was refused before it reached the model.
-enum AIGuardRefusal: Equatable, Sendable {
+nonisolated enum AIGuardRefusal: Equatable, Sendable {
     case empty
     case promptInjection
     case tooManyRequests
@@ -147,7 +147,7 @@ enum AIGuard {
         """
 }
 
-struct AIGuardRefusalError: Error, Equatable {
+nonisolated struct AIGuardRefusalError: Error, Equatable {
     var reason: AIGuardRefusal
 }
 
