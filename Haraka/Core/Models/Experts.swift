@@ -68,6 +68,15 @@ enum ExpertFilter: String, CaseIterable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Where a booking stands. A member's booking is a request until the expert accepts it.
+enum BookingStatus: String, Hashable, Sendable, Codable {
+    /// Sent to the expert, who has not answered yet. The hour is already held for the member.
+    case requested
+    case confirmed
+    /// The expert said no. Declined bookings leave the member's list and free the hour.
+    case declined
+}
+
 /// A session a member has booked with an expert (Feature 14, Screen 14.3).
 struct Booking: Identifiable, Hashable, Sendable, Codable {
     var id = UUID()
@@ -78,4 +87,10 @@ struct Booking: Identifiable, Hashable, Sendable, Codable {
     var price: Int
     /// Optional information for the expert, for example an injury.
     var note: String
+    var status: BookingStatus = .requested
+    /// The star rating (1–5) the member gave after the session, or nil until they review it.
+    var reviewRating: Int?
+
+    /// The moment the session ends.
+    var end: Date { start.addingTimeInterval(TimeInterval(minutes * 60)) }
 }

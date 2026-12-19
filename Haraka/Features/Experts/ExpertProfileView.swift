@@ -40,6 +40,7 @@ struct ExpertProfileView: View {
                 UpcomingSessionsCard(title: "Your sessions with \(expert.name)", expertID: expert.id)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("expert.nextBooking")
+                PastSessionsCard(expertID: expert.id)
                 stats(for: expert)
                 about(for: expert)
                 reviews(for: expert)

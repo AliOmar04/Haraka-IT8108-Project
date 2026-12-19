@@ -757,6 +757,118 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
     }
 
+    @MainActor
+    func testCoachAcceptsAMembersBookingRequest() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+
+        XCTAssertTrue(element("schedule.request.0").waitForExistence(timeout: 5), "The request is waiting")
+        element("schedule.accept.0").tap()
+        XCTAssertTrue(element("schedule.session.0").waitForExistence(timeout: 5), "The accepted session is listed")
+        XCTAssertTrue(element("schedule.noRequests").waitForExistence(timeout: 5), "The request folds away")
+    }
+
+    @MainActor
+    func testClosingAnHourStopsMembersBookingIt() throws {
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        let hour = element("schedule.hour.9")
+        hour.tap()
+
+        element("tab.coach.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+
+        XCTAssertTrue(element("book.slot.10").isEnabled, "Other hours stay open")
+        XCTAssertFalse(element("book.slot.9").isEnabled, "The closed hour cannot be booked")
+    }
+
+    @MainActor
+    func testMemberReschedulesASessionToAnotherHour() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Awaiting confirmation"].waitForExistence(timeout: 5), "A new booking waits for the expert")
+
+        element("sessions.reschedule.0").tap()
+        XCTAssertFalse(element("book.slot.15").isEnabled, "The session's own hour is not offered")
+        element("book.day.1").tap()
+        element("book.slot.16").tap()
+        element("book.confirm").tap()
+
+        XCTAssertTrue(element("sessions.row.0").waitForExistence(timeout: 5))
+        let movedTime = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '4:00'")).firstMatch
+        XCTAssertTrue(movedTime.waitForExistence(timeout: 5), "The session moved to 4 PM")
+    }
+
+    @MainActor
+    func testMemberIsToldWhenAnExpertDeclines() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        element("schedule.decline.0").tap()
+        XCTAssertTrue(element("schedule.noRequests").waitForExistence(timeout: 5))
+
+        element("tab.coach.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        XCTAssertTrue(element("sessions.declined").waitForExistence(timeout: 5), "The member sees the decline")
+        element("sessions.dismissDeclined").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sessions.declined"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMemberReviewsAFinishedSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        XCTAssertTrue(element("pastSessions").waitForExistence(timeout: 5), "Finished sessions are listed")
+        element("pastSessions.review.0").tap()
+        XCTAssertFalse(element("review.submit").isEnabled, "A rating is needed first")
+        element("review.star.4").tap()
+        XCTAssertTrue(element("review.submit").isEnabled)
+        element("review.submit").tap()
+
+        XCTAssertTrue(element("pastSessions.rated.0").waitForExistence(timeout: 8), "The session shows the stars given")
+    }
+
     // MARK: - Admin moderation & expert verification (Feature 15)
 
     @MainActor

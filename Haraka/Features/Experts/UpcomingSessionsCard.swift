@@ -13,6 +13,8 @@ struct UpcomingSessionsCard: View {
     var expertID: Expert.ID?
 
     @State private var pendingCancel: Booking?
+    /// The session whose Reschedule sheet is open.
+    @State private var rescheduling: Booking?
     @State private var cancelling: Booking.ID?
     /// Sessions that were just cancelled. They stay for a moment with a green "Cancelled", then fold away.
     @State private var justCancelled: [Booking] = []
@@ -29,7 +31,53 @@ struct UpcomingSessionsCard: View {
         return (live + leaving).sorted { $0.start < $1.start }
     }
 
+    /// Requests an expert declined. Shown on Find an Expert, or on that expert's own profile.
+    private var declined: [Booking] {
+        store.declinedBookings.filter { expertID == nil || $0.expertID == expertID }
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.cardGap) {
+            ForEach(declined) { booking in
+                declinedNotice(booking)
+                    .transition(.opacity)
+            }
+            sessions
+        }
+        .harakaAnimation(Motion.standard, value: declined.map(\.id))
+        .sheet(item: $rescheduling) { booking in
+            if let expert = store.expert(id: booking.expertID) {
+                BookSessionSheet(
+                    expert: expert,
+                    firstDay: store.bookableDays().first ?? .now,
+                    rescheduling: booking
+                )
+            }
+        }
+    }
+
+    /// Tells the member an expert said no, so a request never just disappears.
+    private func declinedNotice(_ booking: Booking) -> some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            Image(symbol: .schedule)
+                .foregroundStyle(.igniteStrong)
+                .accessibilityHidden(true)
+            Text("\(expertName(of: booking)) couldn't take your session on \(booking.start.formatted(date: .abbreviated, time: .shortened)). Choose another time.")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Dismiss") { store.dismissDeclined(booking) }
+                .font(.haraka.subheadline)
+                .frame(minHeight: Size.minTouchTarget)
+                .accessibilityIdentifier("sessions.dismissDeclined")
+        }
+        .padding(Spacing.cardPadding)
+        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sessions.declined")
+    }
+
+    private var sessions: some View {
         Group {
             if !rows.isEmpty {
                 HarakaCard {
@@ -105,9 +153,17 @@ struct UpcomingSessionsCard: View {
                 Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
+                statusLabel(for: booking)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+
+            if !isCancelled {
+                PillButton("Reschedule") { rescheduling = booking }
+                    .allowsHitTesting(cancelling == nil)
+                    .accessibilityHint("Opens the times you can move this session to")
+                    .accessibilityIdentifier("sessions.reschedule.\(index)")
+            }
 
             ConfirmPillButton("Cancel", confirmedTitle: "Cancelled", style: .neutral, isConfirmed: .constant(isCancelled)) {
                 pendingCancel = booking
@@ -119,6 +175,26 @@ struct UpcomingSessionsCard: View {
         // A container, so the row's identifier doesn't replace the Cancel button's own.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sessions.row.\(index)")
+    }
+
+    /// "Awaiting confirmation" until the expert accepts, then "Confirmed". Within a day of the start it
+    /// also says how long is left, which is the member's in-app reminder.
+    @ViewBuilder
+    private func statusLabel(for booking: Booking) -> some View {
+        let hoursLeft = booking.start.timeIntervalSinceNow / 3600
+        if booking.status == .requested {
+            Text("Awaiting confirmation")
+                .font(.haraka.caption)
+                .foregroundStyle(.igniteStrong)
+        } else if hoursLeft > 0 && hoursLeft < 24 {
+            Text("Confirmed · starts in \(Duration.seconds(booking.start.timeIntervalSinceNow).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))")
+                .font(.haraka.caption)
+                .foregroundStyle(.success)
+        } else {
+            Text("Confirmed")
+                .font(.haraka.caption)
+                .foregroundStyle(.success)
+        }
     }
 
     private func expertName(of booking: Booking) -> String {

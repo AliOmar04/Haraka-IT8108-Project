@@ -2,19 +2,50 @@ import Foundation
 
 /// Sample experts and an in-memory booking service, matching the Feature 14 mockups.
 final class MockExpertService: ExpertService {
-    private(set) var bookings: [Booking] = []
+    private(set) var storedBookings: [Booking] = []
+    /// Sample sessions that already happened, so the demo can show "Leave a review" without waiting.
+    private let pastSessions: [Booking]
+
+    /// - Parameter includesPastSessions: adds two finished sessions (one with a coach, one with
+    ///   an advisor) to what `bookings()` returns. Tests leave it off.
+    init(includesPastSessions: Bool = false) {
+        guard includesPastSessions else { pastSessions = []; return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        func yesterday(_ hour: Int, daysAgo: Int) -> Date {
+            let day = calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today
+            return calendar.date(byAdding: .hour, value: hour, to: day) ?? day
+        }
+        pastSessions = [
+            Booking(expertID: "expert-jassim", start: yesterday(17, daysAgo: 2), minutes: 60, mode: .online, price: 14, note: "", status: .confirmed),
+            Booking(expertID: "expert-dana", start: yesterday(10, daysAgo: 4), minutes: 60, mode: .online, price: 12, note: "", status: .confirmed),
+        ]
+    }
+
+    func bookings() async throws -> [Booking] {
+        pastSessions + storedBookings
+    }
 
     func experts() async throws -> [Expert] {
         SampleExperts.all
     }
 
     func book(_ booking: Booking) async throws {
-        bookings.append(booking)
+        storedBookings.append(booking)
     }
 
     func cancel(_ id: Booking.ID) async throws {
-        bookings.removeAll { $0.id == id }
+        storedBookings.removeAll { $0.id == id }
     }
+
+    func respond(to id: Booking.ID, status: BookingStatus) async throws {
+        guard let index = storedBookings.firstIndex(where: { $0.id == id }) else { return }
+        storedBookings[index].status = status
+    }
+
+    func addReview(_ review: ExpertReview, for expertID: Expert.ID, booking bookingID: Booking.ID) async throws {}
+
+    func setBusyHours(_ hours: Set<Int>, for expertID: Expert.ID) async throws {}
 }
 
 /// The sample marketplace. Names are fictional; the verified flag stands in for Feature 15.
