@@ -2,10 +2,10 @@ import Foundation
 
 /// Calls Google's Gemini API for Haraka AI (Feature 2).
 ///
-/// The API key is read from `Secrets.plist`. The repo holds the "Haraka team" test key (free tier,
-/// no billing) so every teammate can use Haraka AI after pulling `develop`; it is deleted at the end
-/// of the course. To use your own key, paste it in `Secrets.plist` (see `Secrets.example.plist`).
-/// Without a usable key, Haraka AI uses the on-device model or the offline coach instead.
+/// The API key is read from `Secrets.plist`, which is in `.gitignore` and must never be committed:
+/// the repo is public, and Google disables any key it finds on GitHub. Copy `Secrets.example.plist`
+/// to `Secrets.plist` in the same folder and paste your own key from https://aistudio.google.com/apikey.
+/// Without a working key, Haraka AI uses the on-device model or the offline coach instead.
 ///
 /// Note: a key inside an app can be pulled out of the app file. For the App Store the request
 /// should go through a small server (for example a Firebase Cloud Function) that holds the key.
