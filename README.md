@@ -77,16 +77,18 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Feature | Screens | Status |
 |---|---|---|
 | F7 Meal & Nutrition Logging | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 merged in PR #20, revised Simulator flows pending |
-| F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 merged with sample clients and local data, Simulator verification pending |
+| F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 merged with sample clients and local data. Plan fixes (delete, unassign, servings, grouping) done, Simulator verification pending |
 | F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
 
 **F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. The diary is saved locally.
 
 **Left:** Run the revised F7 flows and nutrition tests in Xcode. Connect Quick Log to F7, agree on a shared calorie source with F3, and add personalized targets and authenticated Firestore storage. F9 will be reviewed separately.
 
+**F8:** Advisors review a client's meals and send feedback, and build meal plans with foods grouped by meal and servings they can change, so the daily totals update. A plan can be assigned, moved to another client with Save, unassigned and deleted. On the member side, Nutrition → Advisor Updates shows feedback and the assigned plan grouped by day and meal, and the plan disappears once it is unassigned.
+
 **F8 local demo:** With `-sampleData`, log a meal as Member, switch to Advisor, and open Naser in Clients. Send feedback and assign a meal plan, then switch back to Member and open Nutrition → Advisor Updates. Both roles read the same in-memory data for the app run.
 
-**F8 left:** Verify the meal review, feedback and plan handoff in Xcode. Replace the sample clients with assigned member accounts, connect shared meal logs, feedback and plans to the database, and enforce advisor access rules.
+**F8 left:** Build in Xcode and run the Advisor Hub store tests and the advisor plan UI test, then check assign, reassign, unassign, delete and servings on the iPhone Simulator. Replace the sample clients with assigned member accounts, connect shared meal logs, feedback and plans to the database, and enforce advisor access rules.
 
 
 ### Khalid Albuainain: F10, F11, F12 ★ (8 / 8)
@@ -253,3 +255,7 @@ The Design Document allows the design to evolve as long as every change is docum
 | Flagged groups (15.1) | "2 groups flagged" with an arrow | The arrow opens a read-only list of flagged groups | Group moderation belongs to the Community feature; the admin can already see what was flagged |
 | Reports source (15.2) | Reports from members | Sample reports. F11 already saves member reports in the `reports` collection; reading them is the next step | Keeps F15 independent of the database for now |
 | Expert price tile (14.2) | Price shown as a stat | The tile is labelled "Price" instead of "Per session" | "Per session" wrapped to two lines and pushed the number out of line with the other tiles |
+| Barcode lookup (7.3) | Scan a packaged food's barcode | Built in Sprint 1, then removed. Foods now come from the 44-food catalog, a search, or Add Your Own Food | The examiner advised that it was too advanced for the 1–3 weeks available, and it needs a camera on a real iPhone, which the developer doesn't have (Windows and Android only). The aim was a simpler feature that feels complete |
+| Meal photo recognition (7.2) | AI recognises the dish in a meal photo | Apple Vision looks at the photo and suggests foods from the catalog. The member confirms or changes each one before it is logged | Recognising local dishes needs a trained model or a paid AI service, and the examiner advised it was too advanced for the time available. Vision runs on the device and offline, so it is kept as a helper that only suggests |
+| AI plan drafting (8.3) | Haraka AI drafts a meal plan | The advisor builds each plan from the food catalog, with foods grouped by meal and servings they can change | Haraka AI (Feature 2) isn't built, and the advisor stays in charge of what the client is told to eat |
+| Feedback chips (8.2) | Quick-reply chips for meal feedback | A written feedback note | Keeps the feature small and complete in the time available; a note can say anything a chip could |
