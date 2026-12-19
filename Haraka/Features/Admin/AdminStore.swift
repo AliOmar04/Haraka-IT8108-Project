@@ -10,6 +10,8 @@ final class AdminStore {
     private(set) var reports: [ModerationReport] = []
     private(set) var applications: [ExpertApplication] = []
     private(set) var flaggedGroups: [FlaggedGroup] = []
+    /// Every suspension and ban, newest first. Lifted and finished ones stay as history.
+    private(set) var sanctions: [UserSanction] = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
@@ -35,6 +37,7 @@ final class AdminStore {
             reports = try await service.reports()
             applications = try await service.applications()
             flaggedGroups = try await service.flaggedGroups()
+            sanctions = try await service.sanctions().sorted { $0.startedAt > $1.startedAt }
             didFailToLoad = false
         } catch {
             didFailToLoad = true
@@ -98,6 +101,70 @@ final class AdminStore {
         case .warnAuthor: reports[index].status = .warned
         case .dismiss: reports[index].status = .dismissed
         }
+    }
+
+    // MARK: Suspensions and bans (15.2, 15.4)
+
+    /// Suspensions and bans that are in force now, newest first.
+    var activeSanctions: [UserSanction] {
+        let current = now()
+        return sanctions.filter { $0.isActive(at: current) }
+    }
+
+    /// The suspension or ban in force on this user, if any.
+    func activeSanction(for userHandle: String) -> UserSanction? {
+        activeSanctions.first { $0.userHandle == userHandle }
+    }
+
+    /// Suspends a user for a set number of days. The user is told the reason.
+    @discardableResult
+    func suspend(
+        _ userHandle: String,
+        for duration: SuspensionDuration,
+        reason: SanctionReason,
+        note: String = "",
+        reportID: ModerationReport.ID? = nil
+    ) async throws -> UserSanction {
+        guard activeSanction(for: userHandle) == nil else { throw SanctionError.alreadySanctioned }
+        let start = now()
+        let sanction = UserSanction(
+            userHandle: userHandle, kind: .suspension, reason: reason,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            startedAt: start, endsAt: start.addingTimeInterval(TimeInterval(duration.days) * 86_400),
+            reportID: reportID
+        )
+        try await service.save(sanction)
+        sanctions.insert(sanction, at: 0)
+        return sanction
+    }
+
+    /// Bans a user until an admin lifts it. A ban replaces a suspension that is still running.
+    @discardableResult
+    func ban(
+        _ userHandle: String,
+        reason: SanctionReason,
+        note: String = "",
+        reportID: ModerationReport.ID? = nil
+    ) async throws -> UserSanction {
+        if let current = activeSanction(for: userHandle) {
+            guard current.kind == .suspension else { throw SanctionError.alreadySanctioned }
+            try await lift(current.id)
+        }
+        let sanction = UserSanction(
+            userHandle: userHandle, kind: .ban, reason: reason,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            startedAt: now(), endsAt: nil, reportID: reportID
+        )
+        try await service.save(sanction)
+        sanctions.insert(sanction, at: 0)
+        return sanction
+    }
+
+    /// Ends a suspension or ban early. The record stays as history.
+    func lift(_ sanctionID: UserSanction.ID) async throws {
+        guard let index = sanctions.firstIndex(where: { $0.id == sanctionID }), !sanctions[index].isLifted else { return }
+        try await service.lift(sanctionID)
+        sanctions[index].isLifted = true
     }
 
     // MARK: Verification (15.3)
