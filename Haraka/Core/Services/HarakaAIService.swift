@@ -13,6 +13,8 @@ enum AIReplySource: Equatable, Sendable {
     case offline
     /// Refused on the phone by `AIGuard` (prompt injection or too many messages).
     case guarded
+    /// A pain or injury question, answered on the phone with the 999 advice and never sent to a model.
+    case safety
 }
 
 struct AIReply: Equatable, Sendable {
@@ -22,12 +24,16 @@ struct AIReply: Equatable, Sendable {
 
 /// Answers the member's questions in the AI Coach Chat (Screen 2.1).
 protocol HarakaAIService: AnyObject {
+    /// Forgets the conversation, for "New chat".
+    func startNewChat()
     /// `history` is the conversation so far, oldest first, without the new question.
     func reply(to question: String, context: CoachContext, history: [AIChatMessage]) async -> AIReply
 }
 
 /// Always answers with the offline coach. Used by tests, previews and when nothing else works.
 final class OfflineAIService: HarakaAIService {
+    func startNewChat() {}
+
     func reply(to question: String, context: CoachContext, history: [AIChatMessage]) async -> AIReply {
         AIReply(text: HarakaAICoach.reply(to: question, context: context), source: .offline)
     }
@@ -69,9 +75,15 @@ final class HarakaAI: HarakaAIService {
         return usesOnDeviceModel ? .onDevice : .offline
     }
 
+    func startNewChat() {
+        #if canImport(FoundationModels)
+        onDeviceSession = nil
+        #endif
+    }
+
     func reply(to question: String, context: CoachContext, history: [AIChatMessage]) async -> AIReply {
         if HarakaAICoach.topic(for: question) == .safety {
-            return await offline.reply(to: question, context: context, history: history)
+            return AIReply(text: HarakaAICoach.reply(to: question, context: context), source: .safety)
         }
 
         let clean: String

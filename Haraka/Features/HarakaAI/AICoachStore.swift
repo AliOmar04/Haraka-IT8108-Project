@@ -59,15 +59,40 @@ final class AICoachStore {
     func ask(_ question: String, context: CoachContext) async {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isThinking else { return }
-        let history = messages
+        let history = Self.historyForModel(messages)
         messages.append(AIChatMessage(isFromMember: true, text: question))
         isThinking = true
         let reply = await service.reply(to: question, context: context, history: history)
         messages.append(AIChatMessage(isFromMember: false, text: reply.text, source: reply.source))
-        if reply.source != .guarded {
+        if reply.source != .guarded && reply.source != .safety {
             engine = reply.source
         }
         isThinking = false
+    }
+
+    /// The conversation as the model may see it: questions that were refused on the phone (prompt
+    /// injection, too many messages) or answered locally (safety) are left out, with their answers,
+    /// so blocked text is never sent to the model on a later turn.
+    static func historyForModel(_ messages: [AIChatMessage]) -> [AIChatMessage] {
+        var kept: [AIChatMessage] = []
+        var index = 0
+        while index < messages.count {
+            let message = messages[index]
+            let next = index + 1 < messages.count ? messages[index + 1] : nil
+            if message.isFromMember, let answer = next, !answer.isFromMember {
+                if answer.source != .guarded && answer.source != .safety {
+                    kept.append(message)
+                    kept.append(answer)
+                }
+                index += 2
+            } else {
+                if message.source != .guarded && message.source != .safety {
+                    kept.append(message)
+                }
+                index += 1
+            }
+        }
+        return kept
     }
 
     /// Starts a new chat.
@@ -75,5 +100,6 @@ final class AICoachStore {
         guard !isThinking else { return }
         messages = []
         draft = ""
+        service.startNewChat()
     }
 }
