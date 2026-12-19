@@ -275,6 +275,84 @@ struct ExpertBookingTests {
         #expect(store.bookings == [booking])
     }
 
+    // MARK: Reminders and reviews
+
+    private func clockStore(_ clock: TestClock, reminders: SpyReminders = SpyReminders()) async -> ExpertStore {
+        let store = ExpertStore(service: MockExpertService(), reminders: reminders, now: { clock.date }, calendar: calendar)
+        await store.load()
+        return store
+    }
+
+    @Test func acceptingASessionSchedulesAReminderAndCancellingRemovesIt() async throws {
+        let spy = SpyReminders()
+        let store = await clockStore(TestClock(now), reminders: spy)
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        #expect(spy.scheduled.isEmpty, "A request has no reminder until it is accepted")
+
+        try await store.respond(to: booking, accept: true)
+        #expect(spy.scheduled == [booking.id])
+
+        try await store.cancel(store.bookings[0])
+        #expect(spy.cancelled == [booking.id])
+    }
+
+    @Test func decliningAndReschedulingRemoveTheOldReminder() async throws {
+        let spy = SpyReminders()
+        let store = await clockStore(TestClock(now), reminders: spy)
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let first = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        try await store.respond(to: first, accept: false)
+        #expect(spy.cancelled == [first.id])
+
+        let second = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        try await store.reschedule(second, to: slot(hour: 17, on: tomorrow))
+        #expect(spy.cancelled == [first.id, second.id])
+    }
+
+    @Test func aFinishedSessionCanBeReviewedOnceAndMovesTheExpertsRating() async throws {
+        let clock = TestClock(now)
+        let store = await clockStore(clock)
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        try await store.respond(to: booking, accept: true)
+        #expect(store.pastSessions.isEmpty)
+        await expectReviewFailure(.notFinished) { try await store.review(booking, rating: 5, text: "") }
+
+        clock.date = slot(hour: 17, on: tomorrow)
+        #expect(store.pastSessions.map(\.id) == [booking.id])
+        await expectReviewFailure(.invalidRating) { try await store.review(booking, rating: 6, text: "") }
+
+        let before = store.expert(id: lina.id)!
+        try await store.review(booking, rating: 5, text: "  Great session  ")
+        let after = store.expert(id: lina.id)!
+        #expect(after.reviewCount == before.reviewCount + 1)
+        #expect(after.reviews.first?.text == "Great session")
+        #expect(after.reviews.first?.rating == 5)
+        #expect(after.rating >= before.rating)
+        #expect(store.pastSessions.first?.reviewRating == 5)
+
+        await expectReviewFailure(.alreadyReviewed) { try await store.review(booking, rating: 4, text: "") }
+    }
+
+    @Test func anUnansweredRequestCannotBeReviewed() async throws {
+        let clock = TestClock(now)
+        let store = await clockStore(clock)
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        clock.date = slot(hour: 17, on: tomorrow)
+
+        #expect(store.pastSessions.isEmpty)
+        await expectReviewFailure(.notFinished) { try await store.review(booking, rating: 5, text: "") }
+    }
+
+    @Test func sampleServiceCanIncludeFinishedSessionsForTheDemo() async {
+        let store = ExpertStore(service: MockExpertService(includesPastSessions: true))
+        await store.load()
+        #expect(store.pastSessions.count == 2)
+        #expect(store.upcomingBookings.isEmpty)
+    }
+
     @Test func aBookedSlotCannotBeBookedAgain() async throws {
         let store = await loadedStore()
         let lina = store.expert(id: "expert-lina")!
@@ -466,6 +544,17 @@ struct ExpertBookingTests {
     }
 
     /// Runs `action` and checks that it throws the expected booking error.
+    private func expectReviewFailure(_ expected: ReviewError, _ action: () async throws -> Void) async {
+        do {
+            try await action()
+            Issue.record("Expected \(expected) but the review was saved")
+        } catch let error as ReviewError {
+            #expect(error == expected)
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+    }
+
     private func expectBookingFailure(_ expected: BookingError, _ action: () async throws -> Void) async {
         do {
             try await action()
@@ -506,6 +595,15 @@ private final class CancelFailingExpertService: ExpertService {
     func experts() async throws -> [Expert] { SampleExperts.all }
     func book(_ booking: Booking) async throws {}
     func cancel(_ id: Booking.ID) async throws { throw CancelError() }
+}
+
+/// Records which reminders the store asked for.
+private final class SpyReminders: SessionReminderScheduling, @unchecked Sendable {
+    private(set) var scheduled: [Booking.ID] = []
+    private(set) var cancelled: [Booking.ID] = []
+
+    func schedule(for booking: Booking, expertName: String) async { scheduled.append(booking.id) }
+    func cancel(_ bookingID: Booking.ID) async { cancelled.append(bookingID) }
 }
 
 /// A clock the test can move forward, for rules that depend on the current time.

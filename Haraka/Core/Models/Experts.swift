@@ -88,4 +88,9 @@ struct Booking: Identifiable, Hashable, Sendable, Codable {
     /// Optional information for the expert, for example an injury.
     var note: String
     var status: BookingStatus = .requested
+    /// The star rating (1–5) the member gave after the session, or nil until they review it.
+    var reviewRating: Int?
+
+    /// The moment the session ends.
+    var end: Date { start.addingTimeInterval(TimeInterval(minutes * 60)) }
 }

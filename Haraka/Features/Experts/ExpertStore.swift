@@ -17,6 +17,16 @@ enum BookingError: Error, Equatable {
     case alreadyStarted
 }
 
+/// Why a review could not be saved.
+enum ReviewError: Error, Equatable {
+    /// The rating must be 1 to 5 stars.
+    case invalidRating
+    /// The session has not finished yet, or it was never confirmed.
+    case notFinished
+    /// The member already reviewed this session.
+    case alreadyReviewed
+}
+
 /// One bookable hour on the Book Session screen.
 struct TimeSlot: Identifiable, Hashable {
     var start: Date
@@ -57,6 +67,7 @@ final class ExpertStore {
     static let maxUpcomingBookings = maxSessionsPerExpert * maxExperts
 
     @ObservationIgnored private let service: any ExpertService
+    @ObservationIgnored private let reminders: any SessionReminderScheduling
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let calendar: Calendar
 
@@ -64,8 +75,15 @@ final class ExpertStore {
     ///   - service: where the experts come from and where bookings are saved.
     ///   - now: the current time, injectable so tests can pin "today" and "past hours".
     ///   - calendar: used to build days and hours; injectable for tests.
-    init(service: any ExpertService = MockExpertService(), now: @escaping () -> Date = { .now }, calendar: Calendar = .current) {
+    ///   - reminders: sends the reminder before an accepted session. Does nothing by default.
+    init(
+        service: any ExpertService = MockExpertService(),
+        reminders: any SessionReminderScheduling = NoSessionReminders(),
+        now: @escaping () -> Date = { .now },
+        calendar: Calendar = .current
+    ) {
         self.service = service
+        self.reminders = reminders
         self.now = now
         self.calendar = calendar
     }
@@ -74,6 +92,7 @@ final class ExpertStore {
     func load() async {
         do {
             allExperts = try await service.experts()
+            bookings = try await service.bookings().sorted { $0.start < $1.start }
             didFailToLoad = false
         } catch {
             didFailToLoad = true
@@ -157,11 +176,52 @@ final class ExpertStore {
         try await service.respond(to: booking.id, status: status)
         if accept {
             bookings[index].status = .confirmed
+            await reminders.schedule(for: bookings[index], expertName: expert(id: booking.expertID)?.name ?? "")
         } else {
+            await reminders.cancel(booking.id)
             var declined = bookings.remove(at: index)
             declined.status = .declined
             declinedBookings.append(declined)
         }
+    }
+
+    // MARK: Past sessions and reviews
+
+    /// Confirmed sessions that have ended, newest first.
+    var pastSessions: [Booking] {
+        let current = now()
+        return bookings.filter { $0.status == .confirmed && $0.end <= current }.sorted { $0.start > $1.start }
+    }
+
+    /// Past sessions with one expert, newest first.
+    func pastSessions(for expertID: Expert.ID) -> [Booking] {
+        pastSessions.filter { $0.expertID == expertID }
+    }
+
+    /// Saves the member's review of a finished session. It shows on the expert's profile and
+    /// moves the expert's rating, and the session can't be reviewed twice.
+    func review(_ booking: Booking, rating: Int, text: String) async throws {
+        guard (1...5).contains(rating) else { throw ReviewError.invalidRating }
+        guard let index = bookings.firstIndex(where: { $0.id == booking.id }),
+              bookings[index].status == .confirmed, bookings[index].end <= now() else { throw ReviewError.notFinished }
+        guard bookings[index].reviewRating == nil else { throw ReviewError.alreadyReviewed }
+        guard let expertIndex = allExperts.firstIndex(where: { $0.id == booking.expertID }) else { throw ReviewError.notFinished }
+
+        let review = ExpertReview(
+            authorName: String(localized: "You"),
+            rating: rating,
+            text: text.trimmingCharacters(in: .whitespacesAndNewlines),
+            date: now()
+        )
+        try await service.addReview(review, for: booking.expertID, booking: booking.id)
+
+        var expert = allExperts[expertIndex]
+        let total = expert.rating * Double(expert.reviewCount) + Double(rating)
+        expert.reviewCount += 1
+        expert.rating = (total / Double(expert.reviewCount) * 10).rounded() / 10
+        expert.reviews.insert(review, at: 0)
+        allExperts[expertIndex] = expert
+        bookings[index].reviewRating = rating
     }
 
     /// The member has read that a request was declined.
@@ -274,6 +334,7 @@ final class ExpertStore {
         try await service.book(moved)
         do {
             try await service.cancel(booking.id)
+            await reminders.cancel(booking.id)
         } catch {
             // Keep the member's original session if the old one could not be released.
             try? await service.cancel(moved.id)
@@ -289,6 +350,7 @@ final class ExpertStore {
         guard bookings.contains(where: { $0.id == booking.id }) else { return }
         guard booking.start > now() else { throw BookingError.alreadyStarted }
         try await service.cancel(booking.id)
+        await reminders.cancel(booking.id)
         bookings.removeAll { $0.id == booking.id }
     }
 }
