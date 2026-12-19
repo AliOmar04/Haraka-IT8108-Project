@@ -20,7 +20,9 @@ final class AICoachStore {
     private(set) var isThinking = false
 
     /// What answers the questions (Gemini, the on-device model or the offline coach), for the header.
-    let engine: AIReplySource
+    /// Starts as what is set up, then follows the last real answer, so the header never says
+    /// "Powered by Gemini" when Gemini failed and another engine answered.
+    private(set) var engine: AIReplySource
 
     @ObservationIgnored private let service: any HarakaAIService
 
@@ -62,6 +64,9 @@ final class AICoachStore {
         isThinking = true
         let reply = await service.reply(to: question, context: context, history: history)
         messages.append(AIChatMessage(isFromMember: false, text: reply.text, source: reply.source))
+        if reply.source != .guarded {
+            engine = reply.source
+        }
         isThinking = false
     }
 
