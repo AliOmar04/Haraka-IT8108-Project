@@ -121,12 +121,24 @@ private struct NutritionDiaryView: View {
                         }
                     }
                     ForEach(plans) { plan in
-                        Section(plan.name) {
-                            ForEach(plan.items.sorted { $0.day < $1.day }) { item in
-                                VStack(alignment: .leading) {
-                                    Text(item.serving.food.name)
-                                    Text("Day \(item.day + 1) · \(Text(item.slot.title)) · \(item.serving.count, format: .number) × \(item.serving.food.portion)")
-                                        .font(.haraka.caption)
+                        ForEach(plan.scheduledDays, id: \.self) { day in
+                            Section("\(plan.name) · Day \(day + 1)") {
+                                ForEach(AdvisorMealPlan.mealOrder) { meal in
+                                    let items = plan.items(on: day, in: meal)
+                                    if !items.isEmpty {
+                                        VStack(alignment: .leading, spacing: Spacing.small) {
+                                            Text(meal.title)
+                                                .font(.headline)
+                                            ForEach(items) { item in
+                                                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                                                    Text(item.serving.food.name)
+                                                    Text("\(item.serving.count, format: .number) × \(item.serving.food.portion)")
+                                                        .font(.haraka.caption)
+                                                        .foregroundStyle(.textSecondary)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

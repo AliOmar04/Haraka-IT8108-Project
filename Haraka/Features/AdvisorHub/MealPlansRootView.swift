@@ -42,6 +42,7 @@ struct AdvisorMealPlanBuilder: View {
     @State private var servings = 1.0
     /// True once the plan is assigned. The button turns green and says "Assigned", then the builder closes.
     @State private var didAssign = false
+    @State private var confirmsDeletion = false
 
     init(store: AdvisorHubStore, plan: AdvisorMealPlan = AdvisorMealPlan(), client: AdvisorClient? = nil) {
         self.store = store
@@ -50,6 +51,8 @@ struct AdvisorMealPlanBuilder: View {
     }
 
     private var dailyItems: [AdvisorPlanItem] { plan.items.filter { $0.day == day } }
+    private var selectedClientID: String? { selectedClient.isEmpty ? nil : selectedClient }
+    private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
     private var total: NutritionValues { dailyItems.reduce(NutritionValues()) { $0 + $1.serving.values } }
     private var valid: Bool {
         !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !plan.items.isEmpty
@@ -59,29 +62,41 @@ struct AdvisorMealPlanBuilder: View {
         Form {
             Section("Plan") {
                 TextField("Plan name", text: $plan.name)
+                    .accessibilityIdentifier("advisor.plan.name")
                 Picker("Day", selection: $day) {
                     ForEach(0..<7) { Text("Day \($0 + 1)").tag($0) }
                 }
             }
-            Section("Meals") {
-                ForEach(dailyItems) { item in
-                    VStack(alignment: .leading) {
-                        Text(item.serving.food.name)
-                        Text("\(Text(item.slot.title)) · \(item.serving.count, format: .number) × \(item.serving.food.portion)")
-                            .font(.haraka.caption)
+            ForEach(AdvisorMealPlan.mealOrder) { meal in
+                let items = plan.items(on: day, in: meal)
+                if !items.isEmpty {
+                    Section {
+                        ForEach(items) { item in
+                            Stepper(value: servingCount(for: item), in: 0.25...20, step: 0.25) {
+                                VStack(alignment: .leading) {
+                                    Text(item.serving.food.name)
+                                    Text("\(item.serving.count, format: .number) × \(item.serving.food.portion)")
+                                        .font(.haraka.caption)
+                                }
+                            }
+                        }
+                        .onDelete { offsets in
+                            let ids = Set(offsets.map { items[$0].id })
+                            plan.items.removeAll { ids.contains($0.id) }
+                        }
+                    } header: {
+                        Text(meal.title)
                     }
                 }
-                .onDelete { offsets in
-                    let ids = Set(offsets.map { dailyItems[$0].id })
-                    plan.items.removeAll { ids.contains($0.id) }
-                }
+            }
+            Section("Daily totals") {
                 LabeledContent("Daily calories", value: "\(total.calories.formatted(.number.precision(.fractionLength(0)))) kcal")
                 Text("\(total.protein, format: .number) g protein · \(total.carbs, format: .number) g carbs · \(total.fat, format: .number) g fat")
                     .font(.haraka.caption)
             }
             Section("Add Food") {
                 Picker("Meal", selection: $slot) {
-                    ForEach(NutritionMealSlot.allCases) { Text($0.title).tag($0) }
+                    ForEach(AdvisorMealPlan.mealOrder) { Text($0.title).tag($0) }
                 }
                 Picker("Food", selection: $foodID) {
                     ForEach(NutritionFood.catalog) { Text($0.name).tag($0.id) }
@@ -94,23 +109,57 @@ struct AdvisorMealPlanBuilder: View {
             }
             Section("Assignment") {
                 Picker("Client", selection: $selectedClient) {
-                    Text("Select Client").tag("")
+                    Text("No client").tag("")
                     ForEach(store.clients) { Text($0.name).tag($0.id) }
                 }
+                .accessibilityIdentifier("advisor.plan.client")
                 PrimaryButton("Assign Plan", isSuccess: didAssign, successTitle: "Assigned") { assign() }
-                    .disabled(!valid || selectedClient.isEmpty)
+                    .disabled(!valid || selectedClient.isEmpty || didAssign)
+                if plan.clientID != nil {
+                    Button("Unassign Plan") {
+                        selectedClient = ""
+                        persist(assigningTo: nil)
+                        dismiss()
+                    }
+                    .disabled(!valid || didAssign)
+                }
+            }
+            if isSaved {
+                Section {
+                    Button("Delete Plan", role: .destructive) { confirmsDeletion = true }
+                }
             }
         }
         .tint(.primaryAction)
         .scrollContentBackground(.hidden)
         .background(.appBackground)
         .navigationTitle("Meal Plan Builder")
+        .hidesFloatingTabBar()
+        .confirmationDialog("Delete this meal plan?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
+            Button("Delete Plan", role: .destructive) {
+                store.deletePlan(id: plan.id)
+                dismiss()
+            }
+            .accessibilityIdentifier("advisor.plan.confirmDelete")
+        } message: {
+            Text("This also removes the plan from the assigned member’s Advisor Updates.")
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save(assigningTo: plan.clientID) }
-                    .disabled(!valid)
+                Button("Save") { save(assigningTo: selectedClientID) }
+                    .disabled(!valid || didAssign)
             }
         }
+    }
+
+    private func servingCount(for item: AdvisorPlanItem) -> Binding<Double> {
+        Binding(
+            get: { plan.items.first { $0.id == item.id }?.serving.count ?? item.serving.count },
+            set: { count in
+                guard let index = plan.items.firstIndex(where: { $0.id == item.id }) else { return }
+                plan.items[index].serving.count = count
+            }
+        )
     }
 
     private func save(assigningTo clientID: String?) {

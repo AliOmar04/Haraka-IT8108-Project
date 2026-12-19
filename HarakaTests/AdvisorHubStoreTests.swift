@@ -36,4 +36,27 @@ struct AdvisorHubStoreTests {
         #expect(reopened.plans.count == 1)
         #expect(reopened.plans(for: client.id).first?.id == plan.id)
     }
+
+    @Test func assignmentsMoveBetweenClientsAndDeletionPersists() throws {
+        let service = MockSnapshotService()
+        let store = AdvisorHubStore(service: service)
+        let first = try #require(store.clients.first)
+        let second = try #require(store.clients.last)
+        var plan = AdvisorMealPlan(name: "Training Day", clientID: first.id)
+        store.save(plan)
+
+        plan.clientID = second.id
+        store.save(plan)
+        #expect(store.plans(for: first.id).isEmpty)
+        #expect(store.plans(for: second.id).map(\.id) == [plan.id])
+
+        plan.clientID = nil
+        store.save(plan)
+        let reopened = AdvisorHubStore(service: service)
+        #expect(reopened.plans(for: second.id).isEmpty)
+        #expect(reopened.plans.map(\.id) == [plan.id])
+
+        reopened.deletePlan(id: plan.id)
+        #expect(AdvisorHubStore(service: service).plans.isEmpty)
+    }
 }
