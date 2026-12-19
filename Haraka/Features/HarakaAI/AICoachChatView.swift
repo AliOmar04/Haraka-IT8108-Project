@@ -34,6 +34,12 @@ struct AICoachChatView: View {
                 LazyVStack(alignment: .leading, spacing: Spacing.cardGap) {
                     AIIntroCard(engine: store.engine)
 
+                    Text("Haraka AI isn't a doctor. For medical advice, see a professional.")
+                        .font(.haraka.caption)
+                        .foregroundStyle(.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+
                     AIBubble(
                         text: HarakaAICoach.reply(to: "hello", context: context),
                         isFromMember: false,
@@ -69,12 +75,10 @@ struct AICoachChatView: View {
                 AIMessageBar(store: store) {
                     Task { await store.sendDraft(context: context) }
                 }
-                Text("Haraka AI isn't a doctor. For medical advice, see a professional.")
-                    .font(.haraka.caption)
-                    .foregroundStyle(.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Spacing.screenMargin)
             }
+            // At the largest text sizes the bar would cover most of the chat, so it stops growing at
+            // accessibility size 2 (the messages above still use the member's full size).
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.bottom, Spacing.small)
             .background(.appBackground)
         }
@@ -150,7 +154,7 @@ private struct AIIntroCard: View {
         switch engine {
         case .cloud: "Your wellness coach · Powered by Gemini"
         case .onDevice: "Your wellness coach · Runs on your iPhone"
-        case .offline, .guarded: "Your wellness coach · Works offline"
+        case .offline, .guarded, .safety: "Your wellness coach · Works offline"
         }
     }
 }
@@ -198,6 +202,7 @@ private struct AIBubble: View {
         case .onDevice: "On-device AI"
         case .offline: "Offline coach"
         case .guarded: "Safety check"
+        case .safety: "Safety answer"
         case nil: nil
         }
     }
@@ -244,7 +249,8 @@ private struct AIMessageBar: View {
 
             Button(action: onSend) {
                 Image(symbol: .sendMessage)
-                    .font(.title3.weight(.semibold))
+                    // A fixed size so the icon always fits inside its 44-point circle.
+                    .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.textOnAction)
                     .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
                     .background(.primaryAction, in: .circle)
