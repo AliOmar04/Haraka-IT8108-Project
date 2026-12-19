@@ -13,7 +13,12 @@ import SwiftUI
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
     /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
-    @State private var expertStore = ExpertStore()
+    @State private var expertStore = ExpertStore(
+        // Two finished sample sessions let the demo show "Review"; reminders are real notifications
+        // except in sample-data runs (UI tests), which must not ask for permission.
+        service: MockExpertService(includesPastSessions: true),
+        reminders: FirebaseSetup.usesSampleData ? NoSessionReminders() : LocalSessionReminders()
+    )
     /// Moderation reports, expert applications and platform numbers (Feature 15), shared by the Admin tabs.
     @State private var adminStore = AdminStore()
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,

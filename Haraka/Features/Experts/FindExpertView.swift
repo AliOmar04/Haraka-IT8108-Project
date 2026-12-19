@@ -21,6 +21,8 @@ struct FindExpertView: View {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
                 // The member's booked sessions, with Cancel. Hidden until something is booked.
                 UpcomingSessionsCard(title: "Your upcoming sessions")
+                // Finished sessions, each with Review. Hidden until one has finished.
+                PastSessionsCard()
 
                 Picker("Expert type", selection: $kind) {
                     ForEach(ExpertKind.allCases) { kind in

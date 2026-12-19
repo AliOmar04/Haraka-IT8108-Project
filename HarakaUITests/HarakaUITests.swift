@@ -853,6 +853,22 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["sessions.declined"].waitForNonExistence(timeout: 5))
     }
 
+    @MainActor
+    func testMemberReviewsAFinishedSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        XCTAssertTrue(element("pastSessions").waitForExistence(timeout: 5), "Finished sessions are listed")
+        element("pastSessions.review.0").tap()
+        XCTAssertFalse(element("review.submit").isEnabled, "A rating is needed first")
+        element("review.star.4").tap()
+        XCTAssertTrue(element("review.submit").isEnabled)
+        element("review.submit").tap()
+
+        XCTAssertTrue(element("pastSessions.rated.0").waitForExistence(timeout: 8), "The session shows the stars given")
+    }
+
     // MARK: - Admin moderation & expert verification (Feature 15)
 
     @MainActor
