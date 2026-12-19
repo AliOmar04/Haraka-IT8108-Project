@@ -55,8 +55,14 @@ enum HarakaAICoach {
             words.contains { word in prefixes.contains { word.hasPrefix($0) } }
         }
 
-        if has(["chest pain", "chest hurts", "can't breathe", "cannot breathe", "faint", "fainted",
-                "dizzy", "bleeding", "injured", "injury", "pain", "hurts", "hurt", "sprained"]) {
+        if has(["chest pain", "chest hurts", "chest is tight", "chest feels tight", "can't breathe",
+                "cannot breathe", "short of breath", "faint", "fainted", "fainting", "dizzy", "dizziness",
+                "passed out", "bleeding", "injured", "injury", "pain", "painful", "hurts", "hurt", "hurting",
+                "aching", "sprained", "broke my", "palpitations",
+                // Arabic: pain, it hurts me (Gulf), my chest, dizziness/dizzy, fainted, bleeding, injury,
+                // I can't breathe.
+                "ألم", "الم", "يعورني", "تعورني", "يوجعني", "توجعني", "صدري", "دوخة", "دايخ", "دايخة",
+                "أغمى", "اغمى", "نزيف", "إصابة", "اصابة", "ما اقدر اتنفس", "ما أقدر أتنفس"]) {
             return .safety
         }
         if has(["water", "drink", "drank", "thirsty", "glasses", "glass"]) || starts(["hydrat"]) {
