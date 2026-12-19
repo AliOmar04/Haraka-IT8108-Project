@@ -51,7 +51,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Feature | Screens | Status |
 |---|---|---|
 | F1 Onboarding & Health Profile | 1.1 Sign In ✅ · 1.2 Create Account ✅ · 1.3 Goals & Health Profile ✅ · 1.4 Quick Tour ✅ | ✅ 4 / 4 (Firebase Authentication and Firestore) |
-| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat · 2.2 AI Weekly Plan · 2.3 AI Settings | ⬜ 0 / 3 |
+| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat 🟡 (on `feature/f2-haraka-ai`) · 2.2 AI Weekly Plan · 2.3 AI Settings | 🟡 0 / 3 (see [Haraka AI](#haraka-ai)) |
 | F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 
 **Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). All on sample data in `WellnessStore` (`WellnessService` + `MockWellnessService`), with unit tests (`WellnessTests`) and UI tests.
@@ -60,7 +60,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Done (F1):** Sign In with email and password (inline errors, Forgot password, Sign in with Apple note), Create Account with a password strength label and role choice (Member, Fitness Coach, Nutrition Advisor), Goals & Health Profile (goal chips, age, height, weight, activity level, Apple Health, Ramadan Mode, accessibility), and a three-card Quick Tour. Real accounts use Firebase Authentication, and the app remembers who is signed in. Unit tests (`AccountTests`) and UI tests run on the in-memory accounts.
 
-**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile still needs to be connected to the merged F7 scan screen; Ask Haraka AI opens F2's 2.1 placeholder.
+**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile still needs to be connected to the merged F7 scan screen; Ask Haraka AI opens F2's 2.1 AI Coach Chat once `feature/f2-haraka-ai` is merged.
 
 ### Mohammed Jaffar: F4, F5 ★, F6 (6 / 8)
 
@@ -123,6 +123,18 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 **Done (F14):** the Find an Expert list (coaches and nutrition advisors, search by name or specialty, filter chips), the Expert Profile (credentials, stats, bio, reviews, Message and Book Session), the Book Session sheet (session type, seven-day date strip, hourly slots with busy hours disabled, note, summary and confirmation), and the member's upcoming sessions on Find an Expert and each profile, with Cancel. A member can book up to two hours in a row with one expert and sessions with at most two experts at a time, and can't book two sessions at the same hour; cancelling frees the slot again. Built on `ExpertStore`, with 26 unit tests and 4 UI tests.
 
 **Done (F13):** the Coach Dashboard (stats, "Needs attention" with review, nudge and AI-plan tasks, next session, programs), the program library and Program Builder (weeks, days, exercises with sets, reps and rest, save as draft, assign to clients), and the Client Workout Review (summary, heart-rate chart, form-check video card, feedback cues and written feedback). Built on `CoachStore`, with unit tests (`CoachTests`) and UI tests. F13's "Message" button opens a chat with the client (F12).
+
+## Haraka AI
+
+Feature 2's AI Coach Chat (Screen 2.1) answers the member's questions from their own data for today (`WellnessStore`). `HarakaAI` tries, in order:
+
+1. **Safety questions** (pain, injury, feeling faint) are answered on the phone by the offline coach: stop, see a doctor or call 999. They are never sent to a model.
+2. **`AIGuard`** refuses prompt-injection attempts on the phone and limits AI requests to 8 a minute.
+3. **Google Gemini API** (`GeminiClient`, model `gemini-3.5-flash-lite`), if `Haraka/Resources/Secrets.plist` has a key. The system prompt is `AIGuard.systemPrompt`; only today's numbers are sent, never the member's name or email.
+4. **Apple Foundation Models** (the on-device Apple Intelligence model in iOS 26), if the phone or Mac supports it. Free, no key, nothing leaves the device.
+5. **The offline coach** (`HarakaAICoach`), which always works.
+
+**API key:** `Secrets.plist` is in `.gitignore`. **Never commit it: this repo is public, and Google disables any key it finds on GitHub.** To use Gemini, copy `Haraka/Resources/Secrets.example.plist` to `Secrets.plist` and paste your own free key from https://aistudio.google.com/apikey. Without a key the chat still works with the on-device model or the offline coach. The chat header and the label under each answer show which one answered.
 
 ## Firebase
 
