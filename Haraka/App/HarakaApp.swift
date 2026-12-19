@@ -21,6 +21,8 @@ import SwiftUI
     )
     /// Moderation reports, expert applications and platform numbers (Feature 15), shared by the Admin tabs.
     @State private var adminStore = AdminStore()
+    @State private var accountSettingsStore = AccountSettingsStore()
+    @State private var notificationStore = NotificationStore()
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
@@ -63,6 +65,8 @@ import SwiftUI
                 .environment(coachStore)
                 .environment(expertStore)
                 .environment(adminStore)
+                .environment(accountSettingsStore)
+                .environment(notificationStore)
                 .environment(wellnessStore)
         }
     }
