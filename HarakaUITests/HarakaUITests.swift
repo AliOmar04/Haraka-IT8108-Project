@@ -814,8 +814,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Awaiting confirmation"].waitForExistence(timeout: 5), "A new booking waits for the expert")
 
         element("sessions.reschedule.0").tap()
-        XCTAssertFalse(element("book.slot.15").isEnabled, "The session's own hour is not offered")
+        // Pick tomorrow first: the sheet opens on today when hours are still left today.
         element("book.day.1").tap()
+        XCTAssertFalse(element("book.slot.15").isEnabled, "The session's own hour is not offered")
         element("book.slot.16").tap()
         element("book.confirm").tap()
 
