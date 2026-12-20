@@ -69,6 +69,7 @@ private struct NutritionDiaryView: View {
             .padding(.vertical, Spacing.cardGap)
         }
         .background(.appBackground)
+        .clearsFloatingTabBar()
         .navigationTitle("Nutrition")
         .sheet(item: $logging) { route in
             switch route {

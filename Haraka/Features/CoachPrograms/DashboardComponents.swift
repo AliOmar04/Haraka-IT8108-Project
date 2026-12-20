@@ -253,6 +253,7 @@ struct AttentionListView: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Needs attention")
         .navigationBarTitleDisplayMode(.inline)

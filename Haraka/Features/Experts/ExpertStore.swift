@@ -185,6 +185,26 @@ final class ExpertStore {
         }
     }
 
+    /// The expert cancels a confirmed session that hasn't started. The hour becomes free again, and
+    /// the member is told through `declinedBookings` ("couldn't take your session").
+    func cancelAsExpert(_ booking: Booking) async throws {
+        guard let index = bookings.firstIndex(where: { $0.id == booking.id }),
+              bookings[index].status == .confirmed else { return }
+        guard bookings[index].start > now() else { throw BookingError.alreadyStarted }
+        try await service.cancel(booking.id)
+        await reminders.cancel(booking.id)
+        var cancelled = bookings.remove(at: index)
+        cancelled.status = .declined
+        declinedBookings.append(cancelled)
+    }
+
+    /// Hours of the day that have a session (waiting or confirmed) coming up with this expert. They
+    /// show as booked on the expert's schedule and can't be switched off or on until the session is
+    /// cancelled.
+    func bookedHours(for expertID: Expert.ID) -> Set<Int> {
+        Set(upcomingBookings(for: expertID).map { calendar.component(.hour, from: $0.start) })
+    }
+
     // MARK: Past sessions and reviews
 
     /// Confirmed sessions that have ended, newest first.
@@ -237,7 +257,7 @@ final class ExpertStore {
 
     /// Opens or closes one hour of the day for new bookings. Sessions already booked stay.
     func setAvailable(_ isAvailable: Bool, hour: Int, for expertID: Expert.ID) async throws {
-        guard Self.bookableHours.contains(hour),
+        guard Self.bookableHours.contains(hour), !bookedHours(for: expertID).contains(hour),
               let index = allExperts.firstIndex(where: { $0.id == expertID }) else { return }
         var busy = allExperts[index].busyHours
         if isAvailable { busy.remove(hour) } else { busy.insert(hour) }

@@ -39,6 +39,7 @@ struct AccountSettingsView: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.large)

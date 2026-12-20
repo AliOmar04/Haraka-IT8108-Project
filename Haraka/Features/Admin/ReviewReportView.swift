@@ -53,21 +53,10 @@ struct ReviewReportView: View {
                 // Sits above the floating tab bar, which this screen is pushed under.
                 .padding(.bottom, tabBarHeight + Spacing.small)
         }
-        .confirmationDialog(
-            report.contentKind == .post ? "Remove this post?" : "Remove this message?",
-            isPresented: $isConfirmingRemoval,
-            titleVisibility: .visible
-        ) {
-            // The admin picks the reason, which is sent to the author with the removal notice.
-            ForEach(RemovalReason.allCases) { reason in
-                Button(String(localized: reason.title), role: .destructive) { perform(.removeContent, removalReason: reason) }
-                    .accessibilityIdentifier("report.reason.\(reason.rawValue)")
+        .sheet(isPresented: $isConfirmingRemoval) {
+            RemovalReasonSheet(contentKind: report.contentKind) { reason in
+                perform(.removeContent, removalReason: reason)
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(report.contentKind == .post
-                 ? "The post will be hidden for everyone. Choose the reason the author will be sent."
-                 : "The message will be hidden for everyone. Choose the reason the author will be sent.")
         }
         .confirmationDialog("Warn \(report.authorHandle)?", isPresented: $isConfirmingWarning, titleVisibility: .visible) {
             Button("Send Warning") { perform(.warnAuthor) }
@@ -75,7 +64,10 @@ struct ReviewReportView: View {
         } message: {
             Text("They will get a warning about this content. The content stays visible.")
         }
-        .sheet(isPresented: $isSanctioning) {
+        .sheet(isPresented: $isSanctioning, onDismiss: {
+            // A suspension or ban settles the report, so there is nothing left to review here.
+            if store.report(id: reportID)?.status == .sanctioned { dismiss() }
+        }) {
             SanctionSheet(userHandle: report.authorHandle, reportID: report.id)
         }
         .alert("Couldn't save your decision", isPresented: $didFail) {
@@ -173,10 +165,10 @@ struct ReviewReportView: View {
         .accessibilityIdentifier("report.details")
     }
 
-    /// Actions in order of severity: remove, warn, dismiss. The one chosen shows what happened to it
-    /// in the button itself; the others fade.
+    /// Remove is the big action on its own row. Warn, Suspend and Dismiss sit together in one row of
+    /// equal buttons. The one chosen shows what happened to it in the button itself; the others fade.
     private func actions(for report: ModerationReport) -> some View {
-        VStack(spacing: Spacing.cardGap) {
+        VStack(spacing: Spacing.small) {
             Button {
                 isConfirmingRemoval = true
             } label: {
@@ -196,22 +188,24 @@ struct ReviewReportView: View {
             .opacity(fades(.removeContent))
             .accessibilityIdentifier("report.remove")
 
-            // Locks the author out of the app, separately from what happens to this content.
-            Button {
-                isSanctioning = true
-            } label: {
-                Text("Suspend or Ban \(report.authorHandle)")
-            }
-            .buttonStyle(OutlineButtonStyle())
-            .opacity(resolved == nil ? 1 : 0.35)
-            .accessibilityIdentifier("report.sanction")
-
-            HStack(spacing: Spacing.cardGap) {
-                SecondaryButton("Warn User", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
+            HStack(spacing: Spacing.small) {
+                SecondaryButton("Warn", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
                     isConfirmingWarning = true
                 }
                 .opacity(fades(.warnAuthor))
+                .accessibilityLabel(Text("Warn \(report.authorHandle)"))
                 .accessibilityIdentifier("report.warn")
+
+                // Locks the author out of the app, separately from what happens to this content.
+                Button {
+                    isSanctioning = true
+                } label: {
+                    Text("Suspend")
+                }
+                .buttonStyle(OutlineButtonStyle())
+                .opacity(resolved == nil ? 1 : 0.35)
+                .accessibilityLabel(Text("Suspend or ban \(report.authorHandle)"))
+                .accessibilityIdentifier("report.sanction")
 
                 Button { perform(.dismiss) } label: {
                     HStack(spacing: Spacing.small) {

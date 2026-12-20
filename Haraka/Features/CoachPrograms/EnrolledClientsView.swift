@@ -36,6 +36,7 @@ struct EnrolledClientsView: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle(program?.name ?? "Enrolled Clients")
         .navigationBarTitleDisplayMode(.inline)

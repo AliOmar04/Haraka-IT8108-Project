@@ -17,6 +17,7 @@ struct ExpertScheduleView: View {
     @State private var answeredBookings: [Booking] = []
     @State private var isAnswering = false
     @State private var failure: LocalizedStringKey?
+    @State private var sessionToCancel: Booking?
 
     private var requestRows: [Booking] {
         let live = store.requests(for: expertID)
@@ -40,6 +41,7 @@ struct ExpertScheduleView: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Schedule")
         .navigationBarTitleDisplayMode(.large)
@@ -47,6 +49,18 @@ struct ExpertScheduleView: View {
             if !store.hasLoaded { await store.load() }
         }
         .harakaAnimation(Motion.standard, value: requestRows.map(\.id))
+        .confirmationDialog(
+            "Cancel this session?",
+            isPresented: Binding(get: { sessionToCancel != nil }, set: { if !$0 { sessionToCancel = nil } }),
+            titleVisibility: .visible,
+            presenting: sessionToCancel
+        ) { booking in
+            Button("Cancel Session", role: .destructive) { cancel(booking) }
+                .accessibilityIdentifier("schedule.confirmCancel")
+            Button("Keep", role: .cancel) {}
+        } message: { _ in
+            Text("The member is told, and the hour opens up again.")
+        }
         .alert("Couldn't save that", isPresented: Binding(
             get: { failure != nil },
             set: { if !$0 { failure = nil } }
@@ -153,16 +167,21 @@ struct ExpertScheduleView: View {
                 }
                 ForEach(Array(sessions.enumerated()), id: \.element.id) { index, booking in
                     if index > 0 { Divider() }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: booking.start.formatted(date: .abbreviated, time: .shortened))
-                            .font(.haraka.subheadline.weight(.semibold))
-                            .foregroundStyle(.textPrimary)
-                        Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
-                            .font(.haraka.caption)
-                            .foregroundStyle(.textSecondary)
+                    HStack(spacing: Spacing.cardGap) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: booking.start.formatted(date: .abbreviated, time: .shortened))
+                                .font(.haraka.subheadline.weight(.semibold))
+                                .foregroundStyle(.textPrimary)
+                            Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
+                                .font(.haraka.caption)
+                                .foregroundStyle(.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("schedule.session.\(index)")
+                        PillButton("Cancel", style: .neutral) { sessionToCancel = booking }
+                            .accessibilityIdentifier("schedule.cancel.\(index)")
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("schedule.session.\(index)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -173,22 +192,26 @@ struct ExpertScheduleView: View {
 
     private var availabilityCard: some View {
         let open = Set(store.availableHours(for: expertID))
+        let booked = store.bookedHours(for: expertID)
         return HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.small) {
                 Text("My available hours")
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text("Members can book the hours that are on. Tap an hour to turn it off or on. Sessions already booked stay.")
+                Text("Members can book the hours that are on. Tap an hour to turn it off or on. An hour with a session is marked Booked and opens again if the session is cancelled.")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Spacing.small)], spacing: Spacing.small) {
                     ForEach(ExpertStore.bookableHours.map { $0 }, id: \.self) { hour in
-                        let isOn = open.contains(hour)
-                        SelectableChip(Text(verbatim: hourLabel(hour)), isSelected: isOn) {
+                        let isBooked = booked.contains(hour)
+                        let isOn = open.contains(hour) && !isBooked
+                        SelectableChip(Text(verbatim: isBooked ? "\(hourLabel(hour)) · \(String(localized: "Booked"))" : hourLabel(hour)), isSelected: isOn) {
                             toggle(hour, to: !isOn)
                         }
+                        .disabled(isBooked)
                         .accessibilityAddTraits(isOn ? .isSelected : [])
+                        .accessibilityValue(isBooked ? Text("Booked") : Text(isOn ? "Available" : "Closed"))
                         .accessibilityIdentifier("schedule.hour.\(hour)")
                     }
                 }
@@ -201,6 +224,16 @@ struct ExpertScheduleView: View {
     private func hourLabel(_ hour: Int) -> String {
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now
         return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    private func cancel(_ booking: Booking) {
+        Task {
+            do {
+                try await store.cancelAsExpert(booking)
+            } catch {
+                failure = "Please try again."
+            }
+        }
     }
 
     private func toggle(_ hour: Int, to isAvailable: Bool) {

@@ -214,6 +214,12 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// Lets a scroll view inside a tab scroll far enough that its last row rests above the floating
+    /// tab bar, instead of under it. Does nothing outside a tab scaffold or while the bar is hidden.
+    func clearsFloatingTabBar() -> some View {
+        modifier(ClearsFloatingTabBarModifier())
+    }
+
     /// Hides the floating tab bar while this screen is showing. For a screen with its own bar at
     /// the bottom, such as the message bar of a chat, which the tab bar would sit on top of.
     func hidesFloatingTabBar() -> some View {
@@ -234,5 +240,13 @@ private struct HidesFloatingTabBarModifier: ViewModifier {
 extension HarakaTabScaffold where Trailing == EmptyView {
     init(selection: Binding<TabValue>, @ViewBuilder root: @escaping (TabValue) -> Root) {
         self.init(selection: selection, root: root) { EmptyView() }
+    }
+}
+
+private struct ClearsFloatingTabBarModifier: ViewModifier {
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
+
+    func body(content: Content) -> some View {
+        content.contentMargins(.bottom, tabBarHeight, for: .scrollContent)
     }
 }

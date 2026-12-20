@@ -100,7 +100,16 @@ final class AdminStore {
             reports[index].removalReason = reason
         case .warnAuthor: reports[index].status = .warned
         case .dismiss: reports[index].status = .dismissed
+        case .sanctionAuthor: reports[index].status = .sanctioned
         }
+    }
+
+    /// Suspending or banning the author from a report settles that report, so it leaves the queue.
+    private func closeReportAfterSanction(_ reportID: ModerationReport.ID?) async {
+        guard let reportID, let index = reports.firstIndex(where: { $0.id == reportID }),
+              reports[index].status == .open else { return }
+        try? await service.resolve(reportID, with: .sanctionAuthor, removalReason: nil)
+        reports[index].status = .sanctioned
     }
 
     // MARK: Flagged groups
@@ -154,6 +163,7 @@ final class AdminStore {
         )
         try await service.save(sanction)
         sanctions.insert(sanction, at: 0)
+        await closeReportAfterSanction(reportID)
         return sanction
     }
 
@@ -176,6 +186,7 @@ final class AdminStore {
         )
         try await service.save(sanction)
         sanctions.insert(sanction, at: 0)
+        await closeReportAfterSanction(reportID)
         return sanction
     }
 

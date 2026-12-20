@@ -28,6 +28,8 @@ enum ModerationAction: String, CaseIterable, Hashable, Sendable, Codable {
     case warnAuthor
     /// Closes the report without action.
     case dismiss
+    /// Suspends or bans the author. Closes the report.
+    case sanctionAuthor
 }
 
 /// Why an admin removed content. The author is sent this reason (Screen 15.2).
@@ -73,6 +75,8 @@ struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
         case removed
         case warned
         case dismissed
+        /// The author was suspended or banned from this report.
+        case sanctioned
     }
 
     /// The report number shown in the title, e.g. 2041.
