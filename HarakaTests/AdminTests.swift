@@ -104,6 +104,22 @@ struct AdminStoreTests {
         #expect(!sanction.isActive(at: sanction.startedAt.addingTimeInterval(8 * 86_400)))
     }
 
+    @Test func suspendingOrBanningFromAReportClosesThatReport() async throws {
+        let store = await loadedStore()
+        #expect(store.report(id: 2041)?.status == .open)
+
+        try await store.suspend("user_fit99", for: .sevenDays, reason: .harassment, reportID: 2041)
+
+        #expect(store.report(id: 2041)?.status == .sanctioned)
+        #expect(!store.openReports.contains { $0.id == 2041 })
+    }
+
+    @Test func aSanctionWithoutAReportLeavesTheQueueAlone() async throws {
+        let store = await loadedStore()
+        try await store.ban("user_someone", reason: .harassment)
+        #expect(store.openReports.count == 7)
+    }
+
     @Test func aBanHasNoEndDateAndLastsUntilLifted() async throws {
         let store = await loadedStore()
         let ban = try await store.ban("user_fit99", reason: .dangerousAdvice)
