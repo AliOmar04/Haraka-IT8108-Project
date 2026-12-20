@@ -24,6 +24,7 @@ struct HomeRootView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .background(.appBackground)
+        .clearsFloatingTabBar()
         .navigationTitle(greeting)
         .navigationSubtitle(Text(verbatim: HomeFormat.longDay(store.now)))
         .navigationBarTitleDisplayMode(.large)

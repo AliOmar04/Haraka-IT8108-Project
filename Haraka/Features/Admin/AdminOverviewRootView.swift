@@ -16,6 +16,7 @@ struct AdminOverviewRootView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Overview")
         .navigationSubtitle("Admin · Haraka")

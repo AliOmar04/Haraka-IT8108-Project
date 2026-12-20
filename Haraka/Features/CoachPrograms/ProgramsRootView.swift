@@ -48,6 +48,7 @@ struct ProgramLibraryView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .background(.appBackground)
+        .clearsFloatingTabBar()
         .navigationTitle("Programs")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {

@@ -55,6 +55,7 @@ struct MemberCoachFeedbackView: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Coach Feedback")
         .navigationBarTitleDisplayMode(.large)
