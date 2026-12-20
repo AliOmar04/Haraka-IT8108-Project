@@ -68,7 +68,7 @@ private struct ReviewContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: CoachRoute.chat(clientName: client.name)) {
+                NavigationLink(value: CoachRoute.chat(.contact(id: client.id, name: client.name))) {
                     Label("Message \(client.name)", symbol: .messages)
                 }
                 .accessibilityIdentifier("review.message")

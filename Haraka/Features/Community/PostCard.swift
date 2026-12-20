@@ -18,9 +18,7 @@ struct PostCard: View {
                 header
 
                 if !post.text.isEmpty {
-                    Text(verbatim: post.text)
-                        .font(.haraka.body)
-                        .foregroundStyle(.textPrimary)
+                    PostBodyText(text: post.text, postID: post.id)
                 }
 
                 media
@@ -398,6 +396,57 @@ struct PostPhotos: View {
                 }
                 .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
                 .accessibilityLabel("Photo from \(author)")
+        }
+    }
+}
+
+/// The words of a post. A long post shows its first lines with "Read more", so one post
+/// can't fill the whole feed; tapping it shows the rest, and "Show less" folds it again.
+struct PostBodyText: View {
+    let text: String
+    let postID: String
+
+    /// Lines shown before "Read more".
+    static let collapsedLines = 6
+
+    @State private var isExpanded = false
+    @State private var fullHeight: CGFloat = 0
+    @State private var shownHeight: CGFloat = 0
+
+    /// True when the text needs more room than the collapsed lines give it.
+    private var isTruncated: Bool { fullHeight > shownHeight + 1 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            Text(verbatim: text)
+                .font(.haraka.body)
+                .foregroundStyle(.textPrimary)
+                .lineLimit(isExpanded ? nil : Self.collapsedLines)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                .background {
+                    // The same text with no line limit, only to measure how tall it would be.
+                    Text(verbatim: text)
+                        .font(.haraka.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                        .accessibilityHidden(true)
+                }
+
+            if isTruncated || isExpanded {
+                Group {
+                    if isExpanded {
+                        Button("Show less") { isExpanded = false }
+                    } else {
+                        Button("Read more") { isExpanded = true }
+                    }
+                }
+                .font(.haraka.subheadline.weight(.semibold))
+                .foregroundStyle(.textLink)
+                .accessibilityIdentifier("post.readMore.\(postID)")
+            }
         }
     }
 }

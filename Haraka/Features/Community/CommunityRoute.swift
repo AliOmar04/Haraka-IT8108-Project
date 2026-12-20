@@ -7,7 +7,7 @@ enum CommunityRoute: Hashable {
     /// Screen 12.1 Messages (Feature 12).
     case messages
     /// A group's chat (Screen 12.2, Feature 12).
-    case chat(name: String)
+    case chat(ChatTarget)
 
     @ViewBuilder
     var screen: some View {
@@ -16,8 +16,8 @@ enum CommunityRoute: Hashable {
             GroupPageView(groupID: id)
         case .messages:
             MessagesRootView()
-        case .chat(let name):
-            PlaceholderScreen(title: "\(name)", screen: "12.2 Group Chat", feature: "F12", owner: "Khalid")
+        case .chat(let target):
+            ChatRoomView(target: target)
         }
     }
 }

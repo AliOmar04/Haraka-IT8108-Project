@@ -10,6 +10,8 @@ import SwiftUI
     @State private var challengeStore = ChallengeStore()
     /// Posts, groups and events (Feature 11), shared by the feed, the group pages and the composer.
     @State private var communityStore = CommunityStore()
+    /// Chats (Feature 12), shared by Messages and every chat screen.
+    @State private var chatStore = ChatStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
     /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
@@ -35,7 +37,21 @@ import SwiftUI
         // don't depend on the internet or on what is saved in the database.
         if !FirebaseSetup.usesSampleData {
             // Real accounts (Feature 1): Firebase Authentication and the `users` collection.
-            _appState = State(initialValue: AppState(session: FirebaseSessionService()))
+            let appState = AppState(session: FirebaseSessionService())
+            _appState = State(initialValue: appState)
+            // Chats belong to the signed-in account, so two phones signed in as different people
+            // can talk to each other. Until someone is signed in the chat has no member.
+            _chatStore = State(initialValue: ChatStore(
+                service: FirestoreChatService(
+                    // The Debug role picker signs in as a "mock-" sample user that every phone shares,
+                    // so it falls back to this phone's own id and two phones stay two people.
+                    memberID: {
+                        let id = appState.currentUser?.id ?? ""
+                        return id.isEmpty || id.hasPrefix("mock-") ? DeviceMemberID.current() : id
+                    },
+                    memberName: { appState.currentUser?.name ?? "Member" }
+                )
+            ))
             // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
             _groupActivityStore = State(initialValue: GroupActivityStore(
                 service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() }),
@@ -62,6 +78,7 @@ import SwiftUI
                 .environment(groupActivityStore)
                 .environment(challengeStore)
                 .environment(communityStore)
+                .environment(chatStore)
                 .environment(coachStore)
                 .environment(expertStore)
                 .environment(adminStore)

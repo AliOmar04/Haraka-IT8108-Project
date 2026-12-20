@@ -8,6 +8,9 @@ rules_version = '2';
 // below with per-collection rules that check `request.auth`, for example:
 //   - `groupActivities`: signed-in members read; a member may only write their own participant
 //     document and their own `members/{uid}/joinedActivities` documents.
+//   - `chats`: a member reads a chat only when their id is in `memberIDs`, writes messages as themselves
+//     (`senderID == request.auth.uid`), and only admins in `adminIDs` change `pinned` or other people's
+//     messages. `presence/{uid}` is writable only by that member.
 //   - `members/{uid}/challenges` (and its `cheers`): only that member reads and writes them, until
 //     real friends exist and challenges move to a shared collection.
 service cloud.firestore {

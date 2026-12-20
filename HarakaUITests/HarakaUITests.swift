@@ -698,6 +698,75 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5), "The profile shows the booked session")
     }
 
+    // MARK: - Group chat (Feature 12)
+
+    /// Community → Messages shows the sample chats; a filter hides the others.
+    @MainActor
+    func testMessagesListsChatsAndFilters() throws {
+        openMessages()
+
+        XCTAssertTrue(element("messages.row.challenge_weekly-steps-battle").exists)
+        XCTAssertTrue(element("messages.row.group_morning-runners").exists)
+
+        element("messages.filter.coaches").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["messages.row.challenge_weekly-steps-battle"].firstMatch.waitForNonExistence(timeout: 5))
+
+        element("messages.filter.unread").tap()
+        XCTAssertTrue(element("messages.row.group_morning-runners").exists, "Runners has unread messages")
+    }
+
+    /// Messages → Steps Battle → write a message → it appears in the chat.
+    @MainActor
+    func testSendAMessageInAChat() throws {
+        openMessages()
+        element("messages.row.challenge_weekly-steps-battle").tap()
+
+        XCTAssertTrue(element("chat.pinned").exists, "The pinned announcement shows")
+        XCTAssertFalse(element("chat.send").isEnabled, "Send waits for some text")
+
+        element("chat.input").tap()
+        element("chat.input").typeText("Hello team")
+        XCTAssertTrue(element("chat.send").isEnabled)
+        element("chat.send").tap()
+
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hello team'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5))
+    }
+
+    /// Steps Battle → + → Poll → question and answers → Send → vote for an answer.
+    @MainActor
+    func testCreateAPollAndVote() throws {
+        openMessages()
+        element("messages.row.challenge_weekly-steps-battle").tap()
+
+        element("chat.attach").tap()
+        // Menu items are found by their title.
+        let pollItem = app.buttons["Poll"]
+        XCTAssertTrue(pollItem.waitForExistence(timeout: 5))
+        pollItem.tap()
+
+        let send = element("poll.send")
+        XCTAssertFalse(send.isEnabled, "A poll needs a question and two answers")
+        element("poll.question").tap()
+        element("poll.question").typeText("Where?")
+        element("poll.answer.0").tap()
+        element("poll.answer.0").typeText("Park")
+        let secondAnswer = element("poll.answer.1")
+        XCTAssertTrue(secondAnswer.isHittable, "The sheet leaves the second answer reachable")
+        secondAnswer.tap()
+        secondAnswer.typeText("Beach")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+
+        // The new poll's second answer (the sample poll above it has other answers).
+        let option = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Beach'")).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        option.tap()
+        // The chosen answer is marked as selected.
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: option)
+        waitForExpectations(timeout: 5)
+    }
+
     /// Book a session, go back to Find an Expert, cancel it from "Your upcoming sessions".
     @MainActor
     func testCancelABookedSession() throws {
@@ -1117,6 +1186,38 @@ final class HarakaUITests: XCTestCase {
         // The role picker is the first screen after launch. Launches are slower while the whole
         // suite runs, so allow more time here than for elements inside the app.
         element("devLauncher.\(role)", timeout: 15).tap()
+    }
+
+    /// New Chat doesn't list everyone: it shows recent chats, and a search finds the rest.
+    @MainActor
+    func testNewChatFindsPeopleBySearch() throws {
+        openMessages()
+        element("messages.newChat").tap()
+
+        // Recent chats first: Coach Sara has a chat already.
+        XCTAssertTrue(element("newChat.person.sample-sara").exists)
+        // Everyone else is hidden until a search finds them.
+        XCTAssertFalse(app.descendants(matching: .any)["newChat.person.sample-ali"].firstMatch.exists)
+
+        // New Chat's own search field (the Messages list behind it has a different prompt).
+        let search = app.searchFields["Search by name"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("al")
+        XCTAssertTrue(element("newChat.person.sample-ali").exists)
+
+        element("newChat.person.sample-ali").tap()
+        element("newChat.start").tap()
+        // The new chat opens, with the message bar.
+        XCTAssertTrue(element("chat.input", timeout: 8).exists)
+    }
+
+    /// Signs in as a member and opens Community → Messages.
+    @MainActor
+    private func openMessages() {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+        element("community.messages").tap()
     }
 
     /// Finds an element by accessibility identifier, waiting for it to appear.

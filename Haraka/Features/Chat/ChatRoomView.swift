@@ -1,0 +1,439 @@
+import SwiftUI
+import UIKit
+
+/// Screen 12.2 Group Chat · Feature F12 · Owner: Khalid.
+/// Real-time messages for a group, a challenge or one person: text, shared workouts and polls, a
+/// pinned announcement, typing indicators and "Seen". Opened from Messages, a group page, a
+/// challenge leaderboard, a coach's client review or an expert's profile.
+struct ChatRoomView: View {
+    let target: ChatTarget
+
+    @Environment(ChatStore.self) private var chats
+    @State private var room: ChatRoomStore?
+
+    var body: some View {
+        Group {
+            if let room {
+                ChatRoomContent(room: room)
+            } else {
+                Color.appBackground
+            }
+        }
+        .navigationTitle(target.title)
+        .navigationBarTitleDisplayMode(.inline)
+        // The message bar sits at the bottom of the screen, where the tab bar would cover it.
+        .hidesFloatingTabBar()
+        .onAppear {
+            if room == nil {
+                room = chats.makeRoom(for: target)
+            }
+        }
+    }
+}
+
+private struct ChatRoomContent: View {
+    let room: ChatRoomStore
+
+    @Environment(WorkoutStore.self) private var workouts
+
+    /// Changing it starts listening again ("Try Again").
+    @State private var attempt = 0
+    @State private var isMakingPoll = false
+    @State private var isSharingWorkout = false
+    @State private var messageToReport: ChatMessage?
+    @State private var messageToRemove: ChatMessage?
+    @State private var didReport = false
+
+    private static let bottomID = "chat.bottom"
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let pinned = room.pinnedText {
+                PinnedBanner(text: pinned, canUnpin: room.canPin) {
+                    Task { await room.unpin() }
+                }
+                .padding(.horizontal, Spacing.screenMargin)
+                .padding(.bottom, Spacing.small)
+            }
+            messageList
+        }
+        .background(.appBackground)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            MessageBar(room: room, onMakePoll: { isMakingPoll = true }, onShareWorkout: { isSharingWorkout = true })
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                header
+            }
+        }
+        .task(id: attempt) {
+            await room.run()
+        }
+        .sheet(isPresented: $isMakingPoll) {
+            NewPollSheet(room: room)
+        }
+        .sheet(isPresented: $isSharingWorkout) {
+            ShareWorkoutSheet(workouts: workouts.history) { workout in
+                Task { await room.share(workout) }
+            }
+        }
+        .alert("Chat", isPresented: errorIsShown) {
+            Button("OK") {}
+        } message: {
+            Text(verbatim: room.errorMessage ?? "")
+        }
+        .alert("Report sent", isPresented: $didReport) {
+            Button("OK") {}
+        } message: {
+            Text("Thank you. Our moderators will review this message.")
+        }
+        .confirmationDialog("Why are you reporting this?", isPresented: isReporting, titleVisibility: .visible, presenting: messageToReport) { message in
+            ForEach(Self.reportReasons, id: \.self) { reason in
+                Button(reason) {
+                    Task {
+                        await room.report(message, reason: reason)
+                        didReport = room.errorMessage == nil
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Remove this message?", isPresented: isRemoving, titleVisibility: .visible, presenting: messageToRemove) { message in
+            Button("Remove", role: .destructive) {
+                Task { await room.remove(message) }
+            }
+        } message: { _ in
+            Text("Everyone in the chat will see that it was removed.")
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(spacing: Spacing.small) {
+            ChatIcon(kind: room.kind, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: room.title)
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                    .lineLimit(1)
+                if !room.subtitle.isEmpty {
+                    Text(verbatim: room.subtitle)
+                        .font(.haraka.caption)
+                        .foregroundStyle(.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("chat.header")
+    }
+
+    // MARK: Messages
+
+    private var messageList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: Spacing.small) {
+                    status
+
+                    let messages = room.messages
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                        row(for: message, previous: index > 0 ? messages[index - 1] : nil)
+                    }
+
+                    if let typing = room.typingText {
+                        TypingIndicator(text: typing)
+                    }
+
+                    Color.clear.frame(height: 1).id(Self.bottomID)
+                }
+                .padding(.horizontal, Spacing.screenMargin)
+                .padding(.vertical, Spacing.small)
+                .frame(maxWidth: Size.controlMaxWidth * 1.4)
+                .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.bottom)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: room.messages.last?.id) {
+                withAnimation(.smooth(duration: 0.25)) {
+                    proxy.scrollTo(Self.bottomID, anchor: .bottom)
+                }
+            }
+            .onChange(of: room.typingText != nil) {
+                withAnimation(.smooth(duration: 0.25)) {
+                    proxy.scrollTo(Self.bottomID, anchor: .bottom)
+                }
+            }
+        }
+    }
+
+    /// Loading, "no internet" and "no messages yet".
+    @ViewBuilder
+    private var status: some View {
+        if room.didFailToLoad {
+            ContentUnavailableView {
+                Label("Can't open this chat", symbol: .warning)
+            } description: {
+                Text("Check your internet connection and try again.")
+            } actions: {
+                Button("Try Again") { attempt += 1 }
+                    .accessibilityIdentifier("chat.retry")
+            }
+        } else if !room.hasLoaded {
+            ProgressView()
+                .padding(.top, Spacing.screenMargin)
+        } else if room.messages.isEmpty {
+            ContentUnavailableView {
+                Label("No messages yet", symbol: .messages)
+            } description: {
+                Text("Say hello to start the conversation.")
+            }
+            .accessibilityIdentifier("chat.empty")
+        }
+    }
+
+    @ViewBuilder
+    private func row(for message: ChatMessage, previous: ChatMessage?) -> some View {
+        let isOwn = message.senderID == room.memberID
+        // In a group, the first message of a run shows who wrote it.
+        let showsName = room.kind != .direct && (previous?.senderID != message.senderID || previous?.kind == .system)
+
+        if message.kind == .system {
+            Text(verbatim: message.text)
+                .font(.haraka.caption)
+                .foregroundStyle(.textSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Spacing.xSmall)
+        } else if message.kind == .poll {
+            PollCard(message: message, memberID: room.memberID, showsName: showsName) { option in
+                Task { await room.vote(for: option, on: message) }
+            }
+            .contextMenu { actions(for: message) }
+        } else {
+            HStack(spacing: 0) {
+                if isOwn { Spacer(minLength: 48) }
+                VStack(alignment: isOwn ? .trailing : .leading, spacing: Spacing.xSmall) {
+                    MessageBubble(message: message, isOwn: isOwn, showsName: showsName)
+                        .contextMenu { actions(for: message) }
+                    if room.seenMessageID == message.id {
+                        Text("Seen")
+                            .font(.haraka.caption)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityIdentifier("chat.seen")
+                    }
+                }
+                if !isOwn { Spacer(minLength: 48) }
+            }
+            .accessibilityIdentifier("chat.message.\(message.id)")
+        }
+    }
+
+    @ViewBuilder
+    private func actions(for message: ChatMessage) -> some View {
+        if message.kind == .text, !message.isRemoved {
+            Button("Copy", symbol: .copy) {
+                UIPasteboard.general.string = message.text
+            }
+        }
+        if room.canPin, !message.isRemoved, message.kind != .system {
+            Button("Pin", symbol: .pin) {
+                Task { await room.pin(message) }
+            }
+            .accessibilityIdentifier("chat.action.pin")
+        }
+        if room.canReport(message) {
+            Button("Report", symbol: .reports) {
+                messageToReport = message
+            }
+            .accessibilityIdentifier("chat.action.report")
+        }
+        if room.canRemove(message) {
+            Button("Remove", symbol: .delete, role: .destructive) {
+                messageToRemove = message
+            }
+            .accessibilityIdentifier("chat.action.remove")
+        }
+    }
+
+    // MARK: Bindings and options
+
+    private static let reportReasons = [
+        String(localized: "Spam"),
+        String(localized: "Harassment"),
+        String(localized: "Inappropriate content"),
+        String(localized: "Something else"),
+    ]
+
+    private var errorIsShown: Binding<Bool> {
+        Binding(
+            get: { room.errorMessage != nil },
+            set: { if !$0 { room.errorMessage = nil } }
+        )
+    }
+
+    private var isReporting: Binding<Bool> {
+        Binding(
+            get: { messageToReport != nil },
+            set: { if !$0 { messageToReport = nil } }
+        )
+    }
+
+    private var isRemoving: Binding<Bool> {
+        Binding(
+            get: { messageToRemove != nil },
+            set: { if !$0 { messageToRemove = nil } }
+        )
+    }
+}
+
+// MARK: - Poll
+
+/// The form behind "+ › Poll": a question and two to four answers.
+private struct NewPollSheet: View {
+    let room: ChatRoomStore
+
+    @Environment(\.dismiss) private var dismiss
+
+    /// An answer field. It has its own id, so removing one never confuses the fields after it.
+    private struct AnswerField: Identifiable {
+        let id = UUID()
+        var text = ""
+    }
+
+    @State private var question = ""
+    @State private var answers = [AnswerField(), AnswerField()]
+    @State private var isSending = false
+
+    private var isValid: Bool {
+        ChatLogic.pollOptions(question: question, answers: answers.map(\.text)) != nil
+    }
+
+    private func text(of id: AnswerField.ID) -> Binding<String> {
+        Binding(
+            get: { answers.first { $0.id == id }?.text ?? "" },
+            set: { newValue in
+                if let index = answers.firstIndex(where: { $0.id == id }) {
+                    answers[index].text = newValue
+                }
+            }
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Question") {
+                    TextField("Saturday run time?", text: $question)
+                        .accessibilityIdentifier("poll.question")
+                }
+
+                Section("Answers") {
+                    ForEach(Array(answers.enumerated()), id: \.element.id) { index, answer in
+                        HStack {
+                            TextField("Answer \(index + 1)", text: text(of: answer.id))
+                                .accessibilityIdentifier("poll.answer.\(index)")
+                            if answers.count > ChatLogic.pollOptionRange.lowerBound {
+                                Button {
+                                    answers.removeAll { $0.id == answer.id }
+                                } label: {
+                                    Image(symbol: .delete)
+                                        .foregroundStyle(.alert)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Remove answer \(index + 1)")
+                            }
+                        }
+                    }
+                    if answers.count < ChatLogic.pollOptionRange.upperBound {
+                        Button("Add Answer", symbol: .add) {
+                            answers.append(AnswerField())
+                        }
+                        .accessibilityIdentifier("poll.addAnswer")
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(.appBackground)
+            .navigationTitle("New Poll")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("poll.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Send") {
+                        Task { await send() }
+                    }
+                    .disabled(!isValid || isSending)
+                    .accessibilityIdentifier("poll.send")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func send() async {
+        isSending = true
+        defer { isSending = false }
+        if await room.sendPoll(question: question, answers: answers.map(\.text)) {
+            dismiss()
+        }
+    }
+}
+
+// MARK: - Share a workout
+
+/// The list behind "+ › Share a workout": the member's saved workouts, newest first.
+private struct ShareWorkoutSheet: View {
+    let workouts: [CompletedWorkout]
+    let onShare: (CompletedWorkout) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if workouts.isEmpty {
+                    ContentUnavailableView {
+                        Label("No saved workouts", symbol: .train)
+                    } description: {
+                        Text("Finish a workout in Train, then share it here.")
+                    }
+                } else {
+                    List(workouts) { workout in
+                        Button {
+                            onShare(workout)
+                            dismiss()
+                        } label: {
+                            WorkoutAttachmentCard(attachment: CommunityStore.attachment(for: workout))
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("shareWorkout.row")
+                    }
+                    .listStyle(.plain)
+                }
+            }
+            .background(.appBackground)
+            .navigationTitle("Share a workout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("shareWorkout.cancel")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+#Preview("Group Chat") {
+    NavigationStack {
+        ChatRoomView(target: .challenge(id: SampleChallenges.stepsBattleID, name: "Steps Battle"))
+    }
+    .environment(ChatStore())
+    .environment(WorkoutStore())
+}

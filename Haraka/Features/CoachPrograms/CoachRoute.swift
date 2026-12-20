@@ -16,7 +16,7 @@ enum CoachRoute: Hashable {
     /// Screen 2.2 AI Weekly Plan (Feature 2) for a client's AI plan.
     case aiPlan(clientName: String)
     /// Screen 12.2 chat with a client (Feature 12).
-    case chat(clientName: String)
+    case chat(ChatTarget)
 
     @ViewBuilder
     var screen: some View {
@@ -33,8 +33,8 @@ enum CoachRoute: Hashable {
             EnrolledClientsView(programID: programID)
         case .aiPlan(let clientName):
             PlaceholderScreen(title: "\(clientName)", screen: "2.2 AI Weekly Plan", feature: "F2", owner: "Naser")
-        case .chat(let clientName):
-            PlaceholderScreen(title: "\(clientName)", screen: "12.2 Group Chat", feature: "F12", owner: "Khalid")
+        case .chat(let target):
+            ChatRoomView(target: target)
         }
     }
 }

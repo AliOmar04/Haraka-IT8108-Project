@@ -25,6 +25,7 @@ private enum GroupTab: String, CaseIterable, Identifiable {
 /// Events / Members / Chat control, upcoming events with Join Event, and the group rules.
 struct GroupPageView: View {
     @Environment(CommunityStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
     /// Which join button is working ("group" or an event id), and which just finished.
     /// While either is set the Join button stays on screen, so the result shows in place.
     @State private var joining: String?
@@ -126,7 +127,11 @@ struct GroupPageView: View {
         }
         .confirmationDialog("Leave \(group.name)?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
             Button("Leave Group", role: .destructive) {
-                run { try await store.setJoined(false, in: group) }
+                run {
+                    try await store.setJoined(false, in: group)
+                    // Leaving the group also leaves its chat.
+                    await chatStore.leaveGroupChat(groupID: group.id)
+                }
             }
             Button("Stay", role: .cancel) {}
         } message: {
@@ -227,8 +232,28 @@ struct GroupPageView: View {
             CardGrid {
                 ForEach(group.members) { memberRow($0) }
             }
+        case .chat where !group.isJoined:
+            HarakaCard {
+                HStack(spacing: Spacing.cardGap) {
+                    Image(symbol: .messages)
+                        .font(.title3)
+                        .foregroundStyle(.textSecondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Group chat")
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                        Text("Join this group to read and send messages.")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("group.chat.locked")
         case .chat:
-            NavigationLink(value: CommunityRoute.chat(name: group.name)) {
+            NavigationLink(value: CommunityRoute.chat(.group(id: group.id, name: group.name))) {
                 HarakaCard {
                     HStack(spacing: Spacing.cardGap) {
                         Image(symbol: .messages)
@@ -239,7 +264,7 @@ struct GroupPageView: View {
                             Text("Group chat")
                                 .font(.haraka.headline)
                                 .foregroundStyle(.textPrimary)
-                            Text("Real-time messages arrive with the chat feature.")
+                            Text("Messages arrive in real time.")
                                 .font(.haraka.subheadline)
                                 .foregroundStyle(.textSecondary)
                         }

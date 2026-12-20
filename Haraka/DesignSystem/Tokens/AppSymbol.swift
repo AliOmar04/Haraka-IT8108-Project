@@ -147,6 +147,16 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// A private group.
     case privateGroup = "lock"
 
+    // MARK: Chat (Feature 12). Messages uses `messages`, Share a workout uses `train`, Report uses `reports`.
+
+    /// Send the message in the message bar.
+    case sendMessage = "paperplane"
+    /// The pinned message of a chat.
+    case pin = "pin"
+    /// A poll in a chat.
+    case poll = "chart.bar.doc.horizontal"
+    case copy = "doc.on.doc"
+
     // MARK: Wellness pillars (Eat uses `food`)
 
     /// Move pillar, calories burned and high-intensity workouts.
