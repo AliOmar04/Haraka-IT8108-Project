@@ -6,6 +6,15 @@ import SwiftUI
 struct ProfileRootView: View {
     var body: some View {
         PlaceholderScreen(title: "Profile", screen: "9.0 Profile", feature: "F9", owner: "Ali", showsSwitchRole: true)
+            // Account Settings and the notification bell (Tariq). Ali's Profile screen can keep
+            // these two modifiers when it replaces the placeholder above.
+            .safeAreaInset(edge: .top) {
+                SettingsLinkRow(route: .account, symbol: .settings, title: "Account settings", subtitle: "Profile, privacy, password and notifications", identifier: "profile.accountSettings")
+                    .screenMargins()
+                    .padding(.top, Spacing.small)
+            }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { NotificationBellButton() } }
+            .settingsDestinations()
     }
 }
 
@@ -14,4 +23,6 @@ struct ProfileRootView: View {
         ProfileRootView()
     }
     .environment(AppState())
+    .environment(AccountSettingsStore())
+    .environment(NotificationStore())
 }
