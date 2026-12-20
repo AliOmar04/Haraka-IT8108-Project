@@ -5,6 +5,8 @@ import SwiftUI
 enum CoachRoute: Hashable {
     /// Screen 13.3 Client Workout Review.
     case workoutReview(ClientWorkout.ID)
+    /// The full "Needs attention" list ("See all" on the dashboard).
+    case attention
     /// The coach's program library (the Programs tab, also reachable from "My programs").
     case programs
     /// Screen 13.2 Program Builder for an existing program, optionally opened on a given week.
@@ -23,6 +25,8 @@ enum CoachRoute: Hashable {
         switch self {
         case .workoutReview(let workoutID):
             ClientWorkoutReviewView(workoutID: workoutID)
+        case .attention:
+            AttentionListView()
         case .programs:
             ProgramLibraryView()
         case .program(let programID, let week):

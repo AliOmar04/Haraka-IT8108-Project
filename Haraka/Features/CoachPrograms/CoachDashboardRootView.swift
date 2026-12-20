@@ -11,7 +11,6 @@ struct CoachDashboardRootView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isShowingJoinNote = false
-    @State private var isShowingAllAttention = false
 
     /// The dashboard shows the most urgent tasks; "See all" shows the rest.
     private let attentionLimit = 3
@@ -24,6 +23,7 @@ struct CoachDashboardRootView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Clients")
         .navigationSubtitle(subtitle)
@@ -32,9 +32,6 @@ struct CoachDashboardRootView: View {
             if !store.hasLoaded { await store.load() }
         }
         .coachDestinations()
-        .navigationDestination(isPresented: $isShowingAllAttention) {
-            AttentionListView()
-        }
         .alert("Video sessions are coming soon", isPresented: $isShowingJoinNote) {
             Button("OK") {}
         } message: {
@@ -123,8 +120,21 @@ struct CoachDashboardRootView: View {
     private var attention: some View {
         let items = store.attentionItems
         if items.count > attentionLimit {
-            SectionHeader("Needs attention", linkTitle: "See all") {
-                isShowingAllAttention = true
+            // A value link like the Review links inside the list, so a Review tapped on the
+            // full list opens the workout instead of going back to this list.
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                Text("Needs attention")
+                    .font(.haraka.title)
+                    .foregroundStyle(.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                NavigationLink("See all", value: CoachRoute.attention)
+                    .font(.haraka.body)
+                    .foregroundStyle(.textLink)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: Size.minTouchTarget)
+                    .contentShape(.rect)
+                    .accessibilityIdentifier("coach.seeAll")
             }
         } else {
             SectionHeader("Needs attention")
