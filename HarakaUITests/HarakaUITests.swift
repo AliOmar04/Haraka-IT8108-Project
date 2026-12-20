@@ -850,6 +850,40 @@ final class HarakaUITests: XCTestCase {
     }
 
     @MainActor
+    func testBookedHourIsLockedAndCoachCancelFreesIt() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        element("schedule.accept.0").tap()
+        XCTAssertTrue(element("schedule.session.0").waitForExistence(timeout: 5))
+        XCTAssertFalse(element("schedule.hour.15").isEnabled, "An hour with a session is locked")
+
+        element("schedule.cancel.0").tap()
+        element("schedule.confirmCancel").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["schedule.session.0"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("schedule.hour.15").isEnabled, "The hour opens up again")
+    }
+
+    @MainActor
+    func testReviewFromSeeAllOpensTheWorkout() throws {
+        signIn(as: "coach")
+        element("coach.seeAll").tap()
+        element("coach.attention.client-fatima").tap()
+        XCTAssertTrue(element("review.summary").waitForExistence(timeout: 5), "Review opens the workout, not the list again")
+    }
+
+    @MainActor
     func testClosingAnHourStopsMembersBookingIt() throws {
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
@@ -955,6 +989,7 @@ final class HarakaUITests: XCTestCase {
         // Removing asks for the reason the author will be sent, because it affects another member.
         XCTAssertTrue(element("report.reason.misinformation").waitForExistence(timeout: 5))
         element("report.reason.misinformation").tap()
+        element("report.reason.confirm").tap()
 
         // Back in the queue, the report is gone.
         XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
@@ -973,7 +1008,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("sanction.save").isEnabled)
         element("sanction.save").tap()
 
-        XCTAssertTrue(element("report.accountStatus").waitForExistence(timeout: 8), "The report shows the author is suspended")
+        // Suspending the author settles the report, so it leaves the queue.
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8))
+        XCTAssertTrue(element("reports.row.2040").exists)
     }
 
     @MainActor
@@ -988,7 +1025,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("sanction.confirmBan").waitForExistence(timeout: 5), "A ban asks first")
         element("sanction.confirmBan").tap()
 
-        XCTAssertTrue(element("report.accountStatus").waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8), "The report leaves the queue")
     }
 
     @MainActor
