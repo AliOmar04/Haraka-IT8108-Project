@@ -202,6 +202,33 @@ struct ExpertBookingTests {
         #expect(store.declinedBookings.isEmpty)
     }
 
+    @Test func aBookedHourIsLockedOnTheExpertScheduleUntilTheSessionIsCancelled() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        try await store.respond(to: booking, accept: true)
+
+        #expect(store.bookedHours(for: lina.id) == [15])
+        try await store.setAvailable(false, hour: 15, for: lina.id)
+        #expect(store.availableHours(for: lina.id).contains(15), "A booked hour cannot be switched off")
+
+        try await store.cancelAsExpert(booking)
+        #expect(store.bookedHours(for: lina.id).isEmpty)
+        #expect(store.bookings.isEmpty)
+        #expect(store.declinedBookings.map(\.id) == [booking.id], "The member is told")
+        #expect(store.timeSlots(for: lina, on: tomorrow).first { $0.start == booking.start }?.isAvailable == true)
+    }
+
+    @Test func anExpertCanOnlyCancelAConfirmedSession() async throws {
+        let store = await loadedStore()
+        let lina = store.expert(id: ExpertStore.demoCoachID)!
+        let booking = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+
+        try await store.cancelAsExpert(booking)
+
+        #expect(store.bookings.count == 1, "A waiting request is answered with Decline, not Cancel")
+    }
+
     @Test func anAnsweredRequestCannotBeAnsweredAgain() async throws {
         let store = await loadedStore()
         let lina = store.expert(id: ExpertStore.demoCoachID)!
