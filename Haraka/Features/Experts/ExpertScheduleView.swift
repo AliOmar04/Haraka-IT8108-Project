@@ -103,7 +103,7 @@ struct ExpertScheduleView: View {
                 Text(verbatim: booking.start.formatted(date: .complete, time: .shortened))
                     .font(.haraka.subheadline.weight(.semibold))
                     .foregroundStyle(.textPrimary)
-                Text("\(booking.mode == .online ? LocalizedStringKey("Online video") : "In person") · \(booking.price) BD")
+                Text("\(String(localized: booking.mode == .online ? "Online video" : "In person")) · \(booking.price) BD")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
                 if !booking.note.isEmpty {
@@ -206,7 +206,7 @@ struct ExpertScheduleView: View {
                     ForEach(ExpertStore.bookableHours.map { $0 }, id: \.self) { hour in
                         let isBooked = booked.contains(hour)
                         let isOn = open.contains(hour) && !isBooked
-                        SelectableChip(Text(verbatim: isBooked ? "\(hourLabel(hour)) · \(String(localized: "Booked"))" : hourLabel(hour)), isSelected: isOn) {
+                        SelectableChip(isBooked ? Text("\(Image(systemName: "lock.fill")) \(hourLabel(hour))") : Text(verbatim: hourLabel(hour)), isSelected: isOn) {
                             toggle(hour, to: !isOn)
                         }
                         .disabled(isBooked)
