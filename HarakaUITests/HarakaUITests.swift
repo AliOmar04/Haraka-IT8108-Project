@@ -1004,6 +1004,24 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("reports.row.2040").exists)
     }
 
+    /// The admin closes a gym day and reopens it; the day shows "Closed" in between.
+    @MainActor
+    func testAdminCanCloseAndReopenAGymDay() throws {
+        signIn(as: "admin")
+        scrollTo("admin.gymHours")
+        element("admin.gymHours").tap()
+
+        let day = element("gym.gym-fitzone.open.1")
+        XCTAssertTrue(element("gym.gym-fitzone.from.1").exists, "An open day shows its hours")
+        // The switch sits at the right end of the row; tapping the label does nothing.
+        let switchSpot = day.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        switchSpot.tap()
+        XCTAssertTrue(app.staticTexts["Closed"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["gym.gym-fitzone.from.1"].exists)
+        switchSpot.tap()
+        XCTAssertTrue(element("gym.gym-fitzone.from.1").waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testAdminSuspendsTheAuthorOfAReportedPost() throws {
         signIn(as: "admin")
