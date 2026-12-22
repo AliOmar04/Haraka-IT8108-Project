@@ -59,6 +59,8 @@ struct SanctionSheet: View {
                         .accessibilityIdentifier("sanction.note")
                 }
             }
+            // Room for the button below, so the Note field can scroll clear of it.
+            .contentMargins(.bottom, Size.primaryButtonHeight + Spacing.cardGap * 2, for: .scrollContent)
             .navigationTitle(kind == .suspension ? "Suspend User" : "Ban User")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
