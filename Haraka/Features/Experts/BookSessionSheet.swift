@@ -219,7 +219,7 @@ struct BookSessionSheet: View {
     }
 
     private var limitText: Text {
-        Text("You have the maximum of \(ExpertStore.maxUpcomingPerExpert) upcoming sessions with \(expert.name). Once one is done or cancelled you can book another.")
+        Text("With \(expert.name) you have the maximum of \(ExpertStore.maxUpcomingPerExpert) upcoming sessions. Once one is done or cancelled you can book another.")
     }
 
     /// A short explanation shown before the member taps Confirm, in the same tinted box everywhere.
