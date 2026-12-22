@@ -2,6 +2,11 @@ import Foundation
 
 /// Data for the member's expert marketplace (Feature 14). `ExpertStore` depends on this protocol, so the
 /// sample-data mock can later be replaced by Firebase without changing the screens.
+///
+/// Production note: the rules in `ExpertStore` run on one phone and only see that phone's data. A real
+/// service must enforce booking conflicts on the server with an atomic transaction (or equivalent):
+/// the expert's free time, the member's limit of 2 upcoming and 1 per day per expert, and the
+/// member's no-overlap rule, so that two app instances booking at once cannot both succeed.
 protocol ExpertService {
     /// Verified and unverified experts. The store only shows verified ones.
     func experts() async throws -> [Expert]
