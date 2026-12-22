@@ -31,6 +31,10 @@ final class MockExpertService: ExpertService {
     }
 
     func book(_ booking: Booking) async throws {
+        // The service is the last line of defence: two requests can never hold overlapping time with one expert.
+        if storedBookings.contains(where: { $0.expertID == booking.expertID && $0.status != .declined && $0.overlaps(booking) }) {
+            throw BookingError.slotUnavailable
+        }
         storedBookings.append(booking)
     }
 
@@ -46,10 +50,27 @@ final class MockExpertService: ExpertService {
     func addReview(_ review: ExpertReview, for expertID: Expert.ID, booking bookingID: Booking.ID) async throws {}
 
     func setBusyHours(_ hours: Set<Int>, for expertID: Expert.ID) async throws {}
+
+    func gyms() async throws -> [Gym] {
+        SampleExperts.gyms
+    }
 }
 
 /// The sample marketplace. Names are fictional; the verified flag stands in for Feature 15.
 enum SampleExperts {
+    /// The sample gym: open every day, with shorter hours on Friday.
+    static let gyms: [Gym] = [
+        Gym(
+            id: "gym-fitzone",
+            name: "FitZone Manama",
+            openingHours: {
+                var hours = HourRange.everyDay(8, 21)
+                hours[6] = HourRange(open: 13, close: 21)
+                return hours
+            }()
+        ),
+    ]
+
     static let all: [Expert] = [
         Expert(
             id: "expert-lina",
@@ -72,7 +93,8 @@ enum SampleExperts {
                 ExpertReview(authorName: "Noora K.", rating: 5, text: "Patient, clear and motivating. My back pain eased within weeks.", date: .distantPast),
                 ExpertReview(authorName: "Fatima K.", rating: 5, text: "Every session has a plan. I always know why I am doing an exercise.", date: .distantPast),
             ],
-            busyHours: [12, 13, 18]
+            busyHours: [12, 13, 18],
+            gymID: "gym-fitzone"
         ),
         Expert(
             id: "expert-jassim",
@@ -136,7 +158,8 @@ enum SampleExperts {
             credentials: ["Adaptive Fitness Specialist"],
             bio: "Training plans adapted for people with mobility limitations, online or in person.",
             reviews: [],
-            busyHours: [10, 11, 16]
+            busyHours: [10, 11, 16],
+            gymID: "gym-fitzone"
         ),
         Expert(
             id: "expert-yousef",

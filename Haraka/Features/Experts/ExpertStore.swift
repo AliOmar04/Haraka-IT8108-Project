@@ -3,16 +3,17 @@ import Observation
 
 /// Why a booking could not be saved.
 enum BookingError: Error, Equatable {
-    /// The chosen time is in the past, busy for the expert, or already booked.
+    /// The chosen time is in the past, outside the booking window, outside the expert's or gym's
+    /// hours, switched off by the expert, or already reserved.
     case slotUnavailable
     /// The expert doesn't offer that kind of session.
     case modeNotOffered
-    /// The member already has two upcoming sessions with this expert (`ExpertStore.maxSessionsPerExpert`).
+    /// The member already has two upcoming sessions with this expert (`ExpertStore.maxUpcomingPerExpert`).
     case expertLimitReached
-    /// The member already has upcoming sessions with two other experts (`ExpertStore.maxExperts`).
-    case tooManyExperts
-    /// A second session with the same expert must be the hour right before or right after the first.
-    case notBackToBack
+    /// The member already has a session with this expert that day (`ExpertStore.maxPerDayPerExpert`).
+    case dailyLimitReached
+    /// The member already has a session, with any expert, that overlaps this time.
+    case memberConflict
     /// The session has already started, so it can no longer be cancelled.
     case alreadyStarted
 }
@@ -30,7 +31,12 @@ enum ReviewError: Error, Equatable {
 /// One bookable hour on the Book Session screen.
 struct TimeSlot: Identifiable, Hashable {
     var start: Date
-    var isAvailable: Bool
+    /// True when the expert side allows it: inside the expert's and gym's hours, not switched off,
+    /// not reserved and not in the past. Slots that are not open are not shown to members.
+    var isOpen: Bool
+    /// The member-side rule that stops this booking, or nil. Shown as a disabled slot with a reason.
+    var restriction: BookingError?
+    var isAvailable: Bool { isOpen && restriction == nil }
     var id: Date { start }
 }
 
@@ -56,15 +62,18 @@ final class ExpertStore {
 
     /// Hours offered for booking each day, e.g. 8 means 08:00.
     static let bookableHours = 8...20
+    /// How many days ahead a member can book, starting today. Configurable per store (for example 14).
+    static let defaultBookingWindowDays = 7
+    /// Upcoming sessions (waiting or confirmed) a member can hold with one expert. Each expert counts on
+    /// its own: there is no limit on the total, or on how many different experts a member books.
+    static let maxUpcomingPerExpert = 2
+    /// Sessions a member can hold with one expert on the same day.
+    static let maxPerDayPerExpert = 1
+
+    /// Gyms and their opening hours. A coach with a `gymID` can only be booked while the gym is open.
+    private(set) var gyms: [Gym] = []
     /// Days shown on the date strip, starting today.
-    static let dayCount = 7
-    /// Upcoming sessions with one expert: two, and they must be back to back (for example 4 PM and 5 PM).
-    static let maxSessionsPerExpert = 2
-    /// Different experts a member can have upcoming sessions with at the same time.
-    static let maxExperts = 2
-    /// The most upcoming sessions a member can hold at once (two experts, two hours each). It stops
-    /// one member from blocking many experts' time.
-    static let maxUpcomingBookings = maxSessionsPerExpert * maxExperts
+    let bookingWindowDays: Int
 
     @ObservationIgnored private let service: any ExpertService
     @ObservationIgnored private let reminders: any SessionReminderScheduling
@@ -80,8 +89,10 @@ final class ExpertStore {
         service: any ExpertService = MockExpertService(),
         reminders: any SessionReminderScheduling = NoSessionReminders(),
         now: @escaping () -> Date = { .now },
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        bookingWindowDays: Int = ExpertStore.defaultBookingWindowDays
     ) {
+        self.bookingWindowDays = max(1, bookingWindowDays)
         self.service = service
         self.reminders = reminders
         self.now = now
@@ -92,6 +103,7 @@ final class ExpertStore {
     func load() async {
         do {
             allExperts = try await service.experts()
+            gyms = try await service.gyms()
             bookings = try await service.bookings().sorted { $0.start < $1.start }
             didFailToLoad = false
         } catch {
@@ -128,31 +140,87 @@ final class ExpertStore {
         return bookings.filter { $0.start > current }
     }
 
+    /// Sessions that count toward the member's limits: waiting or confirmed, and not finished yet.
+    /// A session that has ended is completed and stops counting; declined and cancelled ones are
+    /// removed from `bookings`, so they never count.
+    var countingBookings: [Booking] {
+        let current = now()
+        return bookings.filter { $0.status != .declined && $0.end > current }
+    }
+
     /// Upcoming sessions with one expert, earliest first. `excluding` leaves one out, so a session
     /// that is being rescheduled does not count against its own new time.
     func upcomingBookings(for expertID: Expert.ID, excluding excludedID: Booking.ID? = nil) -> [Booking] {
-        upcomingBookings.filter { $0.expertID == expertID && $0.id != excludedID }
+        countingBookings.filter { $0.expertID == expertID && $0.id != excludedID }
     }
 
+    // MARK: Booking rules (member side)
+    // These depend only on the member's own sessions. Whether the expert is free is a separate
+    // question, answered by `isOpen(_:at:minutes:excluding:)`. A booking needs both.
+
     /// Why the member can't book `expert` at all right now, or nil when they can. This does not look at
-    /// a particular hour: see `restriction(for:at:)` for the back-to-back rule.
+    /// a particular time: see `restriction(for:at:)` for the day and overlap rules.
     func blockingReason(for expert: Expert, excluding excludedID: Booking.ID? = nil) -> BookingError? {
+        upcomingBookings(for: expert.id, excluding: excludedID).count >= Self.maxUpcomingPerExpert
+            ? .expertLimitReached : nil
+    }
+
+    /// Why the member can't book `expert` at `start`, or nil when the booking rules allow it:
+    /// at most two upcoming sessions and one per day with this expert, and never two sessions at the
+    /// same time, even with different experts.
+    func restriction(for expert: Expert, at start: Date, minutes: Int = 60, excluding excludedID: Booking.ID? = nil) -> BookingError? {
+        if let reason = blockingReason(for: expert, excluding: excludedID) { return reason }
         let mine = upcomingBookings(for: expert.id, excluding: excludedID)
-        if mine.count >= Self.maxSessionsPerExpert { return .expertLimitReached }
-        let otherExperts = Set(upcomingBookings.filter { $0.id != excludedID }.map(\.expertID)).subtracting([expert.id])
-        if mine.isEmpty && otherExperts.count >= Self.maxExperts { return .tooManyExperts }
+        if mine.filter({ calendar.isDate($0.start, inSameDayAs: start) }).count >= Self.maxPerDayPerExpert {
+            return .dailyLimitReached
+        }
+        let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .online, price: 0, note: "")
+        if countingBookings.contains(where: { $0.id != excludedID && $0.overlaps(candidate) }) {
+            return .memberConflict
+        }
         return nil
     }
 
-    /// Why the member can't book `expert` at `start`, or nil when the booking rules allow it.
-    /// A second hour with the same expert has to be right before or right after the first one.
-    func restriction(for expert: Expert, at start: Date, excluding excludedID: Booking.ID? = nil) -> BookingError? {
-        if let reason = blockingReason(for: expert, excluding: excludedID) { return reason }
-        guard let first = upcomingBookings(for: expert.id, excluding: excludedID).first else { return nil }
-        // An hour that is already booked is reported as unavailable, not as "not back to back".
-        guard first.start != start else { return nil }
-        let gap = abs(start.timeIntervalSince(first.start))
-        return gap == TimeInterval(first.minutes * 60) ? nil : .notBackToBack
+    /// True when the member already has a session with this expert on `day`.
+    func hasSession(with expert: Expert, on day: Date, excluding excludedID: Booking.ID? = nil) -> Bool {
+        upcomingBookings(for: expert.id, excluding: excludedID).contains { calendar.isDate($0.start, inSameDayAs: day) }
+    }
+
+    // MARK: Availability (expert side)
+
+    /// The gym this expert works from, if any.
+    func gym(for expert: Expert) -> Gym? {
+        guard let gymID = expert.gymID else { return nil }
+        return gyms.first { $0.id == gymID }
+    }
+
+    /// Whether the expert can take a session at `start`. All of these must hold: the booking window,
+    /// the expert's own working hours for that weekday, the gym's opening hours when the expert works
+    /// from a gym, an hour the expert hasn't switched off, a slot the expert hasn't blocked, and no
+    /// other session with this expert overlapping it.
+    func isOpen(_ expert: Expert, at start: Date, minutes: Int = 60, excluding excludedID: Booking.ID? = nil) -> Bool {
+        let current = now()
+        guard start > current, isInsideWindow(start) else { return false }
+        let weekday = calendar.component(.weekday, from: start)
+        let startMinute = calendar.component(.hour, from: start) * 60 + calendar.component(.minute, from: start)
+        let endMinute = startMinute + minutes
+        guard let own = expert.workingHours[weekday], own.fits(startMinute: startMinute, endMinute: endMinute) else { return false }
+        if expert.gymID != nil {
+            // A coach assigned to a gym is never bookable when the gym is closed or can't be found.
+            guard let hours = gym(for: expert)?.openingHours[weekday],
+                  hours.fits(startMinute: startMinute, endMinute: endMinute) else { return false }
+        }
+        let hour = calendar.component(.hour, from: start)
+        guard !expert.busyHours.contains(hour), !expert.unavailableSlots.contains(start) else { return false }
+        let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .online, price: 0, note: "")
+        return !bookings.contains { $0.expertID == expert.id && $0.id != excludedID && $0.status != .declined && $0.overlaps(candidate) }
+    }
+
+    /// True when `start` is within the booking window (today up to `bookingWindowDays` days ahead).
+    private func isInsideWindow(_ start: Date) -> Bool {
+        let today = calendar.startOfDay(for: now())
+        guard let end = calendar.date(byAdding: .day, value: bookingWindowDays, to: today) else { return false }
+        return start >= today && start < end
     }
 
     // MARK: Expert side (14.4): booking requests and availability
@@ -265,6 +333,43 @@ final class ExpertStore {
         allExperts[index].busyHours = busy
     }
 
+    /// Sets the hours the expert works on one weekday (1 = Sunday … 7 = Saturday), or makes it a day
+    /// off with nil. Existing sessions stay, so the change only affects new bookings.
+    func setWorkingHours(_ range: HourRange?, weekday: Int, for expertID: Expert.ID) async throws {
+        guard (1...7).contains(weekday), let index = allExperts.firstIndex(where: { $0.id == expertID }) else { return }
+        if let range {
+            // Hours must sit on the bookable grid (8 AM to 9 PM) and open before they close.
+            let limit = Self.bookableHours.lowerBound...(Self.bookableHours.upperBound + 1)
+            guard limit.contains(range.open), limit.contains(range.close), range.open < range.close else { return }
+        }
+        var expert = allExperts[index]
+        expert.workingHours[weekday] = range
+        try await service.saveAvailability(of: expert)
+        allExperts[index] = expert
+    }
+
+    /// Blocks or unblocks one start time on one date, for example for an appointment. A time that
+    /// already has a session can't be changed until the session is cancelled.
+    func setSlotUnavailable(_ isUnavailable: Bool, at start: Date, for expertID: Expert.ID) async throws {
+        guard let index = allExperts.firstIndex(where: { $0.id == expertID }) else { return }
+        let hasSession = upcomingBookings(for: expertID).contains { $0.start == start }
+        guard !hasSession else { return }
+        var expert = allExperts[index]
+        if isUnavailable { expert.unavailableSlots.insert(start) } else { expert.unavailableSlots.remove(start) }
+        try await service.saveAvailability(of: expert)
+        allExperts[index] = expert
+    }
+
+    /// Changes a gym's opening hours for one weekday (nil closes it). Every coach at the gym is
+    /// bookable only inside the new hours from then on.
+    func setGymHours(_ range: HourRange?, weekday: Int, for gymID: Gym.ID) async throws {
+        guard (1...7).contains(weekday), let index = gyms.firstIndex(where: { $0.id == gymID }) else { return }
+        var gym = gyms[index]
+        gym.openingHours[weekday] = range
+        try await service.saveGym(gym)
+        gyms[index] = gym
+    }
+
     // MARK: Find an Expert (14.1)
 
     /// Experts of one kind that match the search text and every selected filter.
@@ -284,30 +389,30 @@ final class ExpertStore {
 
     // MARK: Book Session (14.3)
 
-    /// The next seven days, starting today, for the date strip.
+    /// The days a member can book, starting today, for the date strip.
     func bookableDays() -> [Date] {
         let today = calendar.startOfDay(for: now())
-        return (0..<Self.dayCount).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        return (0..<bookingWindowDays).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    /// Every bookable hour on `day` for this expert. A slot is unavailable when it is in the past,
-    /// the expert is busy at that hour, the member already has a session then (with any expert,
-    /// because nobody can attend two sessions at once), or the booking rules don't allow it
-    /// (two hours in a row per expert, two experts at a time).
+    /// Every bookable hour on `day` for this expert, with whether the expert is free (`isOpen`) and
+    /// which member rule, if any, stops the member from taking it.
     func timeSlots(for expert: Expert, on day: Date, excluding excludedID: Booking.ID? = nil) -> [TimeSlot] {
         let dayStart = calendar.startOfDay(for: day)
-        let current = now()
         return Self.bookableHours.compactMap { hour -> TimeSlot? in
             guard let start = calendar.date(byAdding: .hour, value: hour, to: dayStart) else { return nil }
-            let isBusy = expert.busyHours.contains(hour)
-                || bookings.contains { $0.start == start }
-            let isAllowed = restriction(for: expert, at: start, excluding: excludedID) == nil
-            return TimeSlot(start: start, isAvailable: start > current && !isBusy && isAllowed)
+            return TimeSlot(
+                start: start,
+                isOpen: isOpen(expert, at: start, excluding: excludedID),
+                restriction: restriction(for: expert, at: start, excluding: excludedID)
+            )
         }
     }
 
     /// Books one session. Throws if the booking rules don't allow it, the slot is no longer free,
-    /// or the session type isn't offered.
+    /// or the session type isn't offered. The rules are checked here, not only in the screen, and the
+    /// session is held in `bookings` before the service is called, so a second request that arrives
+    /// while this one is still saving is checked against it and can't create a duplicate or a clash.
     @discardableResult
     func book(
         _ expert: Expert,
@@ -315,10 +420,9 @@ final class ExpertStore {
         mode: CoachSession.Mode,
         note: String
     ) async throws -> Booking {
-        if let reason = restriction(for: expert, at: start) { throw reason }
         guard expert.modes.contains(mode) else { throw BookingError.modeNotOffered }
-        let slot = timeSlots(for: expert, on: start).first { $0.start == start }
-        guard let slot, slot.isAvailable else { throw BookingError.slotUnavailable }
+        guard isOpen(expert, at: start) else { throw BookingError.slotUnavailable }
+        if let reason = restriction(for: expert, at: start) { throw reason }
 
         let booking = Booking(
             expertID: expert.id,
@@ -328,14 +432,19 @@ final class ExpertStore {
             price: expert.pricePerSession,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines)
         )
-        try await service.book(booking)
         bookings.append(booking)
         bookings.sort { $0.start < $1.start }
+        do {
+            try await service.book(booking)
+        } catch {
+            bookings.removeAll { $0.id == booking.id }
+            throw error
+        }
         return booking
     }
 
-    /// Moves a session that hasn't started yet to another hour with the same expert. The booking
-    /// rules apply as if the old hour were already free, and the expert has to accept the new
+    /// Moves a session that hasn't started yet to another time with the same expert. The booking
+    /// rules apply as if the old time were already free, and the expert has to accept the new
     /// time, so the session becomes a request again.
     @discardableResult
     func reschedule(_ booking: Booking, to start: Date) async throws -> Booking {
@@ -343,25 +452,36 @@ final class ExpertStore {
               let expert = expert(id: booking.expertID) else { throw BookingError.slotUnavailable }
         guard booking.start > now() else { throw BookingError.alreadyStarted }
         guard start != booking.start else { throw BookingError.slotUnavailable }
+        guard isOpen(expert, at: start, excluding: booking.id) else { throw BookingError.slotUnavailable }
         if let reason = restriction(for: expert, at: start, excluding: booking.id) { throw reason }
-        let slot = timeSlots(for: expert, on: start, excluding: booking.id).first { $0.start == start }
-        guard let slot, slot.isAvailable else { throw BookingError.slotUnavailable }
 
         var moved = booking
         moved.id = UUID()
         moved.start = start
         moved.status = .requested
-        try await service.book(moved)
+        // Hold the new time straight away (see `book`), and put the old one back if saving fails.
+        bookings[index] = moved
+        bookings.sort { $0.start < $1.start }
+        func restore() {
+            bookings.removeAll { $0.id == moved.id }
+            bookings.append(booking)
+            bookings.sort { $0.start < $1.start }
+        }
+        do {
+            try await service.book(moved)
+        } catch {
+            restore()
+            throw error
+        }
         do {
             try await service.cancel(booking.id)
             await reminders.cancel(booking.id)
         } catch {
             // Keep the member's original session if the old one could not be released.
             try? await service.cancel(moved.id)
+            restore()
             throw error
         }
-        bookings[index] = moved
-        bookings.sort { $0.start < $1.start }
         return moved
     }
 
