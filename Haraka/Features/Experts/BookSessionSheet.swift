@@ -29,27 +29,33 @@ struct BookSessionSheet: View {
         _day = State(initialValue: firstDay)
     }
 
+    /// Only times the expert can really take are shown. A time the member's own rules rule out
+    /// (for example it overlaps another session) is shown greyed out.
     private var slots: [TimeSlot] {
-        store.timeSlots(for: expert, on: day, excluding: rescheduling?.id)
+        store.timeSlots(for: expert, on: day, excluding: rescheduling?.id).filter { $0.isOpen && $0.start != rescheduling?.start }
     }
 
     private var canConfirm: Bool {
         start != nil && !isSaving && !isBooked && !isAtLimit
     }
 
-    /// Why this expert can't be booked at all right now (two hours already booked with them, or two
-    /// other experts already booked). Once this booking is saved the rules may start to apply, but then
-    /// the button is showing "Booked", so it doesn't count.
+    /// Why this expert can't be booked at all right now (two upcoming sessions with them already).
+    /// Once this booking is saved the rule may start to apply, but then the button is showing "Booked",
+    /// so it doesn't count.
     private var blockReason: BookingError? {
         isBooked ? nil : store.blockingReason(for: expert, excluding: rescheduling?.id)
     }
 
     private var isAtLimit: Bool { blockReason != nil }
 
-    /// The one session the member already has with this expert, when a second hour can still be added.
-    private var firstSession: Booking? {
-        guard !isBooked, !isAtLimit else { return nil }
-        return store.upcomingBookings(for: expert.id, excluding: rescheduling?.id).first
+    /// True when the member already has a session with this expert on the chosen day.
+    private var hasSessionThatDay: Bool {
+        !isBooked && !isAtLimit && store.hasSession(with: expert, on: day, excluding: rescheduling?.id)
+    }
+
+    /// True when some open time is greyed out because it overlaps another of the member's sessions.
+    private var hasOverlappingTimes: Bool {
+        !isBooked && slots.contains { $0.restriction == .memberConflict }
     }
 
     var body: some View {
@@ -65,9 +71,11 @@ struct BookSessionSheet: View {
                         noteField
                     }
                     if isAtLimit {
-                        limitNote
-                    } else if let firstSession {
-                        backToBackNote(firstSession)
+                        note(limitText, id: "book.limit")
+                    } else if hasSessionThatDay {
+                        note(Text("You already have a booking with \(expert.name) that day. Choose another day."), id: "book.dayLimit")
+                    } else if hasOverlappingTimes {
+                        note(Text("Greyed-out times overlap another of your sessions."), id: "book.overlap")
                     }
                     summary
                 }
@@ -106,11 +114,11 @@ struct BookSessionSheet: View {
                 case .modeNotOffered:
                     Text("This expert doesn't offer that session type.")
                 case .expertLimitReached:
-                    Text("You already have \(ExpertStore.maxSessionsPerExpert) sessions with \(expert.name). Cancel one to book another.")
-                case .tooManyExperts:
-                    Text("You already have sessions with \(ExpertStore.maxExperts) other experts. Cancel one to book \(expert.name).")
-                case .notBackToBack:
-                    Text("A second session with \(expert.name) must be the hour right before or after the first.")
+                    limitText
+                case .dailyLimitReached:
+                    Text("You already have a booking with \(expert.name) that day. Choose another day.")
+                case .memberConflict:
+                    Text("You already have a session at that time. Choose another time.")
                 default:
                     Text("This time is no longer available. Please choose another.")
                 }
@@ -147,8 +155,16 @@ struct BookSessionSheet: View {
         .accessibilityIdentifier("book.days")
     }
 
-    /// Hourly slots. Busy or past hours are dashed and cannot be chosen.
+    /// Hourly slots the expert has open. Times that break one of the member's booking rules are dashed and cannot be chosen.
+    @ViewBuilder
     private var timeGrid: some View {
+        if slots.isEmpty {
+            Text("\(expert.name) has no times open on this day. Try another day.")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("book.noSlots")
+        }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Spacing.small)], spacing: Spacing.small) {
             ForEach(slots) { slot in
                 slotButton(slot)
@@ -202,32 +218,17 @@ struct BookSessionSheet: View {
         }
     }
 
-    /// Explains why Confirm is unavailable before the member tries it.
-    private var limitNote: some View {
-        HStack(alignment: .top, spacing: Spacing.small) {
-            Image(symbol: .schedule)
-                .foregroundStyle(.igniteStrong)
-                .accessibilityHidden(true)
-            Text(blockReason == .expertLimitReached
-                ? "You already have \(ExpertStore.maxSessionsPerExpert) sessions with \(expert.name), the most for one expert. Cancel one in Find an Expert to book another."
-                : "You already have sessions with \(ExpertStore.maxExperts) other experts, the most at once. Cancel one in Find an Expert to book \(expert.name).")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(Spacing.cardPadding)
-        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("book.limit")
+    private var limitText: Text {
+        Text("You have the maximum of \(ExpertStore.maxUpcomingPerExpert) upcoming sessions with \(expert.name). Once one is done or cancelled you can book another.")
     }
 
-    /// Explains why only the hours next to the first session can be chosen.
-    private func backToBackNote(_ first: Booking) -> some View {
+    /// A short explanation shown before the member taps Confirm, in the same tinted box everywhere.
+    private func note(_ text: Text, id: String) -> some View {
         HStack(alignment: .top, spacing: Spacing.small) {
             Image(symbol: .schedule)
                 .foregroundStyle(.igniteStrong)
                 .accessibilityHidden(true)
-            Text("You can book \(ExpertStore.maxSessionsPerExpert) hours in a row. Your second hour with \(expert.name) must be right before or after \(first.start.formatted(date: .abbreviated, time: .shortened)).")
+            text
                 .font(.haraka.subheadline)
                 .foregroundStyle(.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,7 +236,7 @@ struct BookSessionSheet: View {
         .padding(Spacing.cardPadding)
         .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("book.backToBack")
+        .accessibilityIdentifier(id)
     }
 
     private var summary: some View {
@@ -250,7 +251,7 @@ struct BookSessionSheet: View {
                 } else {
                     Text("Choose a time to see the summary.")
                 }
-                Text(verbatim: "Total: \(expert.pricePerSession) BD")
+                Text(expert.pricePerSession == 0 ? "Total: Free" : "Total: \(expert.pricePerSession) BD")
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
             }
