@@ -7,6 +7,7 @@ rules_version = '2';
 //   - `users`: nobody can make themselves an admin or approve themselves.
 //   - workouts, joined activities and live positions: only the member they belong to writes them.
 //   - live messages: a member can only write as themselves.
+//   - `reports`: only an admin reads them.
 // Community, challenges and chat only check that someone is signed in. Community and challenges
 // still use a phone id instead of the account id, so stricter rules would lock them out.
 service cloud.firestore {
@@ -29,8 +30,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn();
       allow create: if isOwner(uid)
-        && request.resource.data.role in ['member', 'coach', 'advisor']
-        && request.resource.data.get('verification', 'pending') == 'pending';
+        && (request.resource.data.role == 'member' && !('verification' in request.resource.data)
+          || request.resource.data.role in ['coach', 'advisor'] && request.resource.data.verification == 'pending');
       allow update: if isAdmin()
         || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'verification']));
       allow delete: if isOwner(uid) || isAdmin();
@@ -71,11 +72,16 @@ service cloud.firestore {
       }
     }
 
-    // Features 11, 12 and 15, and the connection check.
+    // Feature 15. Members send reports; only an admin reads and handles them.
+    match /reports/{reportID} {
+      allow create: if signedIn();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Features 11 and 12, and the connection check.
     match /communityPosts/{document=**} { allow read, write: if signedIn(); }
     match /communityGroups/{document=**} { allow read, write: if signedIn(); }
     match /chats/{document=**} { allow read, write: if signedIn(); }
-    match /reports/{document=**} { allow read, write: if signedIn(); }
     match /_health/{document=**} { allow read, write: if signedIn(); }
   }
 }
