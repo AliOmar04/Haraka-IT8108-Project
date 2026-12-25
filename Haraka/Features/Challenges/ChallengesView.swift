@@ -15,6 +15,13 @@ struct ChallengesView: View {
     @State private var declining: Challenge?
     @State private var errorMessage: LocalizedStringResource?
 
+    /// Scores the saved workouts. An empty history that hasn't loaded, or couldn't, must not
+    /// overwrite the scores with zeros.
+    private func recordWorkouts() async {
+        guard workoutStore.hasLoaded, !workoutStore.didFailToLoadHistory else { return }
+        await store.recordActivity(workoutStore.history)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.cardGap) {
             if !store.hasLoaded {
@@ -37,17 +44,15 @@ struct ChallengesView: View {
         .task {
             if !store.hasLoaded { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
-            await store.recordActivity(workoutStore.history)
+            await recordWorkouts()
         }
         .onChange(of: workoutStore.history.count) {
-            Task { await store.recordActivity(workoutStore.history) }
+            Task { await recordWorkouts() }
         }
         // A challenge just created or accepted counts workouts already saved today.
         // Recording the same scores again changes nothing, so this doesn't loop.
         .onChange(of: store.challenges) {
-            // An empty history that simply hasn't loaded yet must not overwrite scores.
-            guard workoutStore.hasLoaded else { return }
-            Task { await store.recordActivity(workoutStore.history) }
+            Task { await recordWorkouts() }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -158,7 +158,7 @@ struct GroupPageView: View {
     // MARK: Header
 
     private func cover(for group: CommunityGroup) -> some View {
-        // Stand-in for the group's cover photo until media storage (Cloudinary) is connected.
+        // Stand-in for the group's cover photo until groups can have one.
         RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
             .fill(Color.igniteTint)
             .frame(height: 150)

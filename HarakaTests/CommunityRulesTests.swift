@@ -109,6 +109,7 @@ struct SampleGroupRuleTests {
     }
 }
 
+@MainActor
 struct PostVisibilityTests {
 
     @Test func everyonePostsAreVisibleToAll() {
@@ -124,6 +125,25 @@ struct PostVisibilityTests {
         #expect(!SampleCommunity.isVisible(other, to: "myAccountID"))
         #expect(SampleCommunity.isVisible(mine, to: "myAccountID"))
         #expect(SampleCommunity.isVisible(sample, to: "myAccountID"))
+    }
+
+    @Test func aWorkoutSharedUnderAPhoneIDMovesToTheAccount() throws {
+        var saved = Fixture.post("workout-1", by: "device-1", audience: .friends)
+        saved.likeCount = 3
+        let mine = Fixture.post("workout-1", by: "myAccountID", audience: .friends)
+
+        let moved = try #require(SampleCommunity.handedOver(saved, to: mine))
+
+        #expect(moved.authorID == "myAccountID")
+        #expect(moved.authorName == "myAccountID")
+        #expect(moved.likeCount == 3, "Its likes stay")
+        #expect(SampleCommunity.handedOver(moved, to: mine) == nil, "It only moves once")
+    }
+
+    @Test func aPostOfAnotherAccountIsNeverTakenOver() {
+        let theirs = Fixture.post("workout-1", by: "someoneElse", audience: .friends)
+
+        #expect(SampleCommunity.handedOver(theirs, to: Fixture.post("workout-1", by: "myAccountID")) == nil)
     }
 
     @Test func friendsPostsSavedWithAPhoneIDStayHidden() {
@@ -142,6 +162,7 @@ struct PostVisibilityTests {
     }
 }
 
+@MainActor
 struct PostPhotoTests {
 
     /// Remembers what it was asked to upload, and can fail on one of the photos.

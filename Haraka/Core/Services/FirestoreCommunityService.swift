@@ -169,7 +169,12 @@ final class FirestoreCommunityService: CommunityService {
                     }
                     let snapshot = try transaction.getDocument(reference)
                     if snapshot.exists, let existing = try? snapshot.data(as: CommunityPost.self) {
-                        return existing
+                        // Shared before posts belonged to accounts: it becomes this account's post.
+                        guard let updated = SampleCommunity.handedOver(existing, to: post) else { return existing }
+                        transaction.updateData(
+                            ["authorID": updated.authorID, "authorName": updated.authorName], forDocument: reference
+                        )
+                        return updated
                     }
                     transaction.setData(fields, forDocument: reference)
                     return post
@@ -319,7 +324,7 @@ final class FirestoreCommunityService: CommunityService {
     // MARK: Helpers
 
     /// How long a post's photos (four at most) may take to upload, longer than a database call.
-    private static let photoTimeout: Duration = .seconds(90)
+    private static let photoTimeout: Duration = .seconds(60)
     /// How "the document doesn't exist" travels out of a Firestore transaction.
     private static let errorDomain = "Haraka.Community"
     private static let notFoundCode = 1

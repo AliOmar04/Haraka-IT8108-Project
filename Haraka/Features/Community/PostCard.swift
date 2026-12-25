@@ -394,21 +394,20 @@ struct PostPhotos: View {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
+                            .accessibilityLabel("Photo from \(author)")
                     }
                 case .online(let url):
-                    OnlinePhoto(url: url)
+                    OnlinePhoto(url: url, author: author)
                 }
             }
             .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Photo from \(author)")
-            .accessibilityAddTraits(.isImage)
     }
 }
 
-/// A photo loaded from its address, with a spinner while it loads and an icon if it can't.
+/// A photo loaded from its address, with a spinner while it loads and "Try Again" if it can't.
 private struct OnlinePhoto: View {
     let url: URL
+    let author: String
 
     /// Scrolling fast can cancel a download, so a failed one is tried again a couple of times.
     private static let maxAttempts = 3
@@ -421,11 +420,13 @@ private struct OnlinePhoto: View {
                 image
                     .resizable()
                     .scaledToFill()
+                    .accessibilityLabel("Photo from \(author)")
             case .failure:
                 placeholder {
-                    Image(symbol: .photo)
-                        .font(.title2)
-                        .foregroundStyle(.textSecondary)
+                    Button("Try Again") { attempt += 1 }
+                        .font(.haraka.subheadline.weight(.semibold))
+                        .foregroundStyle(.textLink)
+                        .frame(minHeight: Size.minTouchTarget)
                 }
                 .task {
                     guard attempt < Self.maxAttempts else { return }
