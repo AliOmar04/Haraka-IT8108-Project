@@ -35,28 +35,39 @@ import SwiftUI
 
         // UI tests start the app with `-sampleData`, so they use the in-memory sample services and
         // don't depend on the internet or on what is saved in the database.
-        if !FirebaseSetup.usesSampleData {
+        if FirebaseSetup.usesSampleData {
+            // The failure cases can be shown without a real phone: `-locationOff` acts as if location
+            // was refused, and `-liveSessionOffline` as if the group can't be reached.
+            _groupActivityStore = State(initialValue: GroupActivityStore(
+                liveService: MockLiveSessionService(isOffline: CommandLine.arguments.contains("-liveSessionOffline")),
+                positionSource: CommandLine.arguments.contains("-locationOff")
+                    ? DeniedPositionSource() : SimulatedPositionSource.sample
+            ))
+        } else {
             // Real accounts (Feature 1): Firebase Authentication and the `users` collection.
             let appState = AppState(session: FirebaseSessionService())
             _appState = State(initialValue: appState)
+            // The signed-in account's id. The Debug role picker signs in as a "mock-" sample user that
+            // every phone shares, so it falls back to this phone's own id and two phones stay two people.
+            let accountID = {
+                let id = appState.currentUser?.id ?? ""
+                return id.isEmpty || id.hasPrefix("mock-") ? DeviceMemberID.current() : id
+            }
             // Chats belong to the signed-in account, so two phones signed in as different people
             // can talk to each other. Until someone is signed in the chat has no member.
             _chatStore = State(initialValue: ChatStore(
                 service: FirestoreChatService(
-                    // The Debug role picker signs in as a "mock-" sample user that every phone shares,
-                    // so it falls back to this phone's own id and two phones stay two people.
-                    memberID: {
-                        let id = appState.currentUser?.id ?? ""
-                        return id.isEmpty || id.hasPrefix("mock-") ? DeviceMemberID.current() : id
-                    },
+                    memberID: accountID,
                     memberName: { appState.currentUser?.name ?? "Member" }
                 )
             ))
-            // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
+            // Finished workouts, joined activities and live sessions belong to the signed-in account,
+            // so they follow the member to another phone.
+            _workoutStore = State(initialValue: WorkoutStore(service: FirestoreWorkoutService(memberID: accountID)))
             _groupActivityStore = State(initialValue: GroupActivityStore(
-                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() }),
+                service: FirestoreGroupActivityService(memberID: accountID),
                 // The live session shares positions through the database, and uses the phone's GPS.
-                liveService: FirestoreLiveSessionService(memberID: { DeviceMemberID.current() }),
+                liveService: FirestoreLiveSessionService(memberID: accountID),
                 positionSource: GPSPositionSource()
             ))
             // The feed and the groups are shared by every phone.
@@ -85,6 +96,13 @@ import SwiftUI
                 .environment(accountSettingsStore)
                 .environment(notificationStore)
                 .environment(wellnessStore)
+                .onChange(of: appState.currentUser?.id) { _, id in
+                    // Signed out: the next account must not see this member's workouts and joins.
+                    if id == nil {
+                        workoutStore.reset()
+                        groupActivityStore.reset()
+                    }
+                }
         }
     }
 }
