@@ -125,8 +125,8 @@ struct PostCard: View {
 
     @ViewBuilder
     private var media: some View {
-        if !post.photos.isEmpty {
-            PostPhotos(photos: post.photos, author: post.authorName)
+        if !post.allPhotos.isEmpty {
+            PostPhotos(photos: post.allPhotos, author: post.authorName)
         }
     }
 
@@ -359,7 +359,7 @@ private struct ContentUnavailable: View {
 /// The shape stays the same at any card width, so on an iPad the photos grow with their card
 /// instead of being stretched or left small. Each photo is cropped to fill its frame.
 struct PostPhotos: View {
-    let photos: [Data]
+    let photos: [PostPhoto]
     let author: String
 
     var body: some View {
@@ -381,21 +381,69 @@ struct PostPhotos: View {
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
-    private func photo(_ data: Data, ratio: CGFloat) -> some View {
-        if let image = UIImage(data: data) {
-            // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
-            // wide photo can't change the size of the card.
-            Color.clear
-                .aspectRatio(ratio, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .overlay {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
+    private func photo(_ photo: PostPhoto, ratio: CGFloat) -> some View {
+        // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
+        // wide photo can't change the size of the card, and the card doesn't jump when it loads.
+        Color.clear
+            .aspectRatio(ratio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                switch photo {
+                case .stored(let data):
+                    if let image = UIImage(data: data) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                case .online(let url):
+                    OnlinePhoto(url: url)
                 }
-                .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
-                .accessibilityLabel("Photo from \(author)")
+            }
+            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Photo from \(author)")
+            .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// A photo loaded from its address, with a spinner while it loads and an icon if it can't.
+private struct OnlinePhoto: View {
+    let url: URL
+
+    /// Scrolling fast can cancel a download, so a failed one is tried again a couple of times.
+    private static let maxAttempts = 3
+    @State private var attempt = 1
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            switch phase {
+            case .success(let image):
+                image
+                    .resizable()
+                    .scaledToFill()
+            case .failure:
+                placeholder {
+                    Image(symbol: .photo)
+                        .font(.title2)
+                        .foregroundStyle(.textSecondary)
+                }
+                .task {
+                    guard attempt < Self.maxAttempts else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { attempt += 1 }
+                }
+            default:
+                placeholder { ProgressView() }
+            }
+        }
+        // A new identity makes AsyncImage load again.
+        .id(attempt)
+    }
+
+    private func placeholder(@ViewBuilder _ content: () -> some View) -> some View {
+        ZStack {
+            Color.border
+            content()
         }
     }
 }

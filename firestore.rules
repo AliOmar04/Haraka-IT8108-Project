@@ -8,8 +8,8 @@ rules_version = '2';
 //   - workouts, joined activities and live positions: only the member they belong to writes them.
 //   - live messages: a member can only write as themselves.
 //   - `reports`: only an admin reads them.
-// Community, challenges and chat only check that someone is signed in. Community and challenges
-// still use a phone id instead of the account id, so stricter rules would lock them out.
+// Community, challenges and chat only check that someone is signed in. All three use the account id
+// now, so stricter rules are possible (posts and challenges saved earlier have a phone id).
 service cloud.firestore {
   match /databases/{database}/documents {
 

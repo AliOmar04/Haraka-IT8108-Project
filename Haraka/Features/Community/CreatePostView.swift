@@ -277,15 +277,22 @@ struct CreatePostView: View {
         }
     }
 
-    /// Adds the picked photos, shrunk so a post with a few photos fits in one database document.
+    /// The longest side of an uploaded photo, in pixels: sharp on an iPad and still quick to send.
+    private static let maxPhotoSide: CGFloat = 1_600
+
+    /// Adds the picked photos, shrunk so they upload quickly. Saving them again as JPEG also leaves
+    /// out where and when they were taken.
     private func loadPhotos() async {
         let items = photoItems
         photoItems = []
         for item in items where draft.photos.count < Self.maxPhotos {
             guard let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data),
-                  let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 640, height: 640)),
-                  let jpeg = small.jpegData(compressionQuality: 0.6) else { continue }
+                  let image = UIImage(data: data) else { continue }
+            // A photo that is already small keeps its size.
+            let scale = min(1, Self.maxPhotoSide / max(image.size.width, image.size.height, 1))
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            guard let small = await image.byPreparingThumbnail(ofSize: size),
+                  let jpeg = small.jpegData(compressionQuality: 0.75) else { continue }
             draft.photos.append(jpeg)
         }
     }

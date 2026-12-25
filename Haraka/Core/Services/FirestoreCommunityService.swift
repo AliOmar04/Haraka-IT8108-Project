@@ -14,42 +14,48 @@ import Foundation
 ///   `.../deletedPosts/{postID}`: what this member did, so "Liked", "Joined" and "Going" survive
 ///   closing the app, a reported post stays hidden, and a deleted workout post isn't made again.
 ///
-/// `memberID` is this phone's member id (`DeviceMemberID`) until real sign-in (Feature 1) exists,
-/// and then the Firebase user id. Nothing else in this file has to change.
+/// `memberID` and `memberName` are the signed-in account's (its Firebase user id and name).
 ///
-/// Until there are real friends, "Friends" posts of other phones are not shown (see
-/// `SampleCommunity.isVisible`). Photos are stored inside the post, so they are kept small; media
-/// storage (Cloudinary) replaces that.
+/// Until there are real friends, "Friends" posts of other members are not shown (see
+/// `SampleCommunity.isVisible`). Photos are uploaded to Cloudinary first and the post keeps their
+/// addresses. Deleting a post doesn't delete its photos there: that needs a secret key, which an app
+/// must not hold.
 final class FirestoreCommunityService: CommunityService {
 
     private let database: Firestore
     private let memberIDProvider: () -> String
+    private let memberNameProvider: () -> String
+    private let media: any MediaUploadService
     private let now: () -> Date
     private let calendar: Calendar
     private let timeout: Duration
 
     /// - Parameters:
     ///   - memberID: the member's id, read each time it is needed (it changes on sign-in).
+    ///   - memberName: the member's name, shown on their posts and comments.
+    ///   - media: where a post's photos are uploaded.
     ///   - now: the current date (injectable for tests).
     ///   - timeout: how long to wait for the database before giving up (e.g. no internet).
     init(
         database: Firestore = .firestore(),
         memberID: @escaping () -> String,
+        memberName: @escaping () -> String,
+        media: any MediaUploadService = MediaUploads.makeService(),
         now: @escaping () -> Date = { .now },
         calendar: Calendar = .current,
         timeout: Duration = .seconds(10)
     ) {
         self.database = database
         self.memberIDProvider = memberID
+        self.memberNameProvider = memberName
+        self.media = media
         self.now = now
         self.calendar = calendar
         self.timeout = timeout
     }
 
     var memberID: String { memberIDProvider() }
-
-    /// The same sample member as `MockCommunityService`, so "You" matches the rest of the app.
-    var memberName: String { MockSessionService.sampleUser(for: .member).name }
+    var memberName: String { memberNameProvider() }
 
     // MARK: Collections
 
@@ -111,9 +117,8 @@ final class FirestoreCommunityService: CommunityService {
 
     func publish(_ draft: PostDraft) async throws -> CommunityPost {
         guard draft.isValid else { throw CommunityError.invalidDraft }
-        guard draft.photos.reduce(0, { $0 + $1.count }) <= Self.maxPhotoBytes else {
-            throw CommunityError.photosTooLarge
-        }
+        // Read before the upload, which takes a while: the post belongs to whoever tapped Post.
+        let author = GroupMember(id: memberID, name: memberName)
 
         let group = try await withDeadline(timeout) { [self] in
             guard draft.audience == .group else { return nil as CommunityGroup? }
@@ -124,16 +129,20 @@ final class FirestoreCommunityService: CommunityService {
             return group
         }
 
+        let photoURLs = try await withDeadline(Self.photoTimeout) { [media] in
+            try await PostPhotoUploads.upload(draft.photos, with: media)
+        }
+
         let post = CommunityPost(
             id: UUID().uuidString,
-            authorID: memberID,
-            authorName: memberName,
+            authorID: author.id,
+            authorName: author.name,
             groupID: group?.id,
             groupName: group?.name,
             createdAt: now(),
             text: draft.trimmedText,
             attachment: draft.attachment,
-            photos: draft.photos,
+            photoURLs: photoURLs,
             likeCount: 0,
             audience: draft.audience
         )
@@ -309,9 +318,8 @@ final class FirestoreCommunityService: CommunityService {
 
     // MARK: Helpers
 
-    /// Largest total size of a post's photos. A Firestore document holds 1 MiB, and the rest of the
-    /// post needs room too.
-    private static let maxPhotoBytes = 700_000
+    /// How long a post's photos (four at most) may take to upload, longer than a database call.
+    private static let photoTimeout: Duration = .seconds(90)
     /// How "the document doesn't exist" travels out of a Firestore transaction.
     private static let errorDomain = "Haraka.Community"
     private static let notFoundCode = 1

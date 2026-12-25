@@ -115,10 +115,19 @@ struct PostVisibilityTests {
         #expect(SampleCommunity.isVisible(Fixture.post("p", by: "device-2", audience: .everyone), to: "device-1"))
     }
 
-    @Test func friendsPostsOfOtherPhonesAreHiddenButOwnAndSampleOnesShow() {
-        #expect(!SampleCommunity.isVisible(Fixture.post("p", by: "device-2", audience: .friends), to: "device-1"))
-        #expect(SampleCommunity.isVisible(Fixture.post("p", by: "device-1", audience: .friends), to: "device-1"))
-        #expect(SampleCommunity.isVisible(Fixture.post("p", by: "ahmed", audience: .friends), to: "device-1"))
+    @Test func friendsPostsOfOtherAccountsAreHiddenButOwnAndSampleOnesShow() throws {
+        // Real accounts have a Firebase user id, which looks like any other text.
+        let other = Fixture.post("p", by: "Yt3kQ9uidOfSomeoneElse", audience: .friends)
+        let mine = Fixture.post("p", by: "myAccountID", audience: .friends)
+        let sample = try #require(SampleCommunity.posts(around: Fixture.now).first { $0.audience == .friends })
+
+        #expect(!SampleCommunity.isVisible(other, to: "myAccountID"))
+        #expect(SampleCommunity.isVisible(mine, to: "myAccountID"))
+        #expect(SampleCommunity.isVisible(sample, to: "myAccountID"))
+    }
+
+    @Test func friendsPostsSavedWithAPhoneIDStayHidden() {
+        #expect(!SampleCommunity.isVisible(Fixture.post("p", by: "device-2", audience: .friends), to: "myAccountID"))
     }
 
     @Test func groupPostsAreLeftToTheGroupMembershipCheck() {
@@ -130,5 +139,75 @@ struct PostVisibilityTests {
         let defaults = UserDefaults(suiteName: "CommunityRulesTests-\(UUID().uuidString)") ?? .standard
 
         #expect(DeviceMemberID.current(defaults: defaults).hasPrefix(DeviceMemberID.prefix))
+    }
+}
+
+struct PostPhotoTests {
+
+    /// Remembers what it was asked to upload, and can fail on one of the photos.
+    private actor RecordingUploads: MediaUploadService {
+        private(set) var sent: [Data] = []
+        private let failsOn: Data?
+
+        init(failsOn: Data? = nil) { self.failsOn = failsOn }
+
+        func upload(_ data: Data, kind: MediaKind, filename: String) async throws -> UploadedMedia {
+            if data == failsOn { throw MediaUploadError.rejected("no") }
+            sent.append(data)
+            let url = URL(string: "https://example.com/\(sent.count)/\(filename)") ?? URL(filePath: "/")
+            return UploadedMedia(publicID: filename, url: url, kind: kind, bytes: data.count)
+        }
+    }
+
+    private let photos = [Data([1]), Data([2]), Data([3])]
+
+    @Test func photosAreUploadedInOrder() async throws {
+        let uploads = RecordingUploads()
+
+        let addresses = try await PostPhotoUploads.upload(photos, with: uploads)
+
+        #expect(await uploads.sent == photos)
+        #expect(addresses.map(\.absoluteString) == [
+            "https://example.com/1/post-photo-1.jpg",
+            "https://example.com/2/post-photo-2.jpg",
+            "https://example.com/3/post-photo-3.jpg",
+        ])
+    }
+
+    @Test func aPostWithoutPhotosUploadsNothing() async throws {
+        let uploads = RecordingUploads()
+
+        #expect(try await PostPhotoUploads.upload([], with: uploads).isEmpty)
+        #expect(await uploads.sent.isEmpty)
+    }
+
+    @Test func oneFailedPhotoFailsThePost() async {
+        let uploads = RecordingUploads(failsOn: photos[1])
+
+        await #expect(throws: MediaUploadError.rejected("no")) {
+            try await PostPhotoUploads.upload(photos, with: uploads)
+        }
+    }
+
+    @Test func aPostSavedBeforePhotosWentOnlineStillLoads() throws {
+        var old = Fixture.post("old")
+        old.photos = [Data([7])]
+        let json = try JSONEncoder().encode(old)
+        // `nil` isn't written, so this is exactly what an older version of the app saved.
+        #expect(!String(decoding: json, as: UTF8.self).contains("photoURLs"))
+
+        let loaded = try JSONDecoder().decode(CommunityPost.self, from: json)
+
+        #expect(loaded.allPhotos == [.stored(Data([7]))])
+    }
+
+    @Test func onlinePhotosSurviveSavingAndLoading() throws {
+        let url = try #require(URL(string: "https://res.cloudinary.com/k1nv5uaw/image/upload/haraka/run.jpg"))
+        var post = Fixture.post("new")
+        post.photoURLs = [url]
+
+        let loaded = try JSONDecoder().decode(CommunityPost.self, from: JSONEncoder().encode(post))
+
+        #expect(loaded.allPhotos == [.online(url)])
     }
 }

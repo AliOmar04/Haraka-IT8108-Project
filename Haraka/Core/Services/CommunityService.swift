@@ -34,6 +34,4 @@ enum CommunityError: Error, Equatable {
     case notFound
     case invalidDraft
     case emptyComment
-    /// The photos are too big to store with the post (until media storage is connected).
-    case photosTooLarge
 }

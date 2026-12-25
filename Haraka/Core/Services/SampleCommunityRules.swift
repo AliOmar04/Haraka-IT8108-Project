@@ -58,10 +58,10 @@ extension SampleCommunity {
             .map(\.id)
     }
 
-    /// Whether a post may be shown to a member. Friends-only posts of other real phones stay hidden
-    /// until there are real friends (sign-in, Feature 1); sample members count as the member's friends.
+    /// Whether a post may be shown to a member. Friends-only posts of other real members stay hidden
+    /// until the app has a friend list; the sample posts count as posts by the member's friends.
     static func isVisible(_ post: CommunityPost, to memberID: String) -> Bool {
         guard post.audience == .friends else { return true }
-        return post.authorID == memberID || !post.authorID.hasPrefix(DeviceMemberID.prefix)
+        return post.authorID == memberID || samplePostIDs.contains(post.id)
     }
 }

@@ -59,12 +59,13 @@ import SwiftUI
                 let id = appState.currentUser?.id ?? ""
                 return id.isEmpty || id.hasPrefix("mock-") ? DeviceMemberID.current() : id
             }
+            let accountName = { appState.currentUser?.name ?? "Member" }
             // Chats belong to the signed-in account, so two phones signed in as different people
             // can talk to each other. Until someone is signed in the chat has no member.
             _chatStore = State(initialValue: ChatStore(
                 service: FirestoreChatService(
                     memberID: accountID,
-                    memberName: { appState.currentUser?.name ?? "Member" }
+                    memberName: accountName
                 )
             ))
             // Finished workouts, joined activities and live sessions belong to the signed-in account,
@@ -76,13 +77,14 @@ import SwiftUI
                 liveService: FirestoreLiveSessionService(memberID: accountID),
                 positionSource: GPSPositionSource()
             ))
-            // The feed and the groups are shared by every phone.
+            // The feed and the groups are shared by everyone. Posts, likes, joined groups and challenges
+            // belong to the signed-in account, so two people using one phone stay two people.
             makeCommunityStore = {
-                CommunityStore(service: FirestoreCommunityService(memberID: { DeviceMemberID.current() }))
+                CommunityStore(service: FirestoreCommunityService(memberID: accountID, memberName: accountName))
             }
-            // Challenges are saved per phone for now, with the sample friends.
+            // The friends in a challenge are still the sample friends.
             makeChallengeStore = {
-                ChallengeStore(service: FirestoreChallengeService(memberID: { DeviceMemberID.current() }))
+                ChallengeStore(service: FirestoreChallengeService(memberID: accountID, memberName: accountName))
             }
         }
         _communityStore = State(initialValue: makeCommunityStore())
