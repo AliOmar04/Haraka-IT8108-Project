@@ -90,6 +90,8 @@ import SwiftUI
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
             }
+            // Reports members send, and suspensions and bans, are in Firestore.
+            _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))
         }
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
