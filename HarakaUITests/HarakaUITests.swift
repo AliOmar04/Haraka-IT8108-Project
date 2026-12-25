@@ -1310,6 +1310,51 @@ final class HarakaUITests: XCTestCase {
         waitForExpectations(timeout: 5)
     }
 
+    @MainActor
+    func testAdvisorAssignsAndUnassignsMealPlan() {
+        signIn(as: "advisor")
+        element("tab.advisor.mealPlans").tap()
+        element("New Meal Plan").tap()
+        let name = app.textFields["advisor.plan.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Training Meals")
+        app.swipeUp()
+        element("Add to Day").tap()
+
+        let client = element("advisor.plan.client")
+        if !client.isHittable { app.swipeUp() }
+        client.tap()
+        element("Naser").tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Naser"].waitForExistence(timeout: 5))
+
+        element("tab.advisor.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        app.swipeUp()
+        element("Advisor Updates").tap()
+        // Section headers can be shown in capitals, so match the day header without caring about case.
+        let dayHeader = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Training Meals · Day 1")).firstMatch
+        XCTAssertTrue(dayHeader.waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "advisor")
+        element("tab.advisor.mealPlans").tap()
+        element("Training Meals").tap()
+        app.swipeUp()
+        element("Unassign Plan").tap()
+        XCTAssertTrue(app.staticTexts["Draft"].waitForExistence(timeout: 5))
+
+        element("Training Meals").tap()
+        app.swipeUp()
+        element("Delete Plan").tap()
+        element("advisor.plan.confirmDelete").tap()
+        XCTAssertTrue(app.staticTexts["No saved plans"].waitForExistence(timeout: 5))
+    }
+
     // MARK: - Helpers
 
     @MainActor
