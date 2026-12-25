@@ -306,6 +306,48 @@ struct WorkoutStoreTests {
         #expect(!store.hasLoaded, "The next account loads its own")
     }
 
+    @Test func aHistoryThatArrivesAfterSigningOutIsThrownAway() async {
+        let service = SlowHistoryService()
+        let store = WorkoutStore(service: service)
+        // The member signs out while the database is still answering.
+        service.whileLoading = { store.reset() }
+
+        await store.load()
+
+        #expect(store.history.isEmpty, "The next account must not get these workouts")
+        #expect(!store.hasLoaded, "The next account loads its own")
+
+        service.whileLoading = {}
+        await store.load()
+        #expect(!store.history.isEmpty)
+        #expect(store.hasLoaded)
+    }
+
+    @Test func aWorkoutSavedWhileSigningOutStaysOutOfTheNextHistory() async throws {
+        let service = SlowHistoryService()
+        let store = WorkoutStore(service: service)
+        service.whileSaving = { store.reset() }
+
+        try await store.save(SampleWorkouts.history(endingAt: .now)[0])
+
+        #expect(store.history.isEmpty)
+    }
+
+    @Test func theHistoryCanBeLoadedAgainAfterItFailed() async {
+        let service = SlowHistoryService()
+        let store = WorkoutStore(service: service)
+        service.whileLoading = { throw DeadlineError() }
+        await store.load()
+        #expect(store.didFailToLoadHistory)
+        #expect(store.history.isEmpty)
+
+        service.whileLoading = {}
+        await store.loadHistory()
+
+        #expect(!store.didFailToLoadHistory)
+        #expect(!store.history.isEmpty)
+    }
+
     @Test func aWorkoutSurvivesBeingEncodedForTheDatabase() throws {
         let workout = SampleWorkouts.history(endingAt: .now)[1]
         let copy = try Firestore.Decoder().decode(CompletedWorkout.self, from: Firestore.Encoder().encode(workout))
@@ -336,6 +378,23 @@ private struct FailingWorkoutService: WorkoutService {
     func history() async throws -> [CompletedWorkout] { throw LoadError() }
     func save(_ workout: CompletedWorkout) async throws { throw LoadError() }
     func delete(_ id: CompletedWorkout.ID) async throws { throw LoadError() }
+}
+
+/// Runs something while the history is loading or a workout is being saved, e.g. signing out.
+@MainActor
+private final class SlowHistoryService: WorkoutService {
+    var whileLoading: () throws -> Void = {}
+    var whileSaving: () -> Void = {}
+
+    func program() async throws -> Program? { SampleWorkouts.program }
+    func templates() async throws -> [WorkoutPlan] { SampleWorkouts.templates }
+    func exercises() async throws -> [Exercise] { SampleWorkouts.exercises }
+    func history() async throws -> [CompletedWorkout] {
+        try whileLoading()
+        return SampleWorkouts.history(endingAt: .now)
+    }
+    func save(_ workout: CompletedWorkout) async throws { whileSaving() }
+    func delete(_ id: CompletedWorkout.ID) async throws {}
 }
 
 /// The built-in workouts load, but the database can't be reached for the history or a delete.

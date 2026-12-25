@@ -17,6 +17,9 @@ final class WorkoutStore {
     private(set) var didFailToLoadHistory = false
 
     @ObservationIgnored private let service: any WorkoutService
+    /// Changes when the member signs out, so an answer that arrives afterwards is thrown away
+    /// instead of showing up as the next account's workouts.
+    @ObservationIgnored private var session = 0
 
     init(service: any WorkoutService = MockWorkoutService()) {
         self.service = service
@@ -34,6 +37,7 @@ final class WorkoutStore {
 
     /// Loads everything from the service. Safe to call again, e.g. to retry after a failure.
     func load() async {
+        let session = session
         do {
             program = try await service.program()
             templates = try await service.templates()
@@ -42,24 +46,30 @@ final class WorkoutStore {
         } catch {
             didFailToLoad = true
         }
+        guard session == self.session else { return }
         await loadHistory()
+        guard session == self.session else { return }
         hasLoaded = true
     }
 
     func loadHistory() async {
+        let session = session
         do {
             let loaded = try await service.history()
+            guard session == self.session else { return }
             // A workout saved while this was loading may not be in the answer yet.
             let missing = history.filter { workout in !loaded.contains { $0.id == workout.id } }
             history = (missing + loaded).sorted { $0.startedAt > $1.startedAt }
             didFailToLoadHistory = false
         } catch {
+            guard session == self.session else { return }
             didFailToLoadHistory = true
         }
     }
 
     /// Forgets the member's workouts when they sign out, so the next account doesn't see them.
     func reset() {
+        session += 1
         history = []
         hasLoaded = false
         didFailToLoadHistory = false
@@ -71,7 +81,9 @@ final class WorkoutStore {
 
     /// Saves a completed workout and puts it at the top of the history.
     func save(_ workout: CompletedWorkout) async throws {
+        let session = session
         try await service.save(workout)
+        guard session == self.session else { return }
         history.removeAll { $0.id == workout.id }
         history.insert(workout, at: 0)
     }

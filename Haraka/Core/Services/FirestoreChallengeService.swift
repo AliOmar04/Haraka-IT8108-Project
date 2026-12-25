@@ -10,11 +10,10 @@ import Foundation
 /// - `members/{memberID}/challenges/{challengeID}/cheers/{id}`: a cheer the member sent.
 /// - `members/{memberID}`: `challengesSeededAt`, set when the sample challenges were added.
 ///
-/// Each member's challenges sit under their own member document because there are no real friends
-/// yet: the friends are the sample friends (Feature 1 brings real accounts and a friend list).
-/// `memberID` is this phone's member id (`DeviceMemberID`) until real sign-in exists, and then the
-/// Firebase user id. When friends are real, the challenge moves to a shared `challenges` collection
-/// and nothing outside this file has to change.
+/// `memberID` is the signed-in account's Firebase user id, so a member finds their challenges on any
+/// phone. Each member's challenges sit under their own member document because the app has no friend
+/// list yet: the friends are the sample friends. When friends are real, the challenge moves to a
+/// shared `challenges` collection and nothing outside this file has to change.
 ///
 /// The sample friends answer for themselves in `liveUpdates(for:)`: they accept an invitation and
 /// post a score, and the Steps Battle gets one step update, exactly like `MockChallengeService`.
@@ -22,6 +21,7 @@ final class FirestoreChallengeService: ChallengeService {
 
     private let database: Firestore
     private let memberID: () -> String
+    private let memberName: () -> String
     private let now: () -> Date
     private let calendar: Calendar
     private let timeout: Duration
@@ -29,12 +29,14 @@ final class FirestoreChallengeService: ChallengeService {
 
     /// - Parameters:
     ///   - memberID: the member's id, read each time it is needed (it changes on sign-in).
+    ///   - memberName: the member's name, shown on the leaderboard and as the host.
     ///   - now: the current date (injectable for tests).
     ///   - timeout: how long to wait for the database before giving up (e.g. no internet).
     ///   - liveDelay: how long a listener waits before the sample friends act; `nil` for never.
     init(
         database: Firestore = .firestore(),
         memberID: @escaping () -> String,
+        memberName: @escaping () -> String,
         now: @escaping () -> Date = { .now },
         calendar: Calendar = .current,
         timeout: Duration = .seconds(10),
@@ -42,6 +44,7 @@ final class FirestoreChallengeService: ChallengeService {
     ) {
         self.database = database
         self.memberID = memberID
+        self.memberName = memberName
         self.now = now
         self.calendar = calendar
         self.timeout = timeout
@@ -49,9 +52,8 @@ final class FirestoreChallengeService: ChallengeService {
     }
 
     var member: Friend {
-        // The same sample member as `MockChallengeService`, so "You" matches the rest of the app.
-        let user = MockSessionService.sampleUser(for: .member)
-        return Friend(id: memberID(), name: user.name, level: 7, averageDailySteps: 8_400)
+        // The level and the step average are sample numbers: nothing in the app measures them yet.
+        Friend(id: memberID(), name: memberName(), level: 7, averageDailySteps: 8_400)
     }
 
     private var memberDocument: DocumentReference {

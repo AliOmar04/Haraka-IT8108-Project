@@ -58,10 +58,21 @@ extension SampleCommunity {
             .map(\.id)
     }
 
-    /// Whether a post may be shown to a member. Friends-only posts of other real phones stay hidden
-    /// until there are real friends (sign-in, Feature 1); sample members count as the member's friends.
+    /// A workout post saved under a phone id, handed over to the account the workout belongs to.
+    /// `nil` when the saved post needs no change. Workout history is the account's own, so the
+    /// member asking to publish a workout is always the one who shared it.
+    static func handedOver(_ existing: CommunityPost, to post: CommunityPost) -> CommunityPost? {
+        guard existing.authorID.hasPrefix(DeviceMemberID.prefix), existing.authorID != post.authorID else { return nil }
+        var updated = existing
+        updated.authorID = post.authorID
+        updated.authorName = post.authorName
+        return updated
+    }
+
+    /// Whether a post may be shown to a member. Friends-only posts of other real members stay hidden
+    /// until the app has a friend list; the sample posts count as posts by the member's friends.
     static func isVisible(_ post: CommunityPost, to memberID: String) -> Bool {
         guard post.audience == .friends else { return true }
-        return post.authorID == memberID || !post.authorID.hasPrefix(DeviceMemberID.prefix)
+        return post.authorID == memberID || samplePostIDs.contains(post.id)
     }
 }

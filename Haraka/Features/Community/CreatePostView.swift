@@ -15,6 +15,8 @@ struct CreatePostView: View {
     @State private var didAttachLastWorkout = false
     @State private var isConfirmingDiscard = false
     @State private var isWorking = false
+    /// Groups of picked photos still being read, so Post can't leave one out.
+    @State private var photoLoads = 0
     @State private var didFail = false
     @FocusState private var isTextFocused: Bool
 
@@ -59,6 +61,8 @@ struct CreatePostView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(.appBackground)
             .safeAreaBar(edge: .bottom) { attachBar }
+            // Nothing can change while the post and its photos are being sent.
+            .disabled(isWorking)
             .navigationTitle("New Post")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,13 +76,20 @@ struct CreatePostView: View {
                             dismiss()
                         }
                     }
+                    .disabled(isWorking)
                     .accessibilityIdentifier("composer.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Post", action: post)
-                        .fontWeight(.semibold)
-                        .disabled(!draft.isValid || isWorking)
-                        .accessibilityIdentifier("composer.post")
+                    if isWorking {
+                        // Photos can take a few seconds to upload.
+                        ProgressView()
+                            .accessibilityLabel("Posting")
+                    } else {
+                        Button("Post", action: post)
+                            .fontWeight(.semibold)
+                            .disabled(!draft.isValid || photoLoads > 0)
+                            .accessibilityIdentifier("composer.post")
+                    }
                 }
             }
             .confirmationDialog("Discard post?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
@@ -88,11 +99,11 @@ struct CreatePostView: View {
             .alert(Text("Couldn't publish your post"), isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Please try again.")
+                Text("Check your internet connection and try again.")
             }
         }
         // A swipe down must not lose the text.
-        .interactiveDismissDisabled(hasChanges)
+        .interactiveDismissDisabled(hasChanges || isWorking)
         .task {
             if !workoutStore.hasLoaded { await workoutStore.load() }
             // The last session is attached once, so removing it with the X sticks.
@@ -220,7 +231,7 @@ struct CreatePostView: View {
 
     private var notice: some View {
         Label {
-            Text("Hide body photos from strangers is **on**. Posts follow community guidelines.")
+            Text("Photos are stored online, and anyone with a photo's link can open it. Posts follow community guidelines.")
                 .font(.haraka.subheadline)
                 .foregroundStyle(.textPrimary)
         } icon: {
@@ -277,15 +288,25 @@ struct CreatePostView: View {
         }
     }
 
-    /// Adds the picked photos, shrunk so a post with a few photos fits in one database document.
+    /// The longest side of an uploaded photo, in pixels: sharp on an iPad and still quick to send.
+    private static let maxPhotoSide: CGFloat = 1_600
+
+    /// Adds the picked photos, shrunk so they upload quickly. Saving them again as JPEG also leaves
+    /// out where and when they were taken.
     private func loadPhotos() async {
         let items = photoItems
+        guard !items.isEmpty else { return }
+        photoLoads += 1
+        defer { photoLoads -= 1 }
         photoItems = []
         for item in items where draft.photos.count < Self.maxPhotos {
             guard let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data),
-                  let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 640, height: 640)),
-                  let jpeg = small.jpegData(compressionQuality: 0.6) else { continue }
+                  let image = UIImage(data: data) else { continue }
+            // A photo that is already small keeps its size.
+            let scale = min(1, Self.maxPhotoSide / max(image.size.width, image.size.height, 1))
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            guard let small = await image.byPreparingThumbnail(ofSize: size),
+                  let jpeg = small.jpegData(compressionQuality: 0.75) else { continue }
             draft.photos.append(jpeg)
         }
     }
