@@ -47,9 +47,8 @@ struct CoachTabView: View {
         case .clients: CoachDashboardRootView()
         case .programs: ProgramsRootView()
         case .messages: MessagesRootView()
-        // Profile is not specified in the Design Document.
         case .schedule: ExpertScheduleView(expertID: ExpertStore.demoCoachID)
-        case .profile: PlaceholderScreen(title: "Profile", showsSwitchRole: true)
+        case .profile: StaffProfileView(role: .coach)
         }
     }
 }

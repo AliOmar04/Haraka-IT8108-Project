@@ -28,6 +28,7 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case reports = "flag"
     case verify = "checkmark.shield"
     case settings = "gearshape"
+    case signOut = "rectangle.portrait.and.arrow.right"
 
     // MARK: Actions (icon-only; always give the control a VoiceOver label)
 

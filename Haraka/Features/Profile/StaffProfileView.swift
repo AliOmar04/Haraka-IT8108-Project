@@ -1,0 +1,115 @@
+import SwiftUI
+
+/// Profile for the Coach, Advisor and Admin roles. Owner: Tariq.
+///
+/// Shows who is signed in and the facts that matter for the role: a coach or advisor sees their
+/// public expert profile and their booking numbers, an admin sees the platform's moderation numbers.
+struct StaffProfileView: View {
+    let role: UserRole
+
+    @Environment(AppState.self) private var appState
+    @Environment(AccountSettingsStore.self) private var settings
+    @Environment(ExpertStore.self) private var experts
+    @Environment(CoachStore.self) private var coach
+    @Environment(AdminStore.self) private var admin
+
+    /// The expert record behind a coach or an advisor.
+    private var expert: Expert? {
+        switch role {
+        case .coach: experts.expert(id: ExpertStore.demoCoachID)
+        case .advisor: experts.expert(id: ExpertStore.demoAdvisorID)
+        default: nil
+        }
+    }
+
+    private var expertID: Expert.ID {
+        role == .advisor ? ExpertStore.demoAdvisorID : ExpertStore.demoCoachID
+    }
+
+    private var displayName: String {
+        let saved = settings.profile.name
+        return saved.isEmpty ? (appState.currentUser?.name ?? String(localized: role.title)) : saved
+    }
+
+    var body: some View {
+        ProfileScaffold {
+            ProfileIdentityCard(name: displayName, role: role, email: appState.currentUser?.email)
+            switch role {
+            case .coach, .advisor: expertCards
+            case .admin: adminCard
+            case .member: EmptyView()
+            }
+        }
+        .task {
+            if !settings.hasLoaded { await settings.load() }
+            switch role {
+            case .coach:
+                if !experts.hasLoaded { await experts.load() }
+                if !coach.hasLoaded { await coach.load() }
+            case .advisor:
+                if !experts.hasLoaded { await experts.load() }
+            case .admin:
+                if !admin.hasLoaded { await admin.load() }
+            case .member: break
+            }
+        }
+    }
+
+    // MARK: Coach and advisor
+
+    @ViewBuilder
+    private var expertCards: some View {
+        if let expert {
+            ProfileFactsCard(title: "Your expert profile", facts: [
+                ProfileFact(label: "Status", value: String(localized: expert.isVerified ? "Verified" : "Waiting for verification")),
+                ProfileFact(label: "Rating", value: expert.reviewCount == 0
+                    ? String(localized: "No reviews yet")
+                    : "\(expert.rating.formatted(.number.precision(.fractionLength(1)))) (\(expert.reviewCount))"),
+                ProfileFact(label: "Price per session", value: "\(expert.pricePerSession) BD"),
+                ProfileFact(label: "Experience", value: String(localized: "\(expert.yearsExperience) years")),
+                ProfileFact(label: "Specialties", value: expert.specialties.joined(separator: ", ")),
+                ProfileFact(label: "Languages", value: expert.languages.joined(separator: ", ")),
+            ], identifier: "profile.expert")
+            if !expert.credentials.isEmpty {
+                ProfileFactsCard(
+                    title: "Credentials",
+                    facts: expert.credentials.map { ProfileFact(label: "Certified", value: $0) },
+                    identifier: "profile.credentials"
+                )
+            }
+        }
+        ProfileFactsCard(title: "Your work", facts: workFacts, identifier: "profile.work")
+    }
+
+    private var workFacts: [ProfileFact] {
+        var facts: [ProfileFact] = []
+        if role == .coach {
+            facts.append(ProfileFact(label: "Active clients", value: "\(coach.activeClientCount)"))
+        }
+        facts.append(ProfileFact(label: "Booking requests", value: "\(experts.requests(for: expertID).count)"))
+        facts.append(ProfileFact(label: "Upcoming sessions", value: "\(experts.confirmedSessions(for: expertID).count)"))
+        return facts
+    }
+
+    // MARK: Admin
+
+    private var adminCard: some View {
+        ProfileFactsCard(title: "Platform today", facts: [
+            ProfileFact(label: "Open reports", value: "\(admin.openReports.count)"),
+            ProfileFact(label: "Applications waiting", value: "\(admin.pendingApplications.count)"),
+            ProfileFact(label: "Flagged groups", value: "\(admin.openFlaggedGroups.count)"),
+            ProfileFact(label: "Active users", value: "\(admin.stats.activeUsers)"),
+            ProfileFact(label: "New this week", value: "\(admin.stats.newThisWeek)"),
+        ], identifier: "profile.platform")
+    }
+}
+
+#Preview("Coach profile") {
+    NavigationStack { StaffProfileView(role: .coach) }
+        .environment(AppState())
+        .environment(AccountSettingsStore())
+        .environment(NotificationStore())
+        .environment(ExpertStore())
+        .environment(CoachStore())
+        .environment(AdminStore())
+}

@@ -52,9 +52,8 @@ struct AdvisorTabView: View {
         case .clients: AdvisorClientsRootView(store: advisorHub)
         case .mealPlans: MealPlansRootView(store: advisorHub)
         case .messages: MessagesRootView()
-        // Profile is not specified in the Design Document.
         case .schedule: ExpertScheduleView(expertID: ExpertStore.demoAdvisorID)
-        case .profile: PlaceholderScreen(title: "Profile", showsSwitchRole: true)
+        case .profile: StaffProfileView(role: .advisor)
         }
     }
 }

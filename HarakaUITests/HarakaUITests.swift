@@ -1313,6 +1313,40 @@ final class HarakaUITests: XCTestCase {
         waitForExpectations(timeout: 5)
     }
 
+    /// Coach, Advisor and Admin each have a real Profile: who they are, facts for their role, Account settings.
+    @MainActor
+    func testEveryRoleHasARealProfile() throws {
+        let roles: [(role: String, tab: String, card: String)] = [
+            ("coach", "tab.coach.profile", "profile.expert"),
+            ("advisor", "tab.advisor.profile", "profile.expert"),
+            ("admin", "tab.admin.settings", "profile.platform"),
+        ]
+        for entry in roles {
+            signIn(as: entry.role)
+            element(entry.tab).tap()
+            XCTAssertTrue(element("profile.header").exists, "\(entry.role) sees who is signed in")
+            XCTAssertTrue(element(entry.card).exists, "\(entry.role) sees their role details")
+            XCTAssertFalse(app.staticTexts["Push test detail"].exists)
+            element("profile.accountSettings").tap()
+            XCTAssertTrue(element("settings.editProfile").exists)
+            XCTAssertFalse(app.descendants(matching: .any)["settings.privacy"].exists, "Privacy is a member setting")
+            app.navigationBars.buttons.firstMatch.tap()
+            element("devLauncher.switchRole").tap()
+            XCTAssertTrue(element("devLauncher.member", timeout: 10).exists, "Signed out, back to the start")
+        }
+    }
+
+    /// The member Profile is one scroll view: Account settings moves with everything else.
+    @MainActor
+    func testMemberProfileScrollsAsOneScreen() throws {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+        let row = element("profile.accountSettings")
+        let before = row.frame.minY
+        element("profile.header").swipeUp()
+        XCTAssertNotEqual(row.frame.minY, before, "Account settings scrolls with the screen")
+    }
+
     @MainActor
     func testAdvisorAssignsAndUnassignsMealPlan() {
         signIn(as: "advisor")
