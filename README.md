@@ -22,12 +22,12 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
-| Naser Alrayes | F1, F2 ★, F3 | 7 / 10 | 70% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
+| Naser Alrayes | F1, F2 ★, F3 | 8 / 10 | 80% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
 | Mohammed Jaffar | F4, F5 ★, F6 | 6 / 8 | 75% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8, F9 | 6 / 9 | 67% | Created the GitHub repository |
 | Khalid Albuainain | F10, F11, F12 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 features | **36 / 44** | **82%** | |
+| **Team** | 15 features | **37 / 44** | **84%** | |
 
 ★ = advanced feature.
 
@@ -46,12 +46,12 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
-### Naser Alrayes: F1, F2 ★, F3 (7 / 10)
+### Naser Alrayes: F1, F2 ★, F3 (8 / 10)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F1 Onboarding & Health Profile | 1.1 Sign In ✅ · 1.2 Create Account ✅ · 1.3 Goals & Health Profile ✅ · 1.4 Quick Tour ✅ | ✅ 4 / 4 (Firebase Authentication and Firestore) |
-| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat 🟡 (on `feature/f2-haraka-ai`) · 2.2 AI Weekly Plan · 2.3 AI Settings | 🟡 0 / 3 (see [Haraka AI](#haraka-ai)) |
+| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat ✅ · 2.2 AI Weekly Plan · 2.3 AI Settings | 🟡 1 / 3 (see [Haraka AI](#haraka-ai)) |
 | F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
 
 **Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). All on sample data in `WellnessStore` (`WellnessService` + `MockWellnessService`), with unit tests (`WellnessTests`) and UI tests.
