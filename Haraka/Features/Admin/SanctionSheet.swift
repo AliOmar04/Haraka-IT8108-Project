@@ -26,12 +26,8 @@ struct SanctionSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                    Text("\(userHandle) will be locked out of Haraka and told the reason.")
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
-
+            List {
+                Section {
                     Picker("Action", selection: $kind) {
                         Text("Suspend").tag(UserSanction.Kind.suspension)
                         Text("Ban").tag(UserSanction.Kind.ban)
@@ -46,29 +42,25 @@ struct SanctionSheet: View {
                             }
                         }
                         .accessibilityIdentifier("sanction.duration")
-                    } else {
-                        Text("A ban has no end date. It lasts until an admin lifts it from the Users tab.")
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textSecondary)
                     }
+                } footer: {
+                    Text(kind == .suspension
+                         ? "\(userHandle) will be locked out of Haraka and told the reason."
+                         : "A ban has no end date. It lasts until an admin lifts it from the Users tab.")
+                }
 
+                Section("Reason") {
                     reasonList
+                }
 
+                Section("Note") {
                     TextField("Add a note (optional)", text: $note, axis: .vertical)
                         .lineLimit(2...5)
-                        .font(.haraka.body)
-                        .padding(Spacing.cardPadding)
-                        .background(.surface, in: .rect(cornerRadius: Radius.small, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-                                .strokeBorder(.border)
-                        }
                         .accessibilityIdentifier("sanction.note")
                 }
-                .screenMargins()
-                .padding(.vertical, Spacing.small)
             }
-            .background(.appBackground)
+            // Room for the button below, so the Note field can scroll clear of it.
+            .contentMargins(.bottom, Size.primaryButtonHeight + Spacing.cardGap * 2, for: .scrollContent)
             .navigationTitle(kind == .suspension ? "Suspend User" : "Ban User")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -109,37 +101,25 @@ struct SanctionSheet: View {
 
     /// One row per reason, with a tick on the chosen one. The admin has to choose one.
     private var reasonList: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Text("Reason")
-                .font(.haraka.headline)
-                .foregroundStyle(.textPrimary)
-            ForEach(SanctionReason.allCases) { option in
-                Button {
-                    reason = option
-                } label: {
-                    HStack {
-                        Text(option.title)
-                            .font(.haraka.body)
-                            .foregroundStyle(.textPrimary)
-                        Spacer()
-                        Image(symbol: reason == option ? .done : .notDone)
-                            .symbolVariant(reason == option ? .circle.fill : .none)
-                            .foregroundStyle(reason == option ? Color.primaryAction : Color.textSecondary)
+        ForEach(SanctionReason.allCases) { option in
+            Button {
+                reason = option
+            } label: {
+                HStack {
+                    Text(option.title)
+                        .foregroundStyle(.textPrimary)
+                    Spacer()
+                    if reason == option {
+                        Image(systemName: "checkmark")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color.primaryAction)
                             .accessibilityHidden(true)
                     }
-                    .padding(.horizontal, Spacing.cardPadding)
-                    .frame(minHeight: Size.minTouchTarget + Spacing.small)
-                    .background(.surface, in: .rect(cornerRadius: Radius.small, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-                            .strokeBorder(reason == option ? Color.primaryAction : Color.border)
-                    }
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(reason == option ? .isSelected : [])
-                .accessibilityIdentifier("sanction.reason.\(option.rawValue)")
+                .contentShape(.rect)
             }
+            .accessibilityAddTraits(reason == option ? .isSelected : [])
+            .accessibilityIdentifier("sanction.reason.\(option.rawValue)")
         }
     }
 

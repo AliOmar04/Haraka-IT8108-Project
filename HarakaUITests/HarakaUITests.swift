@@ -851,7 +851,7 @@ final class HarakaUITests: XCTestCase {
 
         // Back on Find an Expert, the session is listed with the booking count.
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(element("sessions.count").label.contains("1 of 4"))
+        XCTAssertTrue(element("sessions.count").label.contains("1 upcoming"))
         element("sessions.cancel.0").tap()
         app.buttons["Cancel Session"].firstMatch.tap()
 
@@ -859,9 +859,10 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("sessions.row.0").waitForNonExistence(timeout: 8), "The cancelled session leaves the list")
     }
 
-    /// With a session at 15:00, only the hours right beside it (14:00 and 16:00) can be booked with the same expert.
+    /// One session per day with the same expert: after booking 15:00, the rest of that day is greyed out
+    /// and the sheet says why. The booked hour itself is no longer offered.
     @MainActor
-    func testSecondHourMustBeNextToTheFirst() throws {
+    func testSecondSessionOnTheSameDayIsRefused() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
         element("train.findExpert").tap()
@@ -875,10 +876,12 @@ final class HarakaUITests: XCTestCase {
 
         element("expert.book").tap()
         element("book.day.1").tap()
-        XCTAssertTrue(element("book.backToBack").waitForExistence(timeout: 5), "The sheet explains the rule")
-        XCTAssertTrue(element("book.slot.16").isEnabled, "The hour after is open")
-        XCTAssertTrue(element("book.slot.14").isEnabled, "The hour before is open")
-        XCTAssertFalse(element("book.slot.17").isEnabled, "An hour further away is closed")
+        XCTAssertTrue(element("book.dayLimit").waitForExistence(timeout: 5), "The sheet explains the rule")
+        XCTAssertFalse(app.buttons["book.slot.15"].exists, "A booked hour is not offered")
+        XCTAssertFalse(element("book.slot.16").isEnabled, "Another hour that day is closed")
+        element("book.day.2").tap()
+        XCTAssertTrue(element("book.slot.16").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("book.slot.16").isEnabled, "The next day is open")
     }
 
     // MARK: - Coach feedback, member side (Feature 13)
@@ -935,11 +938,15 @@ final class HarakaUITests: XCTestCase {
         element("tab.coach.schedule").tap()
         element("schedule.accept.0").tap()
         XCTAssertTrue(element("schedule.session.0").waitForExistence(timeout: 5))
+        scrollTo("schedule.hour.15")
         XCTAssertFalse(element("schedule.hour.15").isEnabled, "An hour with a session is locked")
 
+        // Back to the top of the page, where the session's Cancel button is.
+        for _ in 0..<4 { app.swipeDown() }
         element("schedule.cancel.0").tap()
         element("schedule.confirmCancel").tap()
         XCTAssertTrue(app.descendants(matching: .any)["schedule.session.0"].waitForNonExistence(timeout: 5))
+        scrollTo("schedule.hour.15")
         XCTAssertTrue(element("schedule.hour.15").isEnabled, "The hour opens up again")
     }
 
@@ -955,6 +962,7 @@ final class HarakaUITests: XCTestCase {
     func testClosingAnHourStopsMembersBookingIt() throws {
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
+        scrollTo("schedule.hour.9")
         let hour = element("schedule.hour.9")
         hour.tap()
 
@@ -968,7 +976,7 @@ final class HarakaUITests: XCTestCase {
         element("book.day.1").tap()
 
         XCTAssertTrue(element("book.slot.10").isEnabled, "Other hours stay open")
-        XCTAssertFalse(element("book.slot.9").isEnabled, "The closed hour cannot be booked")
+        XCTAssertFalse(app.buttons["book.slot.9"].exists, "The closed hour is not offered")
     }
 
     @MainActor
@@ -987,7 +995,7 @@ final class HarakaUITests: XCTestCase {
         element("sessions.reschedule.0").tap()
         // Pick tomorrow first: the sheet opens on today when hours are still left today.
         element("book.day.1").tap()
-        XCTAssertFalse(element("book.slot.15").isEnabled, "The session's own hour is not offered")
+        XCTAssertFalse(app.buttons["book.slot.15"].exists, "The session's own hour is not offered")
         element("book.slot.16").tap()
         element("book.confirm").tap()
 
@@ -1062,6 +1070,24 @@ final class HarakaUITests: XCTestCase {
         // Back in the queue, the report is gone.
         XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    /// The admin closes a gym day and reopens it; the day shows "Closed" in between.
+    @MainActor
+    func testAdminCanCloseAndReopenAGymDay() throws {
+        signIn(as: "admin")
+        scrollTo("admin.gymHours")
+        element("admin.gymHours").tap()
+
+        let day = element("gym.gym-fitzone.open.1")
+        XCTAssertTrue(element("gym.gym-fitzone.from.1").exists, "An open day shows its hours")
+        // The switch sits at the right end of the row; tapping the label does nothing.
+        let switchSpot = day.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        switchSpot.tap()
+        XCTAssertTrue(app.staticTexts["Closed"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["gym.gym-fitzone.from.1"].exists)
+        switchSpot.tap()
+        XCTAssertTrue(element("gym.gym-fitzone.from.1").waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -1327,6 +1353,21 @@ final class HarakaUITests: XCTestCase {
 
     /// Finds an element by accessibility identifier, waiting for it to appear.
     @MainActor
+    /// Scrolls the current screen up in small steps until the element is on screen (the schedule is a
+    /// long page, and a big swipe can jump past lazily built rows).
+    private func scrollTo(_ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        // A locked (disabled) element is never "hittable", so check that it is on screen instead.
+        let screen = app.windows.firstMatch.frame
+        var steps = 0
+        while !(target.exists && screen.contains(CGPoint(x: target.frame.midX, y: target.frame.midY))) && steps < 25 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            from.press(forDuration: 0.05, thenDragTo: to)
+            steps += 1
+        }
+    }
+
     private func element(
         _ identifier: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {

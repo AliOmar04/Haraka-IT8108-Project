@@ -3,7 +3,7 @@ import SwiftUI
 /// Screen 14.4 Expert Schedule · Feature F14 · Owner: Tariq.
 ///
 /// The expert's side of booking, shown on the Schedule tab of the Coach and Advisor roles: new
-/// booking requests to accept or decline, the confirmed sessions, and the hours of the day the
+/// booking requests to accept or decline, the confirmed sessions, and the hours the
 /// expert can be booked. Members only see the open hours on the Book Session sheet.
 struct ExpertScheduleView: View {
     @Environment(ExpertStore.self) private var store
@@ -35,7 +35,7 @@ struct ExpertScheduleView: View {
                 } else {
                     requestsCard
                     sessionsCard
-                    availabilityCard
+                    ExpertAvailabilityCard(expertID: expertID)
                 }
             }
             .screenMargins()
@@ -103,7 +103,7 @@ struct ExpertScheduleView: View {
                 Text(verbatim: booking.start.formatted(date: .complete, time: .shortened))
                     .font(.haraka.subheadline.weight(.semibold))
                     .foregroundStyle(.textPrimary)
-                Text("\(booking.mode == .online ? LocalizedStringKey("Online video") : "In person") · \(booking.price) BD")
+                Text("\(String(localized: booking.mode == .online ? "Online video" : "In person")) · \(booking.price) BD")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
                 if !booking.note.isEmpty {
@@ -188,58 +188,10 @@ struct ExpertScheduleView: View {
         }
     }
 
-    // MARK: Availability
-
-    private var availabilityCard: some View {
-        let open = Set(store.availableHours(for: expertID))
-        let booked = store.bookedHours(for: expertID)
-        return HarakaCard {
-            VStack(alignment: .leading, spacing: Spacing.small) {
-                Text("My available hours")
-                    .font(.haraka.headline)
-                    .foregroundStyle(.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Members can book the hours that are on. Tap an hour to turn it off or on. An hour with a session is marked Booked and opens again if the session is cancelled.")
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Spacing.small)], spacing: Spacing.small) {
-                    ForEach(ExpertStore.bookableHours.map { $0 }, id: \.self) { hour in
-                        let isBooked = booked.contains(hour)
-                        let isOn = open.contains(hour) && !isBooked
-                        SelectableChip(Text(verbatim: isBooked ? "\(hourLabel(hour)) · \(String(localized: "Booked"))" : hourLabel(hour)), isSelected: isOn) {
-                            toggle(hour, to: !isOn)
-                        }
-                        .disabled(isBooked)
-                        .accessibilityAddTraits(isOn ? .isSelected : [])
-                        .accessibilityValue(isBooked ? Text("Booked") : Text(isOn ? "Available" : "Closed"))
-                        .accessibilityIdentifier("schedule.hour.\(hour)")
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityIdentifier("schedule.availability")
-    }
-
-    private func hourLabel(_ hour: Int) -> String {
-        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now
-        return date.formatted(date: .omitted, time: .shortened)
-    }
-
     private func cancel(_ booking: Booking) {
         Task {
             do {
                 try await store.cancelAsExpert(booking)
-            } catch {
-                failure = "Please try again."
-            }
-        }
-    }
-
-    private func toggle(_ hour: Int, to isAvailable: Bool) {
-        Task {
-            do {
-                try await store.setAvailable(isAvailable, hour: hour, for: expertID)
             } catch {
                 failure = "Please try again."
             }

@@ -126,13 +126,23 @@ struct UpcomingSessionsCard: View {
                 .foregroundStyle(.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            // On Find an Expert the count shows how close the member is to the booking limit.
-            if expertID == nil {
-                Text("\(store.upcomingBookings.count) of \(ExpertStore.maxUpcomingBookings)")
+            // The number of upcoming sessions. With one expert it shows how close the member is to
+            // that expert's limit of two; across all experts there is no limit.
+            if let expertID {
+                let count = store.upcomingBookings(for: expertID).count
+                Text("\(count) of \(ExpertStore.maxUpcomingPerExpert)")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
                     .contentTransition(.numericText())
-                    .accessibilityLabel(Text("\(store.upcomingBookings.count) of \(ExpertStore.maxUpcomingBookings) sessions booked"))
+                    .accessibilityLabel(Text("\(count) of \(ExpertStore.maxUpcomingPerExpert) sessions with this expert"))
+                    .accessibilityIdentifier("sessions.count")
+            } else {
+                let count = store.countingBookings.count
+                Text("\(count)")
+                    .font(.haraka.caption)
+                    .foregroundStyle(.textSecondary)
+                    .contentTransition(.numericText())
+                    .accessibilityLabel(Text("\(count) upcoming sessions"))
                     .accessibilityIdentifier("sessions.count")
             }
         }

@@ -13,6 +13,8 @@ enum AdminRoute: Hashable {
     case application(ExpertApplication.ID)
     /// Groups flagged for review.
     case flaggedGroups
+    /// Opening hours of the gyms coaches work from.
+    case gymHours
 
     @ViewBuilder
     var screen: some View {
@@ -27,6 +29,8 @@ enum AdminRoute: Hashable {
             ExpertVerificationView(applicationID: applicationID)
         case .flaggedGroups:
             FlaggedGroupsView()
+        case .gymHours:
+            GymHoursView()
         }
     }
 }
