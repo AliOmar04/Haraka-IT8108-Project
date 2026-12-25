@@ -187,6 +187,25 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("quickLog.toast").label.contains("8h"), "Sleep was logged")
     }
 
+    /// What one person logged is gone after signing out, so the next person starts clean.
+    @MainActor
+    func testSigningOutClearsWhatTheLastPersonLogged() throws {
+        signIn(as: "member")
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+        XCTAssertTrue(element("quickLog.toast").label.contains("6 of 8"))
+        element("quickLog.cancel").tap()
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+        let toast = element("quickLog.toast")
+        XCTAssertTrue(toast.label.contains("6 of 8"), "The count starts again, but the toast says \(toast.label)")
+    }
+
     /// Home's Start opens the Active Workout of today's program workout (Feature 4).
     @MainActor
     func testHomeStartsTodaysWorkout() throws {
@@ -260,6 +279,30 @@ final class HarakaUITests: XCTestCase {
         history.tap()
         let newestRow = element("train.history.row")
         XCTAssertTrue(newestRow.label.contains("Upper Body A"), "Newest history row is \(newestRow.label)")
+    }
+
+    /// History → a saved workout → change the effort → delete it.
+    @MainActor
+    func testOpenEditAndDeleteASavedWorkout() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        app.segmentedControls.buttons["History"].tap()
+        let rows = app.buttons.matching(identifier: "train.history.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        let before = rows.count
+        rows.firstMatch.tap()
+
+        element("workoutDetail.edit").tap()
+        element("summary.effort.2").tap()
+        element("editWorkout.save").tap()
+        // One element for VoiceOver: "Effort, 2 of 5".
+        let newEffort = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 of 5'")).firstMatch
+        XCTAssertTrue(newEffort.waitForExistence(timeout: 5), "The new effort is shown")
+
+        element("workoutDetail.delete").tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "Back on History")
+        XCTAssertEqual(rows.count, before - 1)
     }
 
     /// Quick-start Outdoor Run is a timed session: no set table, Finish goes straight to the Summary.
@@ -356,6 +399,30 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
         element("summary.save").tap()
         XCTAssertTrue(element("activity.leave").exists, "Back on Activity Details")
+    }
+
+    /// Location refused and no internet: the screen says so, and a failed SOS never says "sent".
+    @MainActor
+    func testLiveSessionSaysWhenLocationIsOffAndAnSOSFails() throws {
+        app.terminate()
+        app.launchArguments += ["-locationOff", "-liveSessionOffline"]
+        app.launch()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.groupActivities").tap()
+        allowLocationIfAsked()
+        element("activity.pin.sunset-walk-bahrain-bay").tap()
+        element("activity.preview").tap()
+        element("activity.joinActivity").tap()
+        element("activity.liveSession").tap()
+
+        XCTAssertTrue(element("location.off").exists)
+        element("live.sos").tap()
+        app.buttons["Send SOS"].tap()
+        XCTAssertTrue(app.alerts["SOS not sent"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts["SOS sent"].exists)
+        app.alerts["SOS not sent"].buttons["Cancel"].tap()
+        XCTAssertTrue(element("live.offline").exists)
     }
 
     /// Taps "Allow" on the location permission alert if iOS shows it.
@@ -583,12 +650,12 @@ final class HarakaUITests: XCTestCase {
     func testNudgeAClientWhoMissedWorkouts() throws {
         signIn(as: "coach")
 
-        element("coach.attention.client-omar").tap()
-        let alert = app.alerts["Nudge sent"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        let pill = element("coach.attention.client-omar")
+        pill.tap()
 
-        XCTAssertTrue(app.descendants(matching: .any)["coach.attention.client-omar"].waitForNonExistence(timeout: 5))
+        // The pill turns green and says "Nudged" for a moment (too short for a UI test to catch
+        // reliably), then Omar's task folds away.
+        XCTAssertTrue(app.descendants(matching: .any)["coach.attention.client-omar"].waitForNonExistence(timeout: 8))
     }
 
     @MainActor
@@ -602,7 +669,8 @@ final class HarakaUITests: XCTestCase {
 
         let name = element("builder.name")
         name.tap()
-        name.typeText("Core Basics")
+        // Return closes the keyboard. On a smaller iPhone it pushes "Assign to Clients" over "Add exercise".
+        name.typeText("Core Basics\n")
         element("builder.addExercise.1").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -633,6 +701,20 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertFalse(card.label.contains("Draft"))
         XCTAssertTrue(card.label.contains("1 client enrolled"))
+    }
+
+    @MainActor
+    func testCoachRemovesAClientFromAProgram() throws {
+        signIn(as: "coach")
+        element("tab.coach.programs").tap()
+        element("programs.4-Week Beginner Strength").tap()
+        element("builder.enrolled").tap()
+
+        XCTAssertTrue(element("enrolled.row.client-fatima").waitForExistence(timeout: 5))
+        element("enrolled.remove.client-fatima").tap()
+        app.buttons["Remove Fatima K."].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["enrolled.row.client-fatima"].waitForNonExistence(timeout: 5), "The client is off the program")
+        XCTAssertTrue(element("enrolled.row.client-layla").exists, "Other clients stay enrolled")
     }
 
     // MARK: - Find & book an expert (Feature 14)
@@ -679,11 +761,292 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("book.summary").label.contains("Total: 12 BD"))
         element("book.confirm").tap()
 
-        let alert = app.alerts["Booking confirmed"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        // An animated confirmation card shows for about a second, then closes the sheet by itself.
 
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5), "The profile shows the booked session")
+    }
+
+    // MARK: - Group chat (Feature 12)
+
+    /// Community → Messages shows the sample chats; a filter hides the others.
+    @MainActor
+    func testMessagesListsChatsAndFilters() throws {
+        openMessages()
+
+        XCTAssertTrue(element("messages.row.challenge_weekly-steps-battle").exists)
+        XCTAssertTrue(element("messages.row.group_morning-runners").exists)
+
+        element("messages.filter.coaches").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["messages.row.challenge_weekly-steps-battle"].firstMatch.waitForNonExistence(timeout: 5))
+
+        element("messages.filter.unread").tap()
+        XCTAssertTrue(element("messages.row.group_morning-runners").exists, "Runners has unread messages")
+    }
+
+    /// Messages → Steps Battle → write a message → it appears in the chat.
+    @MainActor
+    func testSendAMessageInAChat() throws {
+        openMessages()
+        element("messages.row.challenge_weekly-steps-battle").tap()
+
+        XCTAssertTrue(element("chat.pinned").exists, "The pinned announcement shows")
+        XCTAssertFalse(element("chat.send").isEnabled, "Send waits for some text")
+
+        element("chat.input").tap()
+        element("chat.input").typeText("Hello team")
+        XCTAssertTrue(element("chat.send").isEnabled)
+        element("chat.send").tap()
+
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hello team'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5))
+    }
+
+    /// Steps Battle → + → Poll → question and answers → Send → vote for an answer.
+    @MainActor
+    func testCreateAPollAndVote() throws {
+        openMessages()
+        element("messages.row.challenge_weekly-steps-battle").tap()
+
+        element("chat.attach").tap()
+        // Menu items are found by their title.
+        let pollItem = app.buttons["Poll"]
+        XCTAssertTrue(pollItem.waitForExistence(timeout: 5))
+        pollItem.tap()
+
+        let send = element("poll.send")
+        XCTAssertFalse(send.isEnabled, "A poll needs a question and two answers")
+        element("poll.question").tap()
+        element("poll.question").typeText("Where?")
+        element("poll.answer.0").tap()
+        element("poll.answer.0").typeText("Park")
+        let secondAnswer = element("poll.answer.1")
+        XCTAssertTrue(secondAnswer.isHittable, "The sheet leaves the second answer reachable")
+        secondAnswer.tap()
+        secondAnswer.typeText("Beach")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+
+        // The new poll's second answer (the sample poll above it has other answers).
+        let option = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Beach'")).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        option.tap()
+        // The chosen answer is marked as selected.
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: option)
+        waitForExpectations(timeout: 5)
+    }
+
+    /// Book a session, go back to Find an Expert, cancel it from "Your upcoming sessions".
+    @MainActor
+    func testCancelABookedSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        // Back on Find an Expert, the session is listed with the booking count.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(element("sessions.count").label.contains("1 upcoming"))
+        element("sessions.cancel.0").tap()
+        app.buttons["Cancel Session"].firstMatch.tap()
+
+        // "Cancelled" shows in the pill for about a second, then the row folds away.
+        XCTAssertTrue(element("sessions.row.0").waitForNonExistence(timeout: 8), "The cancelled session leaves the list")
+    }
+
+    /// One session per day with the same expert: after booking 15:00, the rest of that day is greyed out
+    /// and the sheet says why. The booked hour itself is no longer offered.
+    @MainActor
+    func testSecondSessionOnTheSameDayIsRefused() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        XCTAssertTrue(element("book.dayLimit").waitForExistence(timeout: 5), "The sheet explains the rule")
+        XCTAssertFalse(app.buttons["book.slot.15"].exists, "A booked hour is not offered")
+        XCTAssertFalse(element("book.slot.16").isEnabled, "Another hour that day is closed")
+        element("book.day.2").tap()
+        XCTAssertTrue(element("book.slot.16").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("book.slot.16").isEnabled, "The next day is open")
+    }
+
+    // MARK: - Coach feedback, member side (Feature 13)
+
+    @MainActor
+    func testMemberSeesCoachFeedbackScreenAndCannotSendWithoutAVideo() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.coachFeedback").tap()
+
+        XCTAssertTrue(element("memberFeedback.send").waitForExistence(timeout: 5), "The form video card is shown")
+        XCTAssertFalse(element("memberFeedback.send").isEnabled, "Send waits for a chosen video")
+        XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
+    }
+
+    @MainActor
+    func testCoachAcceptsAMembersBookingRequest() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+
+        XCTAssertTrue(element("schedule.request.0").waitForExistence(timeout: 5), "The request is waiting")
+        element("schedule.accept.0").tap()
+        XCTAssertTrue(element("schedule.session.0").waitForExistence(timeout: 5), "The accepted session is listed")
+        XCTAssertTrue(element("schedule.noRequests").waitForExistence(timeout: 5), "The request folds away")
+    }
+
+    @MainActor
+    func testBookedHourIsLockedAndCoachCancelFreesIt() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        element("schedule.accept.0").tap()
+        XCTAssertTrue(element("schedule.session.0").waitForExistence(timeout: 5))
+        scrollTo("schedule.hour.15")
+        XCTAssertFalse(element("schedule.hour.15").isEnabled, "An hour with a session is locked")
+
+        // Back to the top of the page, where the session's Cancel button is.
+        for _ in 0..<4 { app.swipeDown() }
+        element("schedule.cancel.0").tap()
+        element("schedule.confirmCancel").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["schedule.session.0"].waitForNonExistence(timeout: 5))
+        scrollTo("schedule.hour.15")
+        XCTAssertTrue(element("schedule.hour.15").isEnabled, "The hour opens up again")
+    }
+
+    @MainActor
+    func testReviewFromSeeAllOpensTheWorkout() throws {
+        signIn(as: "coach")
+        element("coach.seeAll").tap()
+        element("coach.attention.client-fatima").tap()
+        XCTAssertTrue(element("review.summary").waitForExistence(timeout: 5), "Review opens the workout, not the list again")
+    }
+
+    @MainActor
+    func testClosingAnHourStopsMembersBookingIt() throws {
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        scrollTo("schedule.hour.9")
+        let hour = element("schedule.hour.9")
+        hour.tap()
+
+        element("tab.coach.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+
+        XCTAssertTrue(element("book.slot.10").isEnabled, "Other hours stay open")
+        XCTAssertFalse(app.buttons["book.slot.9"].exists, "The closed hour is not offered")
+    }
+
+    @MainActor
+    func testMemberReschedulesASessionToAnotherHour() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Awaiting confirmation"].waitForExistence(timeout: 5), "A new booking waits for the expert")
+
+        element("sessions.reschedule.0").tap()
+        // Pick tomorrow first: the sheet opens on today when hours are still left today.
+        element("book.day.1").tap()
+        XCTAssertFalse(app.buttons["book.slot.15"].exists, "The session's own hour is not offered")
+        element("book.slot.16").tap()
+        element("book.confirm").tap()
+
+        XCTAssertTrue(element("sessions.row.0").waitForExistence(timeout: 5))
+        let movedTime = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '4:00'")).firstMatch
+        XCTAssertTrue(movedTime.waitForExistence(timeout: 5), "The session moved to 4 PM")
+    }
+
+    @MainActor
+    func testMemberIsToldWhenAnExpertDeclines() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        element("findExpert.row.expert-lina").tap()
+        element("expert.book").tap()
+        element("book.day.1").tap()
+        element("book.slot.15").tap()
+        element("book.confirm").tap()
+        XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "coach")
+        element("tab.coach.schedule").tap()
+        element("schedule.decline.0").tap()
+        XCTAssertTrue(element("schedule.noRequests").waitForExistence(timeout: 5))
+
+        element("tab.coach.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+        XCTAssertTrue(element("sessions.declined").waitForExistence(timeout: 5), "The member sees the decline")
+        element("sessions.dismissDeclined").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sessions.declined"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testMemberReviewsAFinishedSession() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.findExpert").tap()
+
+        XCTAssertTrue(element("pastSessions").waitForExistence(timeout: 5), "Finished sessions are listed")
+        element("pastSessions.review.0").tap()
+        XCTAssertFalse(element("review.submit").isEnabled, "A rating is needed first")
+        element("review.star.4").tap()
+        XCTAssertTrue(element("review.submit").isEnabled)
+        element("review.submit").tap()
+
+        XCTAssertTrue(element("pastSessions.rated.0").waitForExistence(timeout: 8), "The session shows the stars given")
     }
 
     // MARK: - Admin moderation & expert verification (Feature 15)
@@ -699,14 +1062,91 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
         element("report.remove").tap()
 
-        // Removing needs a confirmation, because it affects another member.
-        let alert = app.alerts["Remove this post?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Remove"].tap()
+        // Removing asks for the reason the author will be sent, because it affects another member.
+        XCTAssertTrue(element("report.reason.misinformation").waitForExistence(timeout: 5))
+        element("report.reason.misinformation").tap()
+        element("report.reason.confirm").tap()
 
         // Back in the queue, the report is gone.
         XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    /// The admin closes a gym day and reopens it; the day shows "Closed" in between.
+    @MainActor
+    func testAdminCanCloseAndReopenAGymDay() throws {
+        signIn(as: "admin")
+        scrollTo("admin.gymHours")
+        element("admin.gymHours").tap()
+
+        let day = element("gym.gym-fitzone.open.1")
+        XCTAssertTrue(element("gym.gym-fitzone.from.1").exists, "An open day shows its hours")
+        // The switch sits at the right end of the row; tapping the label does nothing.
+        let switchSpot = day.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))
+        switchSpot.tap()
+        XCTAssertTrue(app.staticTexts["Closed"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["gym.gym-fitzone.from.1"].exists)
+        switchSpot.tap()
+        XCTAssertTrue(element("gym.gym-fitzone.from.1").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAdminSuspendsTheAuthorOfAReportedPost() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.sanction").tap()
+
+        XCTAssertFalse(element("sanction.save").isEnabled, "A reason has to be chosen first")
+        element("sanction.reason.spam").tap()
+        XCTAssertTrue(element("sanction.save").isEnabled)
+        element("sanction.save").tap()
+
+        // Suspending the author settles the report, so it leaves the queue.
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8))
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    @MainActor
+    func testAdminBansAUserOnlyAfterConfirming() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.sanction").tap()
+        element("sanction.kind").buttons["Ban"].tap()
+        element("sanction.reason.dangerousAdvice").tap()
+        element("sanction.save").tap()
+        XCTAssertTrue(element("sanction.confirmBan").waitForExistence(timeout: 5), "A ban asks first")
+        element("sanction.confirmBan").tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8), "The report leaves the queue")
+    }
+
+    @MainActor
+    func testAdminLiftsASuspensionFromTheUsersTab() throws {
+        signIn(as: "admin")
+        element("tab.admin.users").tap()
+        XCTAssertTrue(element("users.row.user_spamking").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("users.row.user_fakecoach").exists)
+
+        element("users.lift.user_spamking").tap()
+        element("users.confirmLift").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("users.row.user_fakecoach").exists, "The ban stays")
+    }
+
+    @MainActor
+    func testAdminHandlesFlaggedGroups() throws {
+        signIn(as: "admin")
+        element("admin.action.groups").tap()
+        XCTAssertTrue(element("groups.row.group-deals").waitForExistence(timeout: 5))
+
+        element("groups.warn.group-deals").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["groups.row.group-deals"].waitForNonExistence(timeout: 5), "A warned group leaves the list")
+
+        element("groups.remove.group-quickfix").tap()
+        element("groups.confirmRemove").tap()
+        XCTAssertTrue(element("groups.empty").waitForExistence(timeout: 8), "Nothing is left to decide")
     }
 
     @MainActor
@@ -723,9 +1163,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(approve.isEnabled)
         approve.tap()
 
-        let alert = app.alerts["Application approved"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        // An animated confirmation card shows for about a second, then closes the screen by itself.
+        // The card is gone before a UI test can reliably catch it, so the test checks what happens
+        // after it: the screen closes without anyone tapping an OK button.
 
         XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-reem"].waitForNonExistence(timeout: 5))
     }
@@ -745,9 +1185,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(reject.isEnabled)
         reject.tap()
 
-        let alert = app.alerts["Application rejected"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        // An animated confirmation card shows for about a second, then closes the screen by itself.
+        // The card is gone before a UI test can reliably catch it, so the test checks what happens
+        // after it: the screen closes without anyone tapping an OK button.
         XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-omar"].waitForNonExistence(timeout: 5))
     }
 
@@ -761,9 +1201,8 @@ final class HarakaUITests: XCTestCase {
             turnOn("verify.check.\(check)")
         }
         element("verify.approve").tap()
-        let alert = app.alerts["Application approved"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["OK"].tap()
+        // The confirmation card closes the screen by itself; wait for the application to leave the queue.
+        XCTAssertTrue(app.descendants(matching: .any)["verify.row.application-dana"].waitForNonExistence(timeout: 8))
 
         // Same app run: switch to a Member and look under Nutrition Advisors.
         element("tab.admin.settings").tap()
@@ -815,6 +1254,107 @@ final class HarakaUITests: XCTestCase {
         }
     }
 
+    // MARK: - Account Settings & Notifications
+
+    @MainActor
+    private func openAccountSettings() {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+        element("profile.accountSettings").tap()
+    }
+
+    @MainActor
+    func testEditingTheProfileShowsSavedAndCloses() throws {
+        openAccountSettings()
+        element("settings.editProfile").tap()
+        let name = element("editProfile.name")
+        name.tap()
+        name.typeText("x")
+        element("editProfile.save").tap()
+        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5), "The Save button turns green and says Saved")
+        XCTAssertTrue(element("settings.header", timeout: 6).exists, "The screen closes back to Account Settings")
+    }
+
+    @MainActor
+    func testWrongCurrentPasswordIsRejected() throws {
+        openAccountSettings()
+        element("settings.password").tap()
+        type("Wrongpass1", into: "password.current")
+        type("NewPassword1", into: "password.new")
+        type("NewPassword1", into: "password.confirm")
+        element("password.save").tap()
+        XCTAssertTrue(app.staticTexts["That isn't your current password."].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testDeletingTheAccountNeedsTheWordAndSignsOut() throws {
+        openAccountSettings()
+        element("settings.deleteAccount").tap()
+        XCTAssertFalse(element("deleteAccount.confirm").isEnabled, "Locked until DELETE is typed")
+        type("DELETE", into: "deleteAccount.field")
+        XCTAssertTrue(element("deleteAccount.confirm").isEnabled)
+        element("deleteAccount.confirm").tap()
+        XCTAssertTrue(element("devLauncher.member", timeout: 10).exists, "Signed out, back to the start")
+    }
+
+    @MainActor
+    func testMarkAllReadClearsTheBell() throws {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+        element("bell").tap()
+        let markAll = element("notifications.markAll")
+        XCTAssertTrue(markAll.isEnabled, "Sample data has unread notifications")
+        markAll.tap()
+        let disabled = NSPredicate(format: "isEnabled == false")
+        expectation(for: disabled, evaluatedWith: markAll)
+        waitForExpectations(timeout: 5)
+    }
+
+    @MainActor
+    func testAdvisorAssignsAndUnassignsMealPlan() {
+        signIn(as: "advisor")
+        element("tab.advisor.mealPlans").tap()
+        element("New Meal Plan").tap()
+        let name = app.textFields["advisor.plan.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Training Meals")
+        app.swipeUp()
+        element("Add to Day").tap()
+
+        let client = element("advisor.plan.client")
+        if !client.isHittable { app.swipeUp() }
+        client.tap()
+        element("Naser").tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Naser"].waitForExistence(timeout: 5))
+
+        element("tab.advisor.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        app.swipeUp()
+        element("Advisor Updates").tap()
+        // Section headers can be shown in capitals, so match the day header without caring about case.
+        let dayHeader = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Training Meals · Day 1")).firstMatch
+        XCTAssertTrue(dayHeader.waitForExistence(timeout: 5))
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "advisor")
+        element("tab.advisor.mealPlans").tap()
+        element("Training Meals").tap()
+        app.swipeUp()
+        element("Unassign Plan").tap()
+        XCTAssertTrue(app.staticTexts["Draft"].waitForExistence(timeout: 5))
+
+        element("Training Meals").tap()
+        app.swipeUp()
+        element("Delete Plan").tap()
+        element("advisor.plan.confirmDelete").tap()
+        XCTAssertTrue(app.staticTexts["No saved plans"].waitForExistence(timeout: 5))
+    }
+
     // MARK: - Helpers
 
     @MainActor
@@ -824,8 +1364,55 @@ final class HarakaUITests: XCTestCase {
         element("devLauncher.\(role)", timeout: 15).tap()
     }
 
+    /// New Chat doesn't list everyone: it shows recent chats, and a search finds the rest.
+    @MainActor
+    func testNewChatFindsPeopleBySearch() throws {
+        openMessages()
+        element("messages.newChat").tap()
+
+        // Recent chats first: Coach Sara has a chat already.
+        XCTAssertTrue(element("newChat.person.sample-sara").exists)
+        // Everyone else is hidden until a search finds them.
+        XCTAssertFalse(app.descendants(matching: .any)["newChat.person.sample-ali"].firstMatch.exists)
+
+        // New Chat's own search field (the Messages list behind it has a different prompt).
+        let search = app.searchFields["Search by name"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("al")
+        XCTAssertTrue(element("newChat.person.sample-ali").exists)
+
+        element("newChat.person.sample-ali").tap()
+        element("newChat.start").tap()
+        // The new chat opens, with the message bar.
+        XCTAssertTrue(element("chat.input", timeout: 8).exists)
+    }
+
+    /// Signs in as a member and opens Community → Messages.
+    @MainActor
+    private func openMessages() {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+        element("community.messages").tap()
+    }
+
     /// Finds an element by accessibility identifier, waiting for it to appear.
     @MainActor
+    /// Scrolls the current screen up in small steps until the element is on screen (the schedule is a
+    /// long page, and a big swipe can jump past lazily built rows).
+    private func scrollTo(_ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        // A locked (disabled) element is never "hittable", so check that it is on screen instead.
+        let screen = app.windows.firstMatch.frame
+        var steps = 0
+        while !(target.exists && screen.contains(CGPoint(x: target.frame.midX, y: target.frame.midY))) && steps < 25 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            from.press(forDuration: 0.05, thenDragTo: to)
+            steps += 1
+        }
+    }
+
     private func element(
         _ identifier: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {

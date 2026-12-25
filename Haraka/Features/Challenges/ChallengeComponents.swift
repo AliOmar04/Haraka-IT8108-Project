@@ -7,15 +7,15 @@ enum ChallengeRoute: Hashable {
     /// Screen 10.3 Challenge Leaderboard.
     case leaderboard(Challenge.ID)
     /// The challenge's group chat (Screen 12.2, Feature 12).
-    case chat(name: String)
+    case chat(ChatTarget)
 
     @ViewBuilder
     var screen: some View {
         switch self {
         case .leaderboard(let id):
             ChallengeLeaderboardView(challengeID: id)
-        case .chat(let name):
-            PlaceholderScreen(title: "\(name)", screen: "12.2 Group Chat", feature: "F12", owner: "Khalid")
+        case .chat(let target):
+            ChatRoomView(target: target)
         }
     }
 }

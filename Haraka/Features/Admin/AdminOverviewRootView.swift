@@ -16,6 +16,7 @@ struct AdminOverviewRootView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Overview")
         .navigationSubtitle("Admin · Haraka")
@@ -48,7 +49,10 @@ struct AdminOverviewRootView: View {
                     DailyActiveUsersCard(days: store.stats.dailyActiveUsers)
                 }
             } trailing: {
-                actionRequired
+                VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                    actionRequired
+                    gymHoursCard
+                }
             }
         }
     }
@@ -124,7 +128,7 @@ struct AdminOverviewRootView: View {
                 symbol: .community,
                 tint: .indigoStrong,
                 background: .indigoTint,
-                title: groupsTitle(store.flaggedGroups.count),
+                title: groupsTitle(store.openFlaggedGroups.count),
                 subtitle: groupReasons
             ) {
                 Image(symbol: .disclosure)
@@ -151,6 +155,38 @@ struct AdminOverviewRootView: View {
             Image(symbol: .done)
                 .foregroundStyle(.success)
                 .accessibilityLabel("All done")
+        }
+    }
+
+    // MARK: Gym hours
+
+    /// Opens the gym opening-hours settings, which decide when gym coaches can be booked.
+    private var gymHoursCard: some View {
+        VStack(alignment: .leading, spacing: Spacing.cardGap) {
+            Text("Gyms")
+                .font(.haraka.title)
+                .foregroundStyle(.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+
+            HarakaCard {
+                NavigationLink(value: AdminRoute.gymHours) {
+                    ActionRequiredRow(
+                        symbol: .schedule,
+                        tint: .indigoStrong,
+                        background: .indigoTint,
+                        title: Text("Gym operating hours"),
+                        subtitle: Text("Set opening and closing times for each day")
+                    ) {
+                        Image(symbol: .disclosure)
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("admin.gymHours")
+            }
         }
     }
 
@@ -192,7 +228,7 @@ struct AdminOverviewRootView: View {
     /// "Spam or unsafe advice": the distinct reasons, with the later ones in lower case.
     private var groupReasons: Text {
         var reasons: [String] = []
-        for reason in store.flaggedGroups.map(\.reason) where !reasons.contains(reason) {
+        for reason in store.openFlaggedGroups.map(\.reason) where !reasons.contains(reason) {
             reasons.append(reason)
         }
         let sentence = reasons.enumerated()

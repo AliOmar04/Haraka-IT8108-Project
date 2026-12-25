@@ -97,7 +97,7 @@ struct ChallengeLeaderboardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: ChallengeRoute.chat(name: challenge.name)) {
+                NavigationLink(value: ChallengeRoute.chat(.challenge(id: challenge.id, name: challenge.name))) {
                     Label("Challenge chat", symbol: .messages)
                 }
                 .accessibilityIdentifier("leaderboard.chat")
@@ -153,7 +153,7 @@ struct ChallengeLeaderboardView: View {
     private func logButton(_ challenge: Challenge) -> some View {
         if challenge.kind == .habit {
             let isDone = store.todayScore(in: challenge) > 0
-            PrimaryButton(isDone ? "Done for Today" : "I Did It Today", symbol: .done) {
+            PrimaryButton(isDone ? "Done for Today" : "I Did It Today", symbol: .done, isSuccess: isDone, successTitle: "Done for Today") {
                 log(1, in: challenge)
             }
             .disabled(isDone)

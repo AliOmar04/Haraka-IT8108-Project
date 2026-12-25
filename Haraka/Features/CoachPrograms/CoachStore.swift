@@ -63,6 +63,33 @@ final class CoachStore {
         programs.first { $0.assignedClientIDs.contains(clientID) }
     }
 
+    // MARK: Member side (Screen 13.4)
+
+    /// The client the signed-in demo member is. Until real accounts are linked to coaches
+    /// (Firebase), the member demo role is the coach's client Fatima.
+    static let demoMemberClientID = SampleCoaching.fatima.id
+
+    /// The member's own completed workouts that their coach can review, newest first.
+    func workouts(forMember clientID: Client.ID) -> [ClientWorkout] {
+        clientWorkouts.filter { $0.clientID == clientID }
+    }
+
+    /// Feedback the coach sent to this member, newest first.
+    func feedback(forMember clientID: Client.ID) -> [(workout: ClientWorkout, feedback: CoachFeedback)] {
+        workouts(forMember: clientID)
+            .compactMap { workout in workout.feedback.map { (workout, $0) } }
+            .sorted { $0.feedback.sentAt > $1.feedback.sentAt }
+    }
+
+    /// Saves an uploaded form-check video on a workout. While the workout is still unreviewed,
+    /// it moves to the top of the coach's "Needs attention" list (a video review comes first).
+    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws {
+        guard let index = clientWorkouts.firstIndex(where: { $0.id == workoutID }) else { return }
+        try await service.attachFormVideo(url, exercise: exercise, to: workoutID)
+        clientWorkouts[index].formVideoURL = url
+        clientWorkouts[index].formVideoExercise = exercise
+    }
+
     // MARK: Dashboard (Screen 13.1)
 
     var activeClientCount: Int { clients.count }
@@ -133,6 +160,26 @@ final class CoachStore {
             try await save(updated)
         }
         try await save(assigned)
+    }
+
+    /// Takes a client off their program. The program stays in the library (as a draft if nobody
+    /// else is enrolled), and the client keeps their workout history.
+    func unassign(_ clientID: Client.ID) async throws {
+        guard var program = program(for: clientID) else { return }
+        program.assignedClientIDs.removeAll { $0 == clientID }
+        try await save(program)
+    }
+
+    /// How far a client has got: workouts they completed and sets done compared with the sets
+    /// their program planned for those workouts.
+    func progress(for clientID: Client.ID) -> ClientProgress {
+        let workouts = clientWorkouts.filter { $0.clientID == clientID }
+        return ClientProgress(
+            workouts: workouts.count,
+            reviewed: workouts.filter(\.isReviewed).count,
+            completedSets: workouts.reduce(0) { $0 + $1.workout.completedSets },
+            plannedSets: workouts.reduce(0) { $0 + $1.plannedSets }
+        )
     }
 
     /// Sends feedback on a client workout, which takes it off the "Needs attention" list.

@@ -10,15 +10,28 @@ import SwiftUI
     @State private var challengeStore = ChallengeStore()
     /// Posts, groups and events (Feature 11), shared by the feed, the group pages and the composer.
     @State private var communityStore = CommunityStore()
+    /// Chats (Feature 12), shared by Messages and every chat screen.
+    @State private var chatStore = ChatStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
     @State private var coachStore = CoachStore()
     /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
-    @State private var expertStore = ExpertStore()
+    @State private var expertStore = ExpertStore(
+        // Two finished sample sessions let the demo show "Review"; reminders are real notifications
+        // except in sample-data runs (UI tests), which must not ask for permission.
+        service: MockExpertService(includesPastSessions: true),
+        reminders: FirebaseSetup.usesSampleData ? NoSessionReminders() : LocalSessionReminders()
+    )
     /// Moderation reports, expert applications and platform numbers (Feature 15), shared by the Admin tabs.
     @State private var adminStore = AdminStore()
+    @State private var accountSettingsStore = AccountSettingsStore()
+    @State private var notificationStore = NotificationStore()
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
+
+    /// Make a new, empty feed and challenge list (at launch, and after someone signs out).
+    private let makeCommunityStore: () -> CommunityStore
+    private let makeChallengeStore: () -> ChallengeStore
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -26,25 +39,69 @@ import SwiftUI
 
         // UI tests start the app with `-sampleData`, so they use the in-memory sample services and
         // don't depend on the internet or on what is saved in the database.
-        if !FirebaseSetup.usesSampleData {
-            // Real accounts (Feature 1): Firebase Authentication and the `users` collection.
-            _appState = State(initialValue: AppState(session: FirebaseSessionService()))
-            // Each phone is its own member until real sign-in (Feature 1) gives members Firebase ids.
+        if FirebaseSetup.usesSampleData {
+            makeCommunityStore = { CommunityStore() }
+            makeChallengeStore = { ChallengeStore() }
+            // The failure cases can be shown without a real phone: `-locationOff` acts as if location
+            // was refused, and `-liveSessionOffline` as if the group can't be reached.
             _groupActivityStore = State(initialValue: GroupActivityStore(
-                service: FirestoreGroupActivityService(memberID: { DeviceMemberID.current() }),
+                liveService: MockLiveSessionService(isOffline: CommandLine.arguments.contains("-liveSessionOffline")),
+                positionSource: CommandLine.arguments.contains("-locationOff")
+                    ? DeniedPositionSource() : SimulatedPositionSource.sample
+            ))
+        } else {
+            // Real accounts (Feature 1): Firebase Authentication and the `users` collection.
+            let appState = AppState(session: FirebaseSessionService())
+            _appState = State(initialValue: appState)
+            // The signed-in account's id. The Debug role picker signs in as a "mock-" sample user that
+            // every phone shares, so it falls back to this phone's own id and two phones stay two people.
+            let accountID = {
+                let id = appState.currentUser?.id ?? ""
+                return id.isEmpty || id.hasPrefix("mock-") ? DeviceMemberID.current() : id
+            }
+            // Chats belong to the signed-in account, so two phones signed in as different people
+            // can talk to each other. Until someone is signed in the chat has no member.
+            _chatStore = State(initialValue: ChatStore(
+                service: FirestoreChatService(
+                    memberID: accountID,
+                    memberName: { appState.currentUser?.name ?? "Member" }
+                )
+            ))
+            // Finished workouts, joined activities and live sessions belong to the signed-in account,
+            // so they follow the member to another phone.
+            _workoutStore = State(initialValue: WorkoutStore(service: FirestoreWorkoutService(memberID: accountID)))
+            _groupActivityStore = State(initialValue: GroupActivityStore(
+                service: FirestoreGroupActivityService(memberID: accountID),
                 // The live session shares positions through the database, and uses the phone's GPS.
-                liveService: FirestoreLiveSessionService(memberID: { DeviceMemberID.current() }),
+                liveService: FirestoreLiveSessionService(memberID: accountID),
                 positionSource: GPSPositionSource()
             ))
             // The feed and the groups are shared by every phone.
-            _communityStore = State(initialValue: CommunityStore(
-                service: FirestoreCommunityService(memberID: { DeviceMemberID.current() })
-            ))
+            makeCommunityStore = {
+                CommunityStore(service: FirestoreCommunityService(memberID: { DeviceMemberID.current() }))
+            }
             // Challenges are saved per phone for now, with the sample friends.
-            _challengeStore = State(initialValue: ChallengeStore(
-                service: FirestoreChallengeService(memberID: { DeviceMemberID.current() })
-            ))
+            makeChallengeStore = {
+                ChallengeStore(service: FirestoreChallengeService(memberID: { DeviceMemberID.current() }))
+            }
         }
+        _communityStore = State(initialValue: makeCommunityStore())
+        _challengeStore = State(initialValue: makeChallengeStore())
+    }
+
+    /// Signed out: the next account must not see the last one's personal data.
+    ///
+    /// Bookings, coach and admin data stay on purpose. A member's booking has to be there when the
+    /// expert signs in on the same phone, and until those features use the database it is only in memory.
+    private func clearPersonalData() {
+        workoutStore.reset()
+        groupActivityStore.reset()
+        // New stores instead of a reset: their sample services keep what was saved, too.
+        communityStore = makeCommunityStore()
+        challengeStore = makeChallengeStore()
+        wellnessStore = WellnessStore()
+        accountSettingsStore = AccountSettingsStore()
+        notificationStore = NotificationStore()
     }
 
     var body: some Scene {
@@ -55,10 +112,16 @@ import SwiftUI
                 .environment(groupActivityStore)
                 .environment(challengeStore)
                 .environment(communityStore)
+                .environment(chatStore)
                 .environment(coachStore)
                 .environment(expertStore)
                 .environment(adminStore)
+                .environment(accountSettingsStore)
+                .environment(notificationStore)
                 .environment(wellnessStore)
+                .onChange(of: appState.currentUser?.id) { _, id in
+                    if id == nil { clearPersonalData() }
+                }
         }
     }
 }

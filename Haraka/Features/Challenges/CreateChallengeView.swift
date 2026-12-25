@@ -14,6 +14,8 @@ struct CreateChallengeView: View {
 
     @State private var isConfirmingDiscard = false
     @State private var isWorking = false
+    /// True once the challenge is saved. The button turns green and says "Created", then the screen closes.
+    @State private var didCreate = false
     @State private var didFail = false
 
     init(draft: ChallengeDraft = ChallengeDraft(), onCreate: @escaping () -> Void = {}) {
@@ -65,8 +67,9 @@ struct CreateChallengeView: View {
                             .foregroundStyle(.textSecondary)
                             .multilineTextAlignment(.center)
                     }
-                    PrimaryButton("Create Challenge") { create() }
-                        .disabled(!draft.isValid || isWorking)
+                    PrimaryButton("Create Challenge", isLoading: isWorking, isSuccess: didCreate, successTitle: "Created") { create() }
+                        // The button shows its own spinner and done state, so it only greys out for an invalid draft.
+                        .disabled(!draft.isValid)
                         .accessibilityIdentifier("create.submit")
                 }
                 .frame(maxWidth: Size.controlMaxWidth)
@@ -255,16 +258,21 @@ struct CreateChallengeView: View {
     }
 
     private func create() {
+        guard !isWorking, !didCreate else { return }
         isWorking = true
         Task {
             do {
                 try await store.create(draft)
+                isWorking = false
+                didCreate = true
+                // Let the button show "Created" for a moment, then close.
+                try? await Task.sleep(for: .seconds(1.1))
                 onCreate()
                 dismiss()
             } catch {
+                isWorking = false
                 didFail = true
             }
-            isWorking = false
         }
     }
 }

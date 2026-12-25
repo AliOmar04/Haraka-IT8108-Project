@@ -24,7 +24,17 @@ final class MockAdminService: AdminService {
         SampleAdmin.flaggedGroups
     }
 
+    func sanctions() async throws -> [UserSanction] {
+        SampleAdmin.sanctions(now: now())
+    }
+
+    func save(_ sanction: UserSanction) async throws {}
+
+    func lift(_ sanctionID: UserSanction.ID) async throws {}
+
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
+
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason?) async throws {}
 
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
 }
@@ -50,6 +60,21 @@ enum SampleAdmin {
         FlaggedGroup(id: "group-deals", name: "Daily Shred Deals", reason: "Spam", memberCount: 128),
         FlaggedGroup(id: "group-quickfix", name: "Quick Fix Diets", reason: "Unsafe advice", memberCount: 342),
     ]
+
+    /// Two earlier decisions, so the Users tab has something to show: a spammer suspended for a few
+    /// more days, and a banned account.
+    static func sanctions(now: Date) -> [UserSanction] {
+        [
+            UserSanction(
+                userHandle: "user_spamking", kind: .suspension, reason: .spam, note: "",
+                startedAt: now.addingTimeInterval(-2 * 86_400), endsAt: now.addingTimeInterval(5 * 86_400)
+            ),
+            UserSanction(
+                userHandle: "user_fakecoach", kind: .ban, reason: .fakeAccount, note: "Pretended to be a verified coach.",
+                startedAt: now.addingTimeInterval(-9 * 86_400), endsAt: nil
+            ),
+        ]
+    }
 
     static func reports(now: Date) -> [ModerationReport] {
         let hour: TimeInterval = 3_600
@@ -119,7 +144,8 @@ enum SampleAdmin {
         return [
             ExpertApplication(
                 id: "application-reem", name: "Reem A.", kind: .fitnessCoach, appliedAt: now - 2 * day,
-                documents: documents(certificate: "Yoga Alliance RYT-200 certificate", size: "1.2 MB")
+                documents: documents(certificate: "Yoga Alliance RYT-200 certificate", size: "1.2 MB"),
+                expertID: "expert-reem-a"
             ),
             ExpertApplication(
                 id: "application-dana", name: "Dana R.", kind: .nutritionAdvisor, appliedAt: now - 1 * day,
@@ -128,19 +154,23 @@ enum SampleAdmin {
             ),
             ExpertApplication(
                 id: "application-omar", name: "Omar T.", kind: .fitnessCoach, appliedAt: now - 1 * day,
-                documents: documents(certificate: "NASM Certified Personal Trainer", size: "980 KB")
+                documents: documents(certificate: "NASM Certified Personal Trainer", size: "980 KB"),
+                expertID: "expert-omar"
             ),
             ExpertApplication(
                 id: "application-salma", name: "Salma N.", kind: .nutritionAdvisor, appliedAt: now - 12 * 3_600,
-                documents: documents(certificate: "Registered Dietitian licence", size: "1.8 MB")
+                documents: documents(certificate: "Registered Dietitian licence", size: "1.8 MB"),
+                expertID: "expert-salma"
             ),
             ExpertApplication(
                 id: "application-yaser", name: "Yaser H.", kind: .fitnessCoach, appliedAt: now - 6 * 3_600,
-                documents: documents(certificate: "ACE Group Fitness Instructor", size: "1.1 MB")
+                documents: documents(certificate: "ACE Group Fitness Instructor", size: "1.1 MB"),
+                expertID: "expert-yaser"
             ),
             ExpertApplication(
                 id: "application-mona", name: "Mona F.", kind: .fitnessCoach, appliedAt: now - 3 * 3_600,
-                documents: documents(certificate: "Certified Pilates Instructor", size: "1.5 MB")
+                documents: documents(certificate: "Certified Pilates Instructor", size: "1.5 MB"),
+                expertID: "expert-mona"
             ),
         ]
     }

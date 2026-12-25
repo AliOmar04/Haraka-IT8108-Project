@@ -43,6 +43,16 @@ final class ActiveWorkoutViewModel {
 
     var completedSets: Int { WorkoutMath.completedSets(in: logs) }
 
+    /// Weight lifted so far, in kilograms.
+    var volume: Double { WorkoutMath.volume(of: logs) }
+
+    /// Reps done so far, for workouts without weights (HIIT).
+    var completedReps: Int {
+        logs.flatMap(\.sets).filter(\.isDone).reduce(0) { $0 + $1.reps }
+    }
+
+    var usesWeights: Bool { plan.exercises.contains { $0.sets.contains { $0.weight > 0 } } }
+
     var totalSets: Int { logs.reduce(0) { $0 + $1.sets.count } }
 
     // MARK: Time

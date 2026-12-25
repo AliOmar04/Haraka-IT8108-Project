@@ -41,6 +41,9 @@ struct StatTile: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                // Odometer: the digits roll into place instead of swapping.
+                .contentTransition(.numericText())
+                .harakaAnimation(Motion.quick, value: value)
         }
         .padding(Spacing.cardGap)
         .frame(maxWidth: .infinity, minHeight: Size.statTileHeight, maxHeight: .infinity, alignment: .topLeading)

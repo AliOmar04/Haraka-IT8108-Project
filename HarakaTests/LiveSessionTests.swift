@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 import Testing
 @testable import Haraka
 
@@ -144,8 +145,23 @@ struct MockLiveSessionServiceTests {
 
 /// Positions the test hands over one by one, instead of GPS.
 private struct NoPositions: PositionSource {
-    func positions(for activity: GroupActivity) -> AsyncStream<GeoPoint> {
+    func positions(for activity: GroupActivity) -> AsyncStream<PositionUpdate> {
         AsyncStream { $0.finish() }
+    }
+}
+
+/// The first message fails, the next ones arrive.
+private final class FlakyLiveSessionService: LiveSessionService {
+    let memberID = "me"
+    private(set) var attempts: [LiveMessage] = []
+
+    func participants(in activity: GroupActivity) -> AsyncStream<[LiveParticipant]> { AsyncStream { $0.finish() } }
+    func messages(in activity: GroupActivity) -> AsyncStream<[LiveMessage]> { AsyncStream { $0.finish() } }
+    func share(_ me: LiveParticipant, in activity: GroupActivity) async throws {}
+    func stopSharing(in activity: GroupActivity) async throws {}
+    func send(_ message: LiveMessage, in activity: GroupActivity) async throws {
+        attempts.append(message)
+        if attempts.count == 1 { throw DeadlineError() }
     }
 }
 
@@ -162,11 +178,12 @@ struct LiveSessionStoreTests {
 
     private func makeStore(
         type: ActivityType = .walk,
+        isOffline: Bool = false,
         clock: TestClock
     ) -> (store: LiveSessionStore, service: MockLiveSessionService, activity: GroupActivity) {
         var activity = SampleGroupActivities.activities(around: start)[0]
         activity.type = type
-        let service = MockLiveSessionService(startedAt: start, now: { clock.date })
+        let service = MockLiveSessionService(startedAt: start, isOffline: isOffline, now: { clock.date })
         let store = LiveSessionStore(
             activity: activity, memberName: "Naser", service: service,
             positionSource: NoPositions(), now: { clock.date }
@@ -272,7 +289,7 @@ struct LiveSessionStoreTests {
         #expect(store.memberCount == 1, "Alone until the group arrives")
 
         let running = Task { await store.run() }
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { store.memberCount == 9 && store.latestMessage != nil }
         running.cancel()
 
         #expect(store.memberCount == 9, "Eight sample members and the member")
@@ -290,14 +307,105 @@ struct LiveSessionStoreTests {
 
         await store.sendSOS()
 
-        #expect(store.didSendSOS)
+        #expect(store.sosResult == .sentWithLocation)
         let sos = try #require(service.currentMessages().last)
         #expect(sos.kind == .sos)
         #expect(sos.authorID == "me")
         #expect(sos.location != nil)
 
-        store.dismissSOSConfirmation()
-        #expect(!store.didSendSOS)
+        store.dismissSOSResult()
+        #expect(store.sosResult == nil)
+    }
+
+    @Test func anSOSWithLocationOffSaysTheGroupDoesNotKnowWhere() async throws {
+        let (store, service, _) = makeStore(clock: TestClock(start))
+        store.handle(.denied)
+        #expect(store.isLocationOff)
+
+        await store.sendSOS()
+
+        #expect(store.sosResult == .sentWithoutLocation)
+        let sos = try #require(service.currentMessages().last)
+        #expect(sos.kind == .sos)
+        #expect(sos.location == nil)
+        #expect(sos.text.contains("Location unknown"))
+    }
+
+    @Test func anSOSAfterLocationWasTurnedOffSendsTheLastPlaceKnown() async {
+        let (store, _, _) = makeStore(clock: TestClock(start))
+        await store.receive(point(metresNorth: 40))
+        store.handle(.denied)
+
+        await store.sendSOS()
+        #expect(store.sosResult == .sentWithLastLocation)
+
+        // Turned on again: back to normal.
+        store.handle(.position(point(metresNorth: 60)))
+        await store.sendSOS()
+        #expect(store.sosResult == .sentWithLocation)
+    }
+
+    @Test func anSOSThatDoesNotReachTheGroupIsNeverShownAsSent() async {
+        let (store, service, _) = makeStore(isOffline: true, clock: TestClock(start))
+        await store.receive(point(metresNorth: 40))
+
+        await store.sendSOS()
+
+        #expect(store.sosResult == .failed)
+        #expect(store.isOffline)
+        #expect(!service.currentMessages().contains { $0.kind == .sos })
+    }
+
+    @Test func aFailedChatMessageIsReported() async {
+        let (store, _, _) = makeStore(isOffline: true, clock: TestClock(start))
+        #expect(await store.send("Hi") == false)
+        #expect(store.isOffline)
+    }
+
+    @Test func sendingAFailedMessageAgainKeepsItsID() async {
+        let service = FlakyLiveSessionService()
+        let store = LiveSessionStore(
+            activity: SampleGroupActivities.activities(around: start)[0], memberName: "Naser",
+            service: service, positionSource: NoPositions()
+        )
+        await store.sendSOS()
+        #expect(store.sosResult == .failed)
+        await store.sendSOS()
+        #expect(store.sosResult == .sentWithoutLocation)
+        #expect(!store.isOffline)
+        #expect(service.attempts.count == 2)
+        #expect(Set(service.attempts.map(\.id)).count == 1, "The group must not get two SOS")
+    }
+
+    @Test func distanceKeepsCountingWithNoInternet() async {
+        let (store, _, _) = makeStore(isOffline: true, clock: TestClock(start))
+        await store.receive(point(metresNorth: 0))
+        await store.receive(point(metresNorth: 100))
+        #expect(store.isOffline)
+        #expect(abs(store.distanceKm - 0.1) < 0.005)
+    }
+
+    @Test func anotherMembersSOSIsPinnedOnTheMapButNotYourOwn() async throws {
+        let (store, service, activity) = makeStore(clock: TestClock(start))
+        let sara = LiveMessage(id: "1", authorID: "sara", authorName: "Sara", text: "Sara needs help",
+                               sentAt: start, kind: .sos, location: point(metresNorth: 10))
+        try await service.send(sara, in: activity)
+        await store.receive(point(metresNorth: 0))
+        await store.sendSOS()
+
+        let running = Task { await store.run() }
+        try await waitUntil { !store.sosAlerts.isEmpty }
+        running.cancel()
+
+        #expect(store.sosAlerts.map(\.authorID) == ["sara"])
+    }
+
+    @Test func theRouteMapLeavesRoomAroundThePins() {
+        let route = SampleGroupActivities.activities(around: start)[0].route
+        let region = LiveSessionMath.region(fitting: route)
+        let longitudes = route.map(\.longitude)
+        let width = (longitudes.max() ?? 0) - (longitudes.min() ?? 0)
+        #expect(region.span.longitudeDelta > width * 1.5)
     }
 
     @Test func emptyMessagesAreNotSent() async {
@@ -343,5 +451,13 @@ struct LiveSessionAccessTests {
 
         #expect(yoga.route.isEmpty)
         #expect(!store.canOpenLiveSession(yoga, now: now))
+    }
+}
+
+/// Waits until `condition` is true, for up to 5 seconds, so a busy Mac doesn't fail the test.
+@MainActor
+private func waitUntil(_ condition: () -> Bool) async throws {
+    for _ in 0..<100 where !condition() {
+        try await Task.sleep(for: .milliseconds(50))
     }
 }

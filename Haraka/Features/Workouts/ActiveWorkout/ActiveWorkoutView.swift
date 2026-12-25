@@ -122,9 +122,18 @@ struct ActiveWorkoutView: View {
     private func stats(at date: Date) -> some View {
         HStack(spacing: Spacing.tileGap) {
             StatTile(symbol: .move, tint: .igniteStrong, label: "kcal", value: "\(session.calories(at: date))")
-            // Heart rate needs an Apple Watch (HealthKit), so the tile shows a dash without one.
-            StatTile(symbol: .heartRate, tint: .coralStrong, label: "bpm (Watch)", value: "–")
-            if !session.plan.isTimedSession {
+            // The prototype shows heart rate here, which needs an Apple Watch. These tiles only
+            // show numbers the phone really has.
+            if session.plan.isTimedSession {
+                StatTile(symbol: .duration, tint: .textSecondary, label: "min planned",
+                         value: "\(session.plan.estimatedMinutes)")
+            } else {
+                if session.usesWeights {
+                    StatTile(symbol: .train, tint: .igniteStrong, label: "kg lifted",
+                             value: session.volume.formatted(.number.precision(.fractionLength(0))))
+                } else {
+                    StatTile(symbol: .train, tint: .igniteStrong, label: "reps", value: "\(session.completedReps)")
+                }
                 StatTile(symbol: .done, tint: .success, label: "sets",
                          value: "\(session.completedSets)/\(session.totalSets)")
             }

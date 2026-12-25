@@ -34,6 +34,7 @@ struct TrainRootView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .background(.appBackground)
+        .clearsFloatingTabBar()
         .navigationTitle("Train")
         .navigationBarTitleDisplayMode(.large)
         .searchable(
@@ -97,22 +98,30 @@ enum TrainSegment: String, CaseIterable, Identifiable {
     }
 }
 
-/// Screens pushed from the Train tab that belong to other features.
+/// Screens pushed from the Train tab.
 enum TrainDestination: Hashable {
+    /// A saved workout from History (Feature 4).
+    case workout(CompletedWorkout.ID)
     /// Screen 5.1 Nearby Activities map (Feature 5).
     case groupActivities
     /// Screen 14.1 Find an Expert (Feature 14).
     case findExpert
+    /// Screen 13.4 Coach Feedback: form videos and the coach's replies (Feature 13).
+    case coachFeedback
     /// Screen 14.2 Expert Profile (Feature 14), e.g. an activity's verified host.
     case expertProfile(name: String)
 
     @ViewBuilder
     var screen: some View {
         switch self {
+        case .workout(let id):
+            WorkoutDetailView(workoutID: id)
         case .groupActivities:
             NearbyActivitiesView()
         case .findExpert:
             FindExpertView()
+        case .coachFeedback:
+            MemberCoachFeedbackView()
         case .expertProfile(let name):
             ExpertProfileView(name: name)
         }
@@ -126,6 +135,7 @@ enum TrainDestination: Hashable {
     .environment(WorkoutStore())
     .environment(GroupActivityStore())
     .environment(ExpertStore())
+    .environment(CoachStore())
 }
 
 #Preview("Train Hub — Dark") {

@@ -10,6 +10,8 @@ final class AdminStore {
     private(set) var reports: [ModerationReport] = []
     private(set) var applications: [ExpertApplication] = []
     private(set) var flaggedGroups: [FlaggedGroup] = []
+    /// Every suspension and ban, newest first. Lifted and finished ones stay as history.
+    private(set) var sanctions: [UserSanction] = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
@@ -35,6 +37,7 @@ final class AdminStore {
             reports = try await service.reports()
             applications = try await service.applications()
             flaggedGroups = try await service.flaggedGroups()
+            sanctions = try await service.sanctions().sorted { $0.startedAt > $1.startedAt }
             didFailToLoad = false
         } catch {
             didFailToLoad = true
@@ -85,15 +88,113 @@ final class AdminStore {
 
     // MARK: Moderation (15.2)
 
-    /// Carries out a moderation action on an open report, which then leaves the queue.
-    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {
+    /// Carries out a moderation action on an open report, which then leaves the queue. Removing
+    /// content sends the author a reason: the admin's choice, or "breaks the community rules".
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason? = nil) async throws {
         guard let index = reports.firstIndex(where: { $0.id == reportID }), reports[index].status == .open else { return }
-        try await service.resolve(reportID, with: action)
+        let reason: RemovalReason? = action == .removeContent ? (removalReason ?? .other) : nil
+        try await service.resolve(reportID, with: action, removalReason: reason)
         switch action {
-        case .removeContent: reports[index].status = .removed
+        case .removeContent:
+            reports[index].status = .removed
+            reports[index].removalReason = reason
         case .warnAuthor: reports[index].status = .warned
         case .dismiss: reports[index].status = .dismissed
+        case .sanctionAuthor: reports[index].status = .sanctioned
         }
+    }
+
+    /// Suspending or banning the author from a report settles that report, so it leaves the queue.
+    private func closeReportAfterSanction(_ reportID: ModerationReport.ID?) async {
+        guard let reportID, let index = reports.firstIndex(where: { $0.id == reportID }),
+              reports[index].status == .open else { return }
+        try? await service.resolve(reportID, with: .sanctionAuthor, removalReason: nil)
+        reports[index].status = .sanctioned
+    }
+
+    // MARK: Flagged groups
+
+    /// Flagged groups that still need a decision.
+    var openFlaggedGroups: [FlaggedGroup] {
+        flaggedGroups.filter { $0.status == .open }
+    }
+
+    /// Warns the owner, removes the group or dismisses the flag. The group then leaves the open list.
+    func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {
+        guard let index = flaggedGroups.firstIndex(where: { $0.id == groupID }),
+              flaggedGroups[index].status == .open else { return }
+        try await service.resolveGroup(groupID, with: action)
+        switch action {
+        case .warnOwner: flaggedGroups[index].status = .warned
+        case .removeGroup: flaggedGroups[index].status = .removed
+        case .dismiss: flaggedGroups[index].status = .dismissed
+        }
+    }
+
+    // MARK: Suspensions and bans (15.2, 15.4)
+
+    /// Suspensions and bans that are in force now, newest first.
+    var activeSanctions: [UserSanction] {
+        let current = now()
+        return sanctions.filter { $0.isActive(at: current) }
+    }
+
+    /// The suspension or ban in force on this user, if any.
+    func activeSanction(for userHandle: String) -> UserSanction? {
+        activeSanctions.first { $0.userHandle == userHandle }
+    }
+
+    /// Suspends a user for a set number of days. The user is told the reason.
+    @discardableResult
+    func suspend(
+        _ userHandle: String,
+        for duration: SuspensionDuration,
+        reason: SanctionReason,
+        note: String = "",
+        reportID: ModerationReport.ID? = nil
+    ) async throws -> UserSanction {
+        guard activeSanction(for: userHandle) == nil else { throw SanctionError.alreadySanctioned }
+        let start = now()
+        let sanction = UserSanction(
+            userHandle: userHandle, kind: .suspension, reason: reason,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            startedAt: start, endsAt: start.addingTimeInterval(TimeInterval(duration.days) * 86_400),
+            reportID: reportID
+        )
+        try await service.save(sanction)
+        sanctions.insert(sanction, at: 0)
+        await closeReportAfterSanction(reportID)
+        return sanction
+    }
+
+    /// Bans a user until an admin lifts it. A ban replaces a suspension that is still running.
+    @discardableResult
+    func ban(
+        _ userHandle: String,
+        reason: SanctionReason,
+        note: String = "",
+        reportID: ModerationReport.ID? = nil
+    ) async throws -> UserSanction {
+        if let current = activeSanction(for: userHandle) {
+            guard current.kind == .suspension else { throw SanctionError.alreadySanctioned }
+            try await lift(current.id)
+        }
+        let sanction = UserSanction(
+            userHandle: userHandle, kind: .ban, reason: reason,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            startedAt: now(), endsAt: nil, reportID: reportID
+        )
+        try await service.save(sanction)
+        sanctions.insert(sanction, at: 0)
+        await closeReportAfterSanction(reportID)
+        return sanction
+    }
+
+    /// Ends a suspension or ban early. The record stays as history.
+    func lift(_ sanctionID: UserSanction.ID) async throws {
+        guard let index = sanctions.firstIndex(where: { $0.id == sanctionID }), !sanctions[index].isLifted else { return }
+        try await service.lift(sanctionID)
+        sanctions[index].isLifted = true
     }
 
     // MARK: Verification (15.3)

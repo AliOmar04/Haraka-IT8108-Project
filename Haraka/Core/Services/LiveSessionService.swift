@@ -25,17 +25,24 @@ protocol LiveSessionService {
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws
 }
 
+/// What the phone says about where the member is.
+enum PositionUpdate: Hashable, Sendable {
+    case position(GeoPoint)
+    /// The member refused location access, or turned it off in Settings.
+    case denied
+}
+
 /// Where the member's own positions come from.
 protocol PositionSource {
     /// The member's positions as they move, until the caller stops listening.
-    func positions(for activity: GroupActivity) -> AsyncStream<GeoPoint>
+    func positions(for activity: GroupActivity) -> AsyncStream<PositionUpdate>
 }
 
 /// The phone's real GPS, through Core Location's async API (no delegate to manage).
 /// "When In Use" permission is asked the first time, and positions are only read while the
 /// session screen is open.
 struct GPSPositionSource: PositionSource {
-    func positions(for activity: GroupActivity) -> AsyncStream<GeoPoint> {
+    func positions(for activity: GroupActivity) -> AsyncStream<PositionUpdate> {
         AsyncStream { continuation in
             let task = Task {
                 let session = CLServiceSession(authorization: .whenInUse)
@@ -43,10 +50,12 @@ struct GPSPositionSource: PositionSource {
                 do {
                     for try await update in CLLocationUpdate.liveUpdates() {
                         if let location = update.location {
-                            continuation.yield(GeoPoint(
+                            continuation.yield(.position(GeoPoint(
                                 latitude: location.coordinate.latitude,
                                 longitude: location.coordinate.longitude
-                            ))
+                            )))
+                        } else if update.authorizationDenied || update.authorizationDeniedGlobally {
+                            continuation.yield(.denied)
                         }
                     }
                 } catch {

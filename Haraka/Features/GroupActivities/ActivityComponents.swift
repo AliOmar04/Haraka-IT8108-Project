@@ -178,3 +178,64 @@ struct JoinButton: View {
         }
     }
 }
+
+/// A short warning in the Coral alert colours: an icon, what is wrong, and an optional button.
+struct NoticeBanner<Action: View>: View {
+    let symbol: AppSymbol
+    let text: LocalizedStringKey
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        HStack(spacing: Spacing.cardGap) {
+            Image(symbol: symbol)
+                .font(.haraka.headline)
+                .foregroundStyle(.alert)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            action
+        }
+        .padding(Spacing.cardGap)
+        .background(.coralTint, in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(Color.alert.opacity(0.35))
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension NoticeBanner where Action == EmptyView {
+    init(symbol: AppSymbol, text: LocalizedStringKey) {
+        self.init(symbol: symbol, text: text) { EmptyView() }
+    }
+}
+
+/// Says location is off and what that means here, with a button to this app's page in Settings
+/// (iOS only asks for permission once, so Settings is the only way back).
+struct LocationOffNotice: View {
+    @Environment(\.openURL) private var openURL
+    let text: LocalizedStringKey
+
+    var body: some View {
+        NoticeBanner(symbol: .locationOff, text: text) {
+            PillButton("Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            .accessibilityIdentifier("location.openSettings")
+        }
+        .accessibilityIdentifier("location.off")
+    }
+}
+
+#Preview("Notices") {
+    VStack(spacing: Spacing.cardGap) {
+        LocationOffNotice(text: "Location is off. Distances are from central Manama.")
+        NoticeBanner(symbol: .offline, text: "Can't reach the group. Your time still counts, and we keep trying.")
+    }
+    .padding(Spacing.screenMargin)
+    .frame(maxHeight: .infinity)
+    .background(.appBackground)
+}

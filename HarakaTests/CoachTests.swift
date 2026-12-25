@@ -216,6 +216,62 @@ struct CoachStoreTests {
         #expect(store.enrolledClientCount == 8)
     }
 
+    @Test func removingAClientKeepsTheProgramAndTheirHistory() async throws {
+        let store = await loadedStore()
+        let fatima = SampleCoaching.fatima.id
+        let before = store.progress(for: fatima)
+        #expect(before.workouts > 0)
+
+        try await store.unassign(fatima)
+
+        #expect(store.program(for: fatima) == nil)
+        let program = try #require(store.program(id: SampleCoaching.beginnerStrength.id))
+        #expect(!program.assignedClientIDs.contains(fatima))
+        #expect(program.assignedClientIDs.count == 2)
+        #expect(store.progress(for: fatima) == before)
+    }
+
+    @Test func removingTheLastClientTurnsTheProgramBackIntoADraft() async throws {
+        let store = await loadedStore()
+        try await store.unassign(SampleCoaching.hassan.id)
+        let program = try #require(store.program(id: SampleCoaching.tenKPrep.id))
+        #expect(program.isDraft)
+    }
+
+    @Test func progressComparesSetsDoneWithSetsPlanned() async {
+        let store = await loadedStore()
+        let progress = store.progress(for: SampleCoaching.fatima.id)
+        #expect(progress.plannedSets == 9)
+        #expect(progress.completedSets <= progress.plannedSets)
+        #expect((0...1).contains(progress.fraction))
+        #expect(store.progress(for: SampleCoaching.omar.id).fraction == 0)
+    }
+
+    @Test func memberSeesOnlyTheirOwnWorkoutsAndTheCoachsFeedback() async throws {
+        let store = await loadedStore()
+        let me = CoachStore.demoMemberClientID
+        let mine = store.workouts(forMember: me)
+        #expect(!mine.isEmpty)
+        #expect(mine.allSatisfy { $0.clientID == me })
+        #expect(store.feedback(forMember: me).isEmpty)
+
+        let workout = try #require(mine.first)
+        try await store.sendFeedback(cues: [.greatDepth], message: "Nice work", for: workout.id)
+        let received = store.feedback(forMember: me)
+        #expect(received.count == 1)
+        #expect(received.first?.feedback.message == "Nice work")
+    }
+
+    @Test func uploadedFormVideoIsSavedOnTheWorkout() async throws {
+        let store = await loadedStore()
+        let workout = try #require(store.workouts(forMember: CoachStore.demoMemberClientID).first)
+        let url = try #require(URL(string: "https://res.cloudinary.com/sample/video/upload/squat"))
+        try await store.attachFormVideo(url, exercise: "Romanian deadlift", to: workout.id)
+        let saved = try #require(store.clientWorkout(id: workout.id))
+        #expect(saved.formVideoURL == url)
+        #expect(saved.formVideoExercise == "Romanian deadlift")
+    }
+
     @Test func failedLoadIsReported() async {
         let store = CoachStore(service: FailingCoachService())
         await store.load()
@@ -237,5 +293,6 @@ private final class FailingCoachService: CoachService {
     func exerciseLibrary() async throws -> [Exercise] { throw LoadError() }
     func save(_ program: CoachProgram) async throws { throw LoadError() }
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws { throw LoadError() }
+    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws { throw LoadError() }
     func nudge(_ clientID: Client.ID) async throws { throw LoadError() }
 }

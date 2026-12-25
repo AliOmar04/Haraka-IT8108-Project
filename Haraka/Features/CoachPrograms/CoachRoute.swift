@@ -5,32 +5,40 @@ import SwiftUI
 enum CoachRoute: Hashable {
     /// Screen 13.3 Client Workout Review.
     case workoutReview(ClientWorkout.ID)
+    /// The full "Needs attention" list ("See all" on the dashboard).
+    case attention
     /// The coach's program library (the Programs tab, also reachable from "My programs").
     case programs
     /// Screen 13.2 Program Builder for an existing program, optionally opened on a given week.
     case program(CoachProgram.ID, week: Int = 0)
     /// Screen 13.2 Program Builder for a new program.
     case newProgram
+    /// Screen 13.5 Enrolled Clients: each client's progress, and removing a client from a program.
+    case enrolledClients(CoachProgram.ID)
     /// Screen 2.2 AI Weekly Plan (Feature 2) for a client's AI plan.
     case aiPlan(clientName: String)
     /// Screen 12.2 chat with a client (Feature 12).
-    case chat(clientName: String)
+    case chat(ChatTarget)
 
     @ViewBuilder
     var screen: some View {
         switch self {
         case .workoutReview(let workoutID):
             ClientWorkoutReviewView(workoutID: workoutID)
+        case .attention:
+            AttentionListView()
         case .programs:
             ProgramLibraryView()
         case .program(let programID, let week):
             ProgramBuilderView(programID: programID, week: week)
         case .newProgram:
             ProgramBuilderView(programID: nil)
+        case .enrolledClients(let programID):
+            EnrolledClientsView(programID: programID)
         case .aiPlan(let clientName):
             PlaceholderScreen(title: "\(clientName)", screen: "2.2 AI Weekly Plan", feature: "F2", owner: "Naser")
-        case .chat(let clientName):
-            PlaceholderScreen(title: "\(clientName)", screen: "12.2 Group Chat", feature: "F12", owner: "Khalid")
+        case .chat(let target):
+            ChatRoomView(target: target)
         }
     }
 }

@@ -14,8 +14,11 @@ struct ReviewReportView: View {
 
     @State private var isConfirmingRemoval = false
     @State private var isConfirmingWarning = false
+    @State private var isSanctioning = false
     @State private var isSaving = false
     @State private var didFail = false
+    /// The action that was saved. Its button turns into a green "done" state in place, then this screen closes.
+    @State private var resolved: ModerationAction?
 
     var body: some View {
         if let report = store.report(id: reportID) {
@@ -50,19 +53,22 @@ struct ReviewReportView: View {
                 // Sits above the floating tab bar, which this screen is pushed under.
                 .padding(.bottom, tabBarHeight + Spacing.small)
         }
-        .alert(report.contentKind == .post ? "Remove this post?" : "Remove this message?", isPresented: $isConfirmingRemoval) {
-            Button("Cancel", role: .cancel) {}
-            Button("Remove", role: .destructive) { perform(.removeContent) }
-        } message: {
-            Text(report.contentKind == .post
-                 ? "The post will be hidden for everyone and the author will be notified with the reason."
-                 : "The message will be hidden for everyone and the author will be notified with the reason.")
+        .sheet(isPresented: $isConfirmingRemoval) {
+            RemovalReasonSheet(contentKind: report.contentKind) { reason in
+                perform(.removeContent, removalReason: reason)
+            }
         }
         .confirmationDialog("Warn \(report.authorHandle)?", isPresented: $isConfirmingWarning, titleVisibility: .visible) {
             Button("Send Warning") { perform(.warnAuthor) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("They will get a warning about this content. The content stays visible.")
+        }
+        .sheet(isPresented: $isSanctioning, onDismiss: {
+            // A suspension or ban settles the report, so there is nothing left to review here.
+            if store.report(id: reportID)?.status == .sanctioned { dismiss() }
+        }) {
+            SanctionSheet(userHandle: report.authorHandle, reportID: report.id)
         }
         .alert("Couldn't save your decision", isPresented: $didFail) {
             Button("OK") {}
@@ -140,6 +146,17 @@ struct ReviewReportView: View {
                 LabeledContent("Previous warnings") {
                     Text(report.authorWarnings.formatted())
                 }
+                if let sanction = store.activeSanction(for: report.authorHandle) {
+                    Divider()
+                    LabeledContent("Account") {
+                        if let endsAt = sanction.endsAt {
+                            Text("Suspended until \(endsAt.formatted(date: .abbreviated, time: .omitted))")
+                        } else {
+                            Text("Banned")
+                        }
+                    }
+                    .accessibilityIdentifier("report.accountStatus")
+                }
             }
             .font(.haraka.subheadline)
             .foregroundStyle(.textPrimary)
@@ -148,26 +165,75 @@ struct ReviewReportView: View {
         .accessibilityIdentifier("report.details")
     }
 
-    /// Actions in order of severity: remove, warn, dismiss.
+    /// Remove is the big action on its own row. Warn, Suspend and Dismiss sit together in one row of
+    /// equal buttons. The one chosen shows what happened to it in the button itself; the others fade.
     private func actions(for report: ModerationReport) -> some View {
-        VStack(spacing: Spacing.cardGap) {
+        VStack(spacing: Spacing.small) {
             Button {
                 isConfirmingRemoval = true
             } label: {
-                Label(report.contentKind == .post ? "Remove Post" : "Remove Message", symbol: .delete)
+                HStack(spacing: Spacing.small) {
+                    if resolved == .removeContent {
+                        SuccessCheckmark(tint: .alert, size: 22)
+                        Text("Removed")
+                    } else {
+                        Label(report.contentKind == .post ? "Remove Post" : "Remove Message", symbol: .delete)
+                    }
+                }
+                .contentTransition(.interpolate)
             }
             .buttonStyle(DestructiveOutlineStyle())
+            .harakaSuccessPulse(trigger: resolved == .removeContent)
+            .sensoryFeedback(.success, trigger: resolved) { _, new in new == .removeContent }
+            .opacity(fades(.removeContent))
             .accessibilityIdentifier("report.remove")
 
-            HStack(spacing: Spacing.cardGap) {
-                SecondaryButton("Warn User") { isConfirmingWarning = true }
-                    .accessibilityIdentifier("report.warn")
-                Button("Dismiss") { perform(.dismiss) }
-                    .buttonStyle(OutlineButtonStyle())
-                    .accessibilityIdentifier("report.dismiss")
+            HStack(spacing: Spacing.small) {
+                SecondaryButton("Warn", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
+                    isConfirmingWarning = true
+                }
+                .opacity(fades(.warnAuthor))
+                .accessibilityLabel(Text("Warn \(report.authorHandle)"))
+                .accessibilityIdentifier("report.warn")
+
+                // Locks the author out of the app, separately from what happens to this content.
+                Button {
+                    isSanctioning = true
+                } label: {
+                    Text("Suspend")
+                }
+                .buttonStyle(OutlineButtonStyle())
+                .opacity(resolved == nil ? 1 : 0.35)
+                .accessibilityLabel(Text("Suspend or ban \(report.authorHandle)"))
+                .accessibilityIdentifier("report.sanction")
+
+                Button { perform(.dismiss) } label: {
+                    HStack(spacing: Spacing.small) {
+                        if resolved == .dismiss {
+                            SuccessCheckmark(tint: .textPrimary, size: 22)
+                            Text("Dismissed")
+                        } else {
+                            Text("Dismiss")
+                        }
+                    }
+                    .contentTransition(.interpolate)
+                }
+                .buttonStyle(OutlineButtonStyle())
+                .harakaSuccessPulse(trigger: resolved == .dismiss)
+                .sensoryFeedback(.success, trigger: resolved) { _, new in new == .dismiss }
+                .opacity(fades(.dismiss))
+                .accessibilityIdentifier("report.dismiss")
             }
         }
-        .disabled(isSaving || report.status != .open)
+        .harakaAnimation(Motion.celebrate, value: resolved)
+        .allowsHitTesting(resolved == nil)
+        // Once resolved the report is no longer open, but the chosen button must not look disabled.
+        .disabled(isSaving || (report.status != .open && resolved == nil))
+    }
+
+    /// Fades the buttons that were not chosen once an action is saved.
+    private func fades(_ action: ModerationAction) -> Double {
+        resolved == nil || resolved == action ? 1 : 0.35
     }
 
     /// The first letter of the name after the "user_" prefix, e.g. "F" for user_fit99.
@@ -178,14 +244,19 @@ struct ReviewReportView: View {
 
     // MARK: Actions
 
-    private func perform(_ action: ModerationAction) {
+    private func perform(_ action: ModerationAction, removalReason: RemovalReason? = nil) {
+        guard resolved == nil, !isSaving else { return }
         isSaving = true
         Task {
-            defer { isSaving = false }
             do {
-                try await store.resolve(reportID, with: action)
+                try await store.resolve(reportID, with: action, removalReason: removalReason)
+                isSaving = false
+                resolved = action
+                // Let the chosen button show its green "done" state for a moment, then close the screen.
+                try? await Task.sleep(for: .seconds(1.1))
                 dismiss()
             } catch {
+                isSaving = false
                 didFail = true
             }
         }

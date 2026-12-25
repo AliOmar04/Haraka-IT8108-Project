@@ -77,5 +77,6 @@ enum CommunitySection: String, CaseIterable, Identifiable {
     }
     .environment(ChallengeStore())
     .environment(CommunityStore())
+    .environment(ChatStore())
     .environment(WorkoutStore())
 }

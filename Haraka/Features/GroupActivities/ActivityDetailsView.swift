@@ -67,6 +67,8 @@ struct ActivityDetailsView: View {
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
             joinControl(activity)
+                .harakaAnimation(Motion.celebrate, value: store.isJoined(activity))
+                .sensoryFeedback(.success, trigger: store.isJoined(activity)) { _, joined in joined }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.top, Spacing.small)
@@ -147,9 +149,12 @@ struct ActivityDetailsView: View {
     }
 
     private func hostSubtitle(_ host: ActivityHost) -> Text {
-        let role = host.isVerifiedCoach ? Text("Verified coach") : Text("Member")
+        let role = host.isVerifiedCoach ? Text("Verified coach") : Text("Community host")
         guard let rating = host.rating else { return role }
-        return Text("\(role) · \(rating.formatted(.number.precision(.fractionLength(1)))) \(Image(symbol: .rating))")
+        let score = rating.formatted(.number.precision(.fractionLength(1)))
+        return Text("\(role) · \(score) \(Image(symbol: .rating))")
+            // VoiceOver would read the star icon as "Favorite".
+            .accessibilityLabel(Text("\(role), rated \(score) out of 5"))
     }
 
     private func facts(_ activity: GroupActivity) -> some View {
@@ -206,6 +211,7 @@ struct ActivityDetailsView: View {
                 .disabled(isWorking)
                 .accessibilityIdentifier("activity.leave")
             }
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
         } else if activity.isFull {
             PrimaryButton("Activity Full") {}
                 .disabled(true)
@@ -215,6 +221,7 @@ struct ActivityDetailsView: View {
                 run { try await store.join(activity) }
             }
             .disabled(isWorking)
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
             .accessibilityIdentifier("activity.joinActivity")
         }
     }
@@ -244,7 +251,10 @@ private struct RouteMap: View {
     let activity: GroupActivity
 
     var body: some View {
-        Map(initialPosition: .automatic, interactionModes: []) {
+        Map(
+            initialPosition: activity.route.count > 1 ? .region(LiveSessionMath.region(fitting: activity.route)) : .automatic,
+            interactionModes: []
+        ) {
             if let start = activity.route.first, let finish = activity.route.last, activity.route.count > 1 {
                 MapPolyline(coordinates: activity.route.map(\.coordinate))
                     .stroke(Color.igniteStrong, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 7]))

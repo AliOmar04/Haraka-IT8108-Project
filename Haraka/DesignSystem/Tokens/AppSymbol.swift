@@ -89,6 +89,11 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Send a chat message.
     case send = "arrow.up.circle.fill"
 
+    /// The member refused location access.
+    case locationOff = "location.slash"
+    /// The group can't be reached (no internet).
+    case offline = "wifi.slash"
+
     // MARK: Friend challenges (Steps uses `outdoorRun`, Active minutes `duration`, Workouts `train`)
 
     /// An invitation waiting for an answer.
@@ -146,6 +151,16 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case guidelines = "shield"
     /// A private group.
     case privateGroup = "lock"
+
+    // MARK: Chat (Feature 12). Messages uses `messages`, Share a workout uses `train`, Report uses `reports`.
+
+    /// Send the message in the message bar.
+    case sendMessage = "paperplane"
+    /// The pinned message of a chat.
+    case pin = "pin"
+    /// A poll in a chat.
+    case poll = "chart.bar.doc.horizontal"
+    case copy = "doc.on.doc"
 
     // MARK: Wellness pillars (Eat uses `food`)
 

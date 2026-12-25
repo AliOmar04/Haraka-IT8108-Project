@@ -10,8 +10,7 @@ import Foundation
 /// - `members/{memberID}/joinedActivities/{activityID}`: the activities a member joined, so
 ///   "Joined" survives closing the app.
 ///
-/// `memberID` is this phone's member id (`DeviceMemberID`) until real sign-in (Feature 1) exists,
-/// and then the Firebase user id. Nothing else in this file has to change.
+/// `memberID` is the signed-in account's Firebase user id (see `HarakaApp`).
 final class FirestoreGroupActivityService: GroupActivityService {
 
     private let database: Firestore

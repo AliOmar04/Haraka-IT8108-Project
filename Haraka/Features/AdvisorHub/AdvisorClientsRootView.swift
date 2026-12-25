@@ -67,6 +67,8 @@ private struct AdvisorClientReviewView: View {
 
     @State private var message = ""
     @State private var selectedCues: Set<String> = []
+    /// True for a moment after feedback is sent, so the button itself says "Sent".
+    @State private var didSendFeedback = false
 
     private let cues = [
         String(localized: "Good progress"),
@@ -120,12 +122,18 @@ private struct AdvisorClientReviewView: View {
                     ))
                 }
                 TextField("Write feedback", text: $message, axis: .vertical)
-                PrimaryButton("Send Feedback") {
+                PrimaryButton("Send Feedback", isSuccess: didSendFeedback, successTitle: "Sent") {
                     let note = message.trimmingCharacters(in: .whitespacesAndNewlines)
                     let parts = cues.filter { selectedCues.contains($0) } + (note.isEmpty ? [] : [note])
                     store.sendFeedback(parts.joined(separator: "\n"), to: client)
                     selectedCues.removeAll()
                     message = ""
+                    // The button shows "Sent" for a moment, then goes back.
+                    didSendFeedback = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.4))
+                        didSendFeedback = false
+                    }
                 }
                 .disabled(selectedCues.isEmpty && message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let latest = store.feedback(for: client.id).first {

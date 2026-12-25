@@ -48,6 +48,12 @@ final class MockCoachService: CoachService {
         storedWorkouts[index].feedback = feedback
     }
 
+    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws {
+        guard let index = storedWorkouts.firstIndex(where: { $0.id == workoutID }) else { return }
+        storedWorkouts[index].formVideoURL = url
+        storedWorkouts[index].formVideoExercise = exercise
+    }
+
     func nudge(_ clientID: Client.ID) async throws {}
 }
 

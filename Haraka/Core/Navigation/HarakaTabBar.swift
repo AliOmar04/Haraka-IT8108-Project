@@ -70,6 +70,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
                     .symbolVariant(.fill)
                     .font(.title2)
                     .frame(height: iconHeight)
+                    // The icon of the tab you just opened bounces.
+                    .symbolEffect(.bounce, options: .nonRepeating, value: isSelected)
                     .accessibilityHidden(true)
                 Text(tab.title)
                     .font(.haraka.tabLabel)
@@ -93,6 +95,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        // A light selection tick when a tab becomes the selected one.
+        .sensoryFeedback(.selection, trigger: isSelected) { _, selected in selected }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(tab.accessibilityIdentifier)
         // Tab bars don't grow with Dynamic Type; long-press shows the enlarged item instead.
@@ -100,8 +104,8 @@ private struct TabBarButton<TabValue: HarakaTab>: View {
     }
 }
 
-/// The bottom bar area: `HarakaTabBar` plus an optional trailing view (the Member `+`),
-/// inset from the screen edges. Capped at a moderate Dynamic Type size, like the system bar.
+/// The bottom bar area: `HarakaTabBar` plus an optional floating view (the Member `+`) above
+/// its trailing end, inset from the screen edges. Capped at a moderate Dynamic Type size, like the system bar.
 /// On iPad it keeps a phone-like width, centred, instead of stretching across the screen.
 struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
     @Binding var selection: TabValue
@@ -112,11 +116,12 @@ struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
         // rendered together: they share the same light and shadow, and blend into each other
         // when they come within `spacing` of one another.
         GlassEffectContainer(spacing: Spacing.small) {
-            // A little wider than the container's blend distance, so the pill and the `+`
-            // stay separate at rest and only merge while being pressed.
-            HStack(spacing: Spacing.cardGap) {
-                HarakaTabBar(selection: $selection)
+            // The pill takes the whole width and the `+` sits in its own row above its trailing
+            // end, `cardGap` clear of the pill, so the two glass shapes stay separate at rest.
+            // The row is part of the bar area (not an overlay), so touches on the `+` reach it.
+            VStack(alignment: .trailing, spacing: Spacing.cardGap) {
                 trailing
+                HarakaTabBar(selection: $selection)
             }
         }
         .frame(maxWidth: Size.tabBarMaxWidth)
@@ -151,6 +156,8 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
     @State private var bottomSafeArea: CGFloat = 0
     /// Measured height of the bar (it can grow a little with Dynamic Type).
     @State private var barHeight: CGFloat = Size.tabBarHeight
+    /// A pushed screen can hide the bar while it shows (see `hidesFloatingTabBar()`), e.g. a chat.
+    @State private var isBarHidden = false
 
     /// How far the bar reaches above the bottom safe area (home indicator).
     private var heightAboveSafeArea: CGFloat {
@@ -168,19 +175,22 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
                 }
             }
         }
-        .environment(\.floatingTabBarHeight, heightAboveSafeArea)
+        .environment(\.floatingTabBarHeight, isBarHidden ? 0 : heightAboveSafeArea)
+        .environment(\.tabBarIsHidden, $isBarHidden)
         .safeAreaBar(edge: .bottom) {
-            HarakaBottomBar(selection: $selection) {
-                trailing
+            if !isBarHidden {
+                HarakaBottomBar(selection: $selection) {
+                    trailing
+                }
+                .onGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.size.height
+                } action: { height in
+                    barHeight = height
+                }
+                // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
+                // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
+                .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
             }
-            .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.size.height
-            } action: { height in
-                barHeight = height
-            }
-            // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
-            // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
-            .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
         }
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.safeAreaInsets.bottom
@@ -197,10 +207,46 @@ extension EnvironmentValues {
     /// the bottom (a map card, a bottom button), so it isn't hidden behind the bar. Screens shown
     /// as a sheet or full screen cover the tab bar, so they must not add it.
     @Entry var floatingTabBarHeight: CGFloat = 0
+
+    /// Set by a tab scaffold so a pushed screen can hide the floating tab bar (`hidesFloatingTabBar()`).
+    /// `nil` outside a tab scaffold.
+    @Entry var tabBarIsHidden: Binding<Bool>? = nil
+}
+
+extension View {
+    /// Lets a scroll view inside a tab scroll far enough that its last row rests above the floating
+    /// tab bar, instead of under it. Does nothing outside a tab scaffold or while the bar is hidden.
+    func clearsFloatingTabBar() -> some View {
+        modifier(ClearsFloatingTabBarModifier())
+    }
+
+    /// Hides the floating tab bar while this screen is showing. For a screen with its own bar at
+    /// the bottom, such as the message bar of a chat, which the tab bar would sit on top of.
+    func hidesFloatingTabBar() -> some View {
+        modifier(HidesFloatingTabBarModifier())
+    }
+}
+
+private struct HidesFloatingTabBarModifier: ViewModifier {
+    @Environment(\.tabBarIsHidden) private var isHidden
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { isHidden?.wrappedValue = true }
+            .onDisappear { isHidden?.wrappedValue = false }
+    }
 }
 
 extension HarakaTabScaffold where Trailing == EmptyView {
     init(selection: Binding<TabValue>, @ViewBuilder root: @escaping (TabValue) -> Root) {
         self.init(selection: selection, root: root) { EmptyView() }
+    }
+}
+
+private struct ClearsFloatingTabBarModifier: ViewModifier {
+    @Environment(\.floatingTabBarHeight) private var tabBarHeight
+
+    func body(content: Content) -> some View {
+        content.contentMargins(.bottom, tabBarHeight, for: .scrollContent)
     }
 }

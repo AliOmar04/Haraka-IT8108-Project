@@ -7,27 +7,33 @@ struct AttentionList: View {
     @Environment(CoachStore.self) private var store
     let items: [AttentionItem]
 
-    @State private var nudgedClient: Client?
+    /// Clients nudged a moment ago. Their pill shows a green "Nudged" before their task leaves the list.
+    @State private var justNudged: Set<Client.ID> = []
+    /// Tasks the store has already dropped but that stay for a moment, so the green "Nudged" can be seen.
+    @State private var lingering: [(index: Int, item: AttentionItem)] = []
     @State private var errorMessage: LocalizedStringResource?
+
+    /// The store's tasks, plus any that are still showing their "Nudged" confirmation.
+    private var rows: [AttentionItem] {
+        var result = items
+        for entry in lingering where !result.contains(where: { $0.id == entry.item.id }) {
+            result.insert(entry.item, at: min(entry.index, result.count))
+        }
+        return result
+    }
 
     var body: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                ForEach(items) { item in
-                    AttentionRow(item: item) {
-                        nudge(item.client)
+                ForEach(rows) { item in
+                    AttentionRow(item: item, isNudged: justNudged.contains(item.client.id)) {
+                        nudge(item)
                     }
+                    // The finished task folds away and the ones below close the gap.
+                    .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
                 }
             }
-        }
-        .alert(
-            "Nudge sent",
-            isPresented: Binding { nudgedClient != nil } set: { if !$0 { nudgedClient = nil } },
-            presenting: nudgedClient
-        ) { _ in
-            Button("OK") {}
-        } message: { client in
-            Text("\(client.name) will get a reminder to get back on track.")
+            .harakaAnimation(Motion.standard, value: rows.map(\.id))
         }
         .alert(
             "Couldn't send the nudge",
@@ -39,11 +45,18 @@ struct AttentionList: View {
         }
     }
 
-    private func nudge(_ client: Client) {
+    private func nudge(_ item: AttentionItem) {
+        guard !justNudged.contains(item.client.id) else { return }
+        let index = items.firstIndex { $0.id == item.id } ?? 0
         Task {
             do {
-                try await store.nudge(client.id)
-                nudgedClient = client
+                try await store.nudge(item.client.id)
+                // The store drops the task at once. Keep the row a moment, now green ("Nudged"),
+                // so the coach sees that it worked, then let it fold away.
+                lingering.append((index, item))
+                justNudged.insert(item.client.id)
+                try? await Task.sleep(for: .seconds(1.2))
+                lingering.removeAll { $0.item.id == item.id }
             } catch {
                 errorMessage = "Please try again."
             }
@@ -54,6 +67,8 @@ struct AttentionList: View {
 /// One task: who it is about, what happened, and one action.
 private struct AttentionRow: View {
     let item: AttentionItem
+    /// True once this client's nudge was sent, so the pill shows the green "Nudged".
+    let isNudged: Bool
     let nudge: () -> Void
 
     var body: some View {
@@ -103,7 +118,7 @@ private struct AttentionRow: View {
             .accessibilityLabel("Review \(item.client.name)'s workout")
             .accessibilityIdentifier("coach.attention.\(item.client.id)")
         case .missedWorkouts:
-            PillButton("Nudge", style: .emphasized, action: nudge)
+            ConfirmPillButton("Nudge", confirmedTitle: "Nudged", isConfirmed: .constant(isNudged), action: nudge)
                 .accessibilityLabel("Nudge \(item.client.name)")
                 .accessibilityIdentifier("coach.attention.\(item.client.id)")
         case .aiPlan:
@@ -238,6 +253,7 @@ struct AttentionListView: View {
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
+        .clearsFloatingTabBar()
         .background(.appBackground)
         .navigationTitle("Needs attention")
         .navigationBarTitleDisplayMode(.inline)

@@ -2,19 +2,75 @@ import Foundation
 
 /// Sample experts and an in-memory booking service, matching the Feature 14 mockups.
 final class MockExpertService: ExpertService {
-    private(set) var bookings: [Booking] = []
+    private(set) var storedBookings: [Booking] = []
+    /// Sample sessions that already happened, so the demo can show "Leave a review" without waiting.
+    private let pastSessions: [Booking]
+
+    /// - Parameter includesPastSessions: adds two finished sessions (one with a coach, one with
+    ///   an advisor) to what `bookings()` returns. Tests leave it off.
+    init(includesPastSessions: Bool = false) {
+        guard includesPastSessions else { pastSessions = []; return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        func yesterday(_ hour: Int, daysAgo: Int) -> Date {
+            let day = calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today
+            return calendar.date(byAdding: .hour, value: hour, to: day) ?? day
+        }
+        pastSessions = [
+            Booking(expertID: "expert-jassim", start: yesterday(17, daysAgo: 2), minutes: 60, mode: .online, price: 14, note: "", status: .confirmed),
+            Booking(expertID: "expert-dana", start: yesterday(10, daysAgo: 4), minutes: 60, mode: .online, price: 12, note: "", status: .confirmed),
+        ]
+    }
+
+    func bookings() async throws -> [Booking] {
+        pastSessions + storedBookings
+    }
 
     func experts() async throws -> [Expert] {
         SampleExperts.all
     }
 
     func book(_ booking: Booking) async throws {
-        bookings.append(booking)
+        // The service is the last line of defence: two requests can never hold overlapping time with one expert.
+        if storedBookings.contains(where: { $0.expertID == booking.expertID && $0.status != .declined && $0.overlaps(booking) }) {
+            throw BookingError.slotUnavailable
+        }
+        storedBookings.append(booking)
+    }
+
+    func cancel(_ id: Booking.ID) async throws {
+        storedBookings.removeAll { $0.id == id }
+    }
+
+    func respond(to id: Booking.ID, status: BookingStatus) async throws {
+        guard let index = storedBookings.firstIndex(where: { $0.id == id }) else { return }
+        storedBookings[index].status = status
+    }
+
+    func addReview(_ review: ExpertReview, for expertID: Expert.ID, booking bookingID: Booking.ID) async throws {}
+
+    func setBusyHours(_ hours: Set<Int>, for expertID: Expert.ID) async throws {}
+
+    func gyms() async throws -> [Gym] {
+        SampleExperts.gyms
     }
 }
 
 /// The sample marketplace. Names are fictional; the verified flag stands in for Feature 15.
 enum SampleExperts {
+    /// The sample gym: open every day, with shorter hours on Friday.
+    static let gyms: [Gym] = [
+        Gym(
+            id: "gym-fitzone",
+            name: "FitZone Manama",
+            openingHours: {
+                var hours = HourRange.everyDay(8, 21)
+                hours[6] = HourRange(open: 13, close: 21)
+                return hours
+            }()
+        ),
+    ]
+
     static let all: [Expert] = [
         Expert(
             id: "expert-lina",
@@ -37,7 +93,8 @@ enum SampleExperts {
                 ExpertReview(authorName: "Noora K.", rating: 5, text: "Patient, clear and motivating. My back pain eased within weeks.", date: .distantPast),
                 ExpertReview(authorName: "Fatima K.", rating: 5, text: "Every session has a plan. I always know why I am doing an exercise.", date: .distantPast),
             ],
-            busyHours: [12, 13, 18]
+            busyHours: [12, 13, 18],
+            gymID: "gym-fitzone"
         ),
         Expert(
             id: "expert-jassim",
@@ -101,7 +158,8 @@ enum SampleExperts {
             credentials: ["Adaptive Fitness Specialist"],
             bio: "Training plans adapted for people with mobility limitations, online or in person.",
             reviews: [],
-            busyHours: [10, 11, 16]
+            busyHours: [10, 11, 16],
+            gymID: "gym-fitzone"
         ),
         Expert(
             id: "expert-yousef",
@@ -142,6 +200,107 @@ enum SampleExperts {
             clientCount: 11,
             credentials: ["Bachelor of Nutrition"],
             bio: "Simple eating plans for people managing blood sugar.",
+            reviews: [],
+            busyHours: []
+        ),
+        // Applicants waiting in Feature 15. Their profiles exist but stay hidden until an Admin approves them.
+        Expert(
+            id: "expert-reem-a",
+            name: "Reem A.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: true,
+            specialties: ["Yoga", "Mobility"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate],
+            modes: [.online, .inPerson],
+            pricePerSession: 11,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 4,
+            clientCount: 0,
+            credentials: ["Yoga Alliance RYT-200"],
+            bio: "Gentle yoga and mobility sessions for every level.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-omar",
+            name: "Omar T.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: false,
+            specialties: ["Strength", "Weight loss"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate, .advanced],
+            modes: [.online, .inPerson],
+            pricePerSession: 13,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 6,
+            clientCount: 0,
+            credentials: ["NASM Certified Personal Trainer"],
+            bio: "Strength training plans built around your week.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-salma",
+            name: "Salma N.",
+            kind: .nutritionAdvisor,
+            isVerified: false,
+            isFemale: true,
+            specialties: ["Weight management", "Family meals"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate],
+            modes: [.online],
+            pricePerSession: 15,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 5,
+            clientCount: 0,
+            credentials: ["Registered Dietitian"],
+            bio: "Practical meal plans that fit family life.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-yaser",
+            name: "Yaser H.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: false,
+            specialties: ["Group fitness", "Cardio"],
+            languages: ["Arabic"],
+            levels: [.beginner, .intermediate],
+            modes: [.inPerson],
+            pricePerSession: 9,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 3,
+            clientCount: 0,
+            credentials: ["ACE Group Fitness Instructor"],
+            bio: "Energetic cardio and group training sessions.",
+            reviews: [],
+            busyHours: []
+        ),
+        Expert(
+            id: "expert-mona",
+            name: "Mona F.",
+            kind: .fitnessCoach,
+            isVerified: false,
+            isFemale: true,
+            specialties: ["Pilates", "Posture"],
+            languages: ["Arabic", "English"],
+            levels: [.beginner, .intermediate],
+            modes: [.online, .inPerson],
+            pricePerSession: 12,
+            rating: 0,
+            reviewCount: 0,
+            yearsExperience: 5,
+            clientCount: 0,
+            credentials: ["Certified Pilates Instructor"],
+            bio: "Pilates for posture, core strength and back care.",
             reviews: [],
             busyHours: []
         ),

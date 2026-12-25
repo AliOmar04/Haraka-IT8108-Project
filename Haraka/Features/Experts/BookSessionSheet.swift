@@ -9,47 +9,81 @@ struct BookSessionSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let expert: Expert
+    /// The session being moved when the member taps Reschedule, or nil when booking a new one.
+    var rescheduling: Booking?
 
     @State private var mode: CoachSession.Mode
     @State private var day: Date
     @State private var start: Date?
     @State private var note = ""
     @State private var isSaving = false
-    @State private var confirmed: Booking?
+    /// True once the booking is saved. The Confirm button turns green and says "Booked", then the sheet closes.
+    @State private var isBooked = false
     @State private var failure: BookingError?
     @State private var didFail = false
 
-    init(expert: Expert, firstDay: Date) {
+    init(expert: Expert, firstDay: Date, rescheduling: Booking? = nil) {
         self.expert = expert
-        _mode = State(initialValue: expert.modes.sorted { $0.rawValue < $1.rawValue }.first ?? .online)
+        self.rescheduling = rescheduling
+        _mode = State(initialValue: rescheduling?.mode ?? expert.modes.sorted { $0.rawValue < $1.rawValue }.first ?? .online)
         _day = State(initialValue: firstDay)
     }
 
+    /// Only times the expert can really take are shown. A time the member's own rules rule out
+    /// (for example it overlaps another session) is shown greyed out.
     private var slots: [TimeSlot] {
-        store.timeSlots(for: expert, on: day)
+        store.timeSlots(for: expert, on: day, excluding: rescheduling?.id).filter { $0.isOpen && $0.start != rescheduling?.start }
     }
 
     private var canConfirm: Bool {
-        start != nil && !isSaving
+        start != nil && !isSaving && !isBooked && !isAtLimit
+    }
+
+    /// Why this expert can't be booked at all right now (two upcoming sessions with them already).
+    /// Once this booking is saved the rule may start to apply, but then the button is showing "Booked",
+    /// so it doesn't count.
+    private var blockReason: BookingError? {
+        isBooked ? nil : store.blockingReason(for: expert, excluding: rescheduling?.id)
+    }
+
+    private var isAtLimit: Bool { blockReason != nil }
+
+    /// True when the member already has a session with this expert on the chosen day.
+    private var hasSessionThatDay: Bool {
+        !isBooked && !isAtLimit && store.hasSession(with: expert, on: day, excluding: rescheduling?.id)
+    }
+
+    /// True when some open time is greyed out because it overlaps another of the member's sessions.
+    private var hasOverlappingTimes: Bool {
+        !isBooked && slots.contains { $0.restriction == .memberConflict }
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                    if expert.modes.count > 1 {
+                    if expert.modes.count > 1 && rescheduling == nil {
                         sessionTypePicker
                     }
                     dateStrip
                     timeGrid
-                    noteField
+                    if rescheduling == nil {
+                        noteField
+                    }
+                    if isAtLimit {
+                        note(limitText, id: "book.limit")
+                    } else if hasSessionThatDay {
+                        note(Text("You already have a booking with \(expert.name) that day. Choose another day."), id: "book.dayLimit")
+                    } else if hasOverlappingTimes {
+                        note(Text("Greyed-out times overlap another of your sessions."), id: "book.overlap")
+                    }
                     summary
                 }
                 .screenMargins()
                 .padding(.vertical, Spacing.small)
             }
             .background(.appBackground)
-            .navigationTitle("Book Session")
+            .navigationTitle(rescheduling == nil ? "Book Session" : "Reschedule Session")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -58,25 +92,36 @@ struct BookSessionSheet: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                PrimaryButton("Confirm Booking") { confirm() }
-                    .disabled(!canConfirm)
+                PrimaryButton(
+                    rescheduling == nil ? "Confirm Booking" : "Confirm New Time",
+                    isLoading: isSaving,
+                    isSuccess: isBooked,
+                    successTitle: rescheduling == nil ? "Booked" : "Rescheduled"
+                ) { confirm() }
+                    // The button shows its own spinner and "Booked" state, so it is only greyed out
+                    // while no time is chosen or the member is at the booking limit.
+                    .disabled(start == nil || isAtLimit)
                     .frame(maxWidth: Size.controlMaxWidth)
                     .screenMargins()
                     .padding(.top, Spacing.small)
                     .padding(.bottom, Spacing.small)
                     .accessibilityIdentifier("book.confirm")
             }
-            .alert("Booking confirmed", isPresented: Binding(get: { confirmed != nil }, set: { if !$0 { confirmed = nil } }), presenting: confirmed) { _ in
-                Button("OK") { dismiss() }
-            } message: { booking in
-                Text(verbatim: "\(expert.name) · \(booking.start.formatted(date: .abbreviated, time: .shortened)) · \(booking.mode == .online ? "Online video" : "In person")")
-            }
             .alert("Couldn't book this session", isPresented: $didFail) {
                 Button("OK") {}
             } message: {
-                Text(failure == .modeNotOffered
-                     ? "This expert doesn't offer that session type."
-                     : "This time is no longer available. Please choose another.")
+                switch failure {
+                case .modeNotOffered:
+                    Text("This expert doesn't offer that session type.")
+                case .expertLimitReached:
+                    limitText
+                case .dailyLimitReached:
+                    Text("You already have a booking with \(expert.name) that day. Choose another day.")
+                case .memberConflict:
+                    Text("You already have a session at that time. Choose another time.")
+                default:
+                    Text("This time is no longer available. Please choose another.")
+                }
             }
         }
     }
@@ -110,8 +155,16 @@ struct BookSessionSheet: View {
         .accessibilityIdentifier("book.days")
     }
 
-    /// Hourly slots. Busy or past hours are dashed and cannot be chosen.
+    /// Hourly slots the expert has open. Times that break one of the member's booking rules are dashed and cannot be chosen.
+    @ViewBuilder
     private var timeGrid: some View {
+        if slots.isEmpty {
+            Text("\(expert.name) has no times open on this day. Try another day.")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("book.noSlots")
+        }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Spacing.small)], spacing: Spacing.small) {
             ForEach(slots) { slot in
                 slotButton(slot)
@@ -165,6 +218,27 @@ struct BookSessionSheet: View {
         }
     }
 
+    private var limitText: Text {
+        Text("With \(expert.name) you have the maximum of \(ExpertStore.maxUpcomingPerExpert) upcoming sessions. Once one is done or cancelled you can book another.")
+    }
+
+    /// A short explanation shown before the member taps Confirm, in the same tinted box everywhere.
+    private func note(_ text: Text, id: String) -> some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            Image(symbol: .schedule)
+                .foregroundStyle(.igniteStrong)
+                .accessibilityHidden(true)
+            text
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.cardPadding)
+        .background(.igniteTint, in: .rect(cornerRadius: Radius.small, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+
     private var summary: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
@@ -177,7 +251,7 @@ struct BookSessionSheet: View {
                 } else {
                     Text("Choose a time to see the summary.")
                 }
-                Text(verbatim: "Total: \(expert.pricePerSession) BD")
+                Text(expert.pricePerSession == 0 ? "Total: Free" : "Total: \(expert.pricePerSession) BD")
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
             }
@@ -192,16 +266,26 @@ struct BookSessionSheet: View {
     // MARK: Actions
 
     private func confirm() {
-        guard let start else { return }
+        guard let start, canConfirm else { return }
         isSaving = true
         Task {
-            defer { isSaving = false }
             do {
-                confirmed = try await store.book(expert, start: start, mode: mode, note: note)
+                if let rescheduling {
+                    try await store.reschedule(rescheduling, to: start)
+                } else {
+                    try await store.book(expert, start: start, mode: mode, note: note)
+                }
+                isSaving = false
+                isBooked = true
+                // Let the button show "Booked" for a moment, then close the sheet.
+                try? await Task.sleep(for: .seconds(1.1))
+                dismiss()
             } catch let error as BookingError {
+                isSaving = false
                 failure = error
                 didFail = true
             } catch {
+                isSaving = false
                 failure = .slotUnavailable
                 didFail = true
             }

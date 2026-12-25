@@ -1,3 +1,4 @@
+import FirebaseFirestore
 import Foundation
 import Testing
 @testable import Haraka
@@ -245,6 +246,74 @@ struct WorkoutStoreTests {
         #expect(store.search("zzz").exercises.isEmpty)
     }
 
+    @Test func editingASavedWorkoutReplacesItInsteadOfAddingAnother() async throws {
+        let service = MockWorkoutService()
+        let store = WorkoutStore(service: service)
+        await store.load()
+        let count = store.history.count
+        var workout = try #require(store.history.last)
+        workout.effort = 2
+        workout.notes = "Easier than last time"
+
+        try await store.update(workout)
+
+        #expect(store.workout(id: workout.id) == workout)
+        #expect(store.history.count == count)
+        #expect(try await service.history().count == count)
+    }
+
+    @Test func deletingAWorkoutRemovesItAndItsBestWeight() async throws {
+        let service = MockWorkoutService()
+        let store = WorkoutStore(service: service)
+        await store.load()
+        let upperBody = try #require(store.history.first { $0.name == "Upper Body B" })
+        #expect(store.bestWeights[SampleWorkouts.latPulldown.id] == 50)
+
+        try await store.delete(upperBody)
+
+        #expect(store.workout(id: upperBody.id) == nil)
+        #expect(store.bestWeights[SampleWorkouts.latPulldown.id] == nil)
+        #expect(try await service.history().allSatisfy { $0.id != upperBody.id })
+    }
+
+    @Test func aFailedDeleteKeepsTheWorkout() async throws {
+        let store = WorkoutStore(service: HistoryFailsService(failsHistory: false))
+        await store.load()
+        let workout = try #require(store.history.first)
+
+        await #expect(throws: (any Error).self) { try await store.delete(workout) }
+
+        #expect(store.workout(id: workout.id) != nil)
+    }
+
+    @Test func workoutsCanStillBeStartedWhenOnlyTheHistoryFails() async {
+        let store = WorkoutStore(service: HistoryFailsService(failsHistory: true))
+
+        await store.load()
+
+        #expect(!store.didFailToLoad)
+        #expect(store.didFailToLoadHistory)
+        #expect(!store.allWorkouts.isEmpty)
+    }
+
+    @Test func signingOutForgetsTheHistory() async {
+        let store = WorkoutStore()
+        await store.load()
+
+        store.reset()
+
+        #expect(store.history.isEmpty)
+        #expect(!store.hasLoaded, "The next account loads its own")
+    }
+
+    @Test func aWorkoutSurvivesBeingEncodedForTheDatabase() throws {
+        let workout = SampleWorkouts.history(endingAt: .now)[1]
+        let copy = try Firestore.Decoder().decode(CompletedWorkout.self, from: Firestore.Encoder().encode(workout))
+        #expect(copy.id == workout.id)
+        #expect(copy.exercises == workout.exercises)
+        #expect(copy.effort == workout.effort)
+    }
+
     @Test func failedLoadIsReported() async {
         let store = WorkoutStore(service: FailingWorkoutService())
 
@@ -266,4 +335,21 @@ private struct FailingWorkoutService: WorkoutService {
     func exercises() async throws -> [Exercise] { throw LoadError() }
     func history() async throws -> [CompletedWorkout] { throw LoadError() }
     func save(_ workout: CompletedWorkout) async throws { throw LoadError() }
+    func delete(_ id: CompletedWorkout.ID) async throws { throw LoadError() }
+}
+
+/// The built-in workouts load, but the database can't be reached for the history or a delete.
+@MainActor
+private struct HistoryFailsService: WorkoutService {
+    let failsHistory: Bool
+
+    func program() async throws -> Program? { SampleWorkouts.program }
+    func templates() async throws -> [WorkoutPlan] { SampleWorkouts.templates }
+    func exercises() async throws -> [Exercise] { SampleWorkouts.exercises }
+    func history() async throws -> [CompletedWorkout] {
+        if failsHistory { throw DeadlineError() }
+        return SampleWorkouts.history(endingAt: .now)
+    }
+    func save(_ workout: CompletedWorkout) async throws { throw DeadlineError() }
+    func delete(_ id: CompletedWorkout.ID) async throws { throw DeadlineError() }
 }
