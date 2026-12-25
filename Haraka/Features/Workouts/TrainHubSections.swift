@@ -324,7 +324,17 @@ struct HistorySection: View {
     @Environment(WorkoutStore.self) private var store
 
     var body: some View {
-        if store.history.isEmpty {
+        if store.didFailToLoadHistory {
+            ContentUnavailableView {
+                Label("Couldn't load your history", symbol: .offline)
+            } description: {
+                Text("Check your internet connection and try again.")
+            } actions: {
+                Button("Try Again") {
+                    Task { await store.loadHistory() }
+                }
+            }
+        } else if store.history.isEmpty {
             ContentUnavailableView {
                 Label("No workouts yet", symbol: .duration)
             } description: {
@@ -333,7 +343,12 @@ struct HistorySection: View {
         } else {
             CardGrid {
                 ForEach(store.history) { workout in
-                    HistoryRow(workout: workout)
+                    NavigationLink(value: TrainDestination.workout(workout.id)) {
+                        HistoryRow(workout: workout)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows the sets, effort and notes")
+                    .accessibilityIdentifier("train.history.row")
                 }
             }
         }
@@ -371,10 +386,12 @@ private struct HistoryRow: View {
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 }
+
+                DisclosureIndicator()
             }
         }
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("train.history.row")
     }
 }
 

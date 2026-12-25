@@ -24,7 +24,7 @@ struct WorkoutSummaryView: View {
             // rating, notes and sharing on the right.
             AdaptiveColumns {
                 header
-                stats
+                WorkoutStats(workout: workout)
 
                 ForEach(workout.personalRecords, id: \.self) { record in
                     PersonalRecordBanner(record: record)
@@ -32,7 +32,7 @@ struct WorkoutSummaryView: View {
             } trailing: {
                 EffortPicker(effort: $workout.effort)
 
-                notes
+                WorkoutNotesField(notes: $workout.notes)
 
                 ShareToggle(isOn: $workout.isSharedToCommunity)
             }
@@ -91,38 +91,6 @@ struct WorkoutSummaryView: View {
         .padding(.vertical, Spacing.small)
     }
 
-    private var stats: some View {
-        HStack(spacing: Spacing.tileGap) {
-            StatTile(symbol: .duration, tint: .textSecondary, label: "Duration",
-                     value: WorkoutFormat.duration(workout.duration))
-            StatTile(symbol: .move, tint: .igniteStrong, label: "kcal", value: "\(workout.calories)")
-            if workout.volume > 0 {
-                StatTile(symbol: .train, tint: .igniteStrong, label: "Volume",
-                         value: WorkoutFormat.volume(workout.volume))
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var notes: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Text("Notes")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
-
-            TextField("Notes", text: $workout.notes, prompt: Text("Felt strong, shoulder OK…"), axis: .vertical)
-                .font(.haraka.body)
-                .lineLimit(2...5)
-                .padding(Spacing.cardGap)
-                .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                        .strokeBorder(.border)
-                }
-                .accessibilityIdentifier("summary.notes")
-        }
-    }
-
     private func save() {
         guard !isSaving else { return }
         isSaving = true
@@ -137,8 +105,50 @@ struct WorkoutSummaryView: View {
     }
 }
 
+/// Duration, calories and, if weights were lifted, the volume.
+struct WorkoutStats: View {
+    let workout: CompletedWorkout
+
+    var body: some View {
+        HStack(spacing: Spacing.tileGap) {
+            StatTile(symbol: .duration, tint: .textSecondary, label: "Duration",
+                     value: WorkoutFormat.duration(workout.duration))
+            StatTile(symbol: .move, tint: .igniteStrong, label: "kcal", value: "\(workout.calories)")
+            if workout.volume > 0 {
+                StatTile(symbol: .train, tint: .igniteStrong, label: "Volume",
+                         value: WorkoutFormat.volume(workout.volume))
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The member's own notes about a workout.
+struct WorkoutNotesField: View {
+    @Binding var notes: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Text("Notes")
+                .font(.haraka.subheadline)
+                .foregroundStyle(.textSecondary)
+
+            TextField("Notes", text: $notes, prompt: Text("Felt strong, shoulder OK…"), axis: .vertical)
+                .font(.haraka.body)
+                .lineLimit(2...5)
+                .padding(Spacing.cardGap)
+                .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                        .strokeBorder(.border)
+                }
+                .accessibilityIdentifier("summary.notes")
+        }
+    }
+}
+
 /// "New personal record: Dumbbell Bench Press 40 kg × 8" in the Amber reward colours.
-private struct PersonalRecordBanner: View {
+struct PersonalRecordBanner: View {
     let record: PersonalRecord
 
     var body: some View {
@@ -165,7 +175,7 @@ private struct PersonalRecordBanner: View {
 
 /// "How hard was it?": rate of perceived exertion from 1 (easy) to 5 (max).
 /// Tapping the selected value again clears it.
-private struct EffortPicker: View {
+struct EffortPicker: View {
     @Binding var effort: Int?
 
     var body: some View {
