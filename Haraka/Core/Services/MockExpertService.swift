@@ -18,7 +18,7 @@ final class MockExpertService: ExpertService {
         }
         pastSessions = [
             Booking(expertID: "expert-jassim", start: yesterday(17, daysAgo: 2), minutes: 60, mode: .online, price: 14, note: "", status: .confirmed),
-            Booking(expertID: "expert-dana", start: yesterday(10, daysAgo: 4), minutes: 60, mode: .online, price: 12, note: "", status: .confirmed),
+            Booking(expertID: "expert-yousef", start: yesterday(10, daysAgo: 4), minutes: 60, mode: .online, price: 12, note: "", status: .confirmed),
         ]
     }
 

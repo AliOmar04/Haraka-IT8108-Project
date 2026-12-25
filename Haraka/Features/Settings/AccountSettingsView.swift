@@ -4,6 +4,10 @@ import SwiftUI
 /// account: profile and health profile, privacy, password, notifications and deleting the account.
 struct AccountSettingsView: View {
     @Environment(AccountSettingsStore.self) private var store
+    @Environment(AppState.self) private var appState
+
+    /// Staff (coach, advisor, admin) have no health profile or member privacy to manage.
+    private var isMember: Bool { appState.currentRole == .member }
 
     var body: some View {
         ScrollView {
@@ -30,11 +34,16 @@ struct AccountSettingsView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.header")
 
-                SettingsLinkRow(route: .editProfile, symbol: .profile, title: "Edit profile", subtitle: "Name, goals, age, height and weight", identifier: "settings.editProfile")
-                SettingsLinkRow(route: .privacy, symbol: .privateGroup, title: "Privacy", subtitle: "Who sees your profile and progress", identifier: "settings.privacy")
+                SettingsLinkRow(route: .editProfile, symbol: .profile, title: "Edit profile", subtitle: isMember ? "Name, goals, age, height and weight" : "Your name", identifier: "settings.editProfile")
+                if isMember {
+                    SettingsLinkRow(route: .privacy, symbol: .privateGroup, title: "Privacy", subtitle: "Who sees your profile and progress", identifier: "settings.privacy")
+                }
                 SettingsLinkRow(route: .password, symbol: .verify, title: "Change password", subtitle: "Use a new password to sign in", identifier: "settings.password")
                 SettingsLinkRow(route: .notifications, symbol: .notifications, title: "Notifications", subtitle: "Bookings, feedback and updates", identifier: "settings.notifications")
-                SettingsLinkRow(route: .deleteAccount, symbol: .delete, title: "Delete account", subtitle: "Remove your account and data for good", tint: .alert, identifier: "settings.deleteAccount")
+                // An Admin account is run by the team, so it can't be deleted from the app.
+                if appState.currentRole != .admin {
+                    SettingsLinkRow(route: .deleteAccount, symbol: .delete, title: "Delete account", subtitle: "Remove your account and data for good", tint: .alert, identifier: "settings.deleteAccount")
+                }
             }
             .screenMargins()
             .padding(.vertical, Spacing.small)
@@ -54,6 +63,7 @@ struct AccountSettingsView: View {
         AccountSettingsView()
             .settingsDestinations()
     }
+    .environment(AppState())
     .environment(AccountSettingsStore())
     .environment(NotificationStore())
 }

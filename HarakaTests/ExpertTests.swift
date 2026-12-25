@@ -308,8 +308,8 @@ struct ExpertBookingTests {
 
     // MARK: Reminders and reviews
 
-    private func clockStore(_ clock: TestClock, reminders: SpyReminders = SpyReminders()) async -> ExpertStore {
-        let store = ExpertStore(service: MockExpertService(), reminders: reminders, now: { clock.date }, calendar: calendar)
+    private func clockStore(_ clock: TestClock, reminders: SpyReminders? = nil) async -> ExpertStore {
+        let store = ExpertStore(service: MockExpertService(), reminders: reminders ?? SpyReminders(), now: { clock.date }, calendar: calendar)
         await store.load()
         return store
     }

@@ -32,6 +32,8 @@ import SwiftUI
     /// Make a new, empty feed and challenge list (at launch, and after someone signs out).
     private let makeCommunityStore: () -> CommunityStore
     private let makeChallengeStore: () -> ChallengeStore
+    /// Account settings read and save the signed-in account (Firebase), or the sample member in sample-data runs.
+    private let makeAccountSettingsStore: () -> AccountSettingsStore
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -42,6 +44,7 @@ import SwiftUI
         if FirebaseSetup.usesSampleData {
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
+            makeAccountSettingsStore = { AccountSettingsStore() }
             // The failure cases can be shown without a real phone: `-locationOff` acts as if location
             // was refused, and `-liveSessionOffline` as if the group can't be reached.
             _groupActivityStore = State(initialValue: GroupActivityStore(
@@ -84,9 +87,15 @@ import SwiftUI
             makeChallengeStore = {
                 ChallengeStore(service: FirestoreChallengeService(memberID: { DeviceMemberID.current() }))
             }
+            makeAccountSettingsStore = {
+                AccountSettingsStore(service: FirebaseAccountSettingsService())
+            }
+            // Reports members send, and suspensions and bans, are in Firestore.
+            _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))
         }
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
+        _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
     }
 
     /// Signed out: the next account must not see the last one's personal data.
@@ -100,7 +109,7 @@ import SwiftUI
         communityStore = makeCommunityStore()
         challengeStore = makeChallengeStore()
         wellnessStore = WellnessStore()
-        accountSettingsStore = AccountSettingsStore()
+        accountSettingsStore = makeAccountSettingsStore()
         notificationStore = NotificationStore()
     }
 

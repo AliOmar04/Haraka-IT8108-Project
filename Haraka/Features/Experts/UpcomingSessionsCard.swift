@@ -252,7 +252,7 @@ private struct UpcomingSessionsPreview: View {
             for (id, hour) in [("expert-lina", 15), ("expert-yousef", 17)] {
                 guard let expert = store.expert(id: id),
                       let start = Calendar.current.date(byAdding: .hour, value: hour, to: tomorrow) else { continue }
-                try? await store.book(expert, start: start, mode: .online, note: "")
+                _ = try? await store.book(expert, start: start, mode: .online, note: "")
             }
         }
     }
