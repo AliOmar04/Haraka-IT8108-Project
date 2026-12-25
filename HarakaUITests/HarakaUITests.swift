@@ -187,6 +187,25 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("quickLog.toast").label.contains("8h"), "Sleep was logged")
     }
 
+    /// What one person logged is gone after signing out, so the next person starts clean.
+    @MainActor
+    func testSigningOutClearsWhatTheLastPersonLogged() throws {
+        signIn(as: "member")
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+        XCTAssertTrue(element("quickLog.toast").label.contains("6 of 8"))
+        element("quickLog.cancel").tap()
+
+        element("tab.member.profile").tap()
+        element("devLauncher.switchRole").tap()
+        signIn(as: "member")
+
+        element("quickLog.button").tap()
+        element("quickLog.tile.water").tap()
+        let toast = element("quickLog.toast")
+        XCTAssertTrue(toast.label.contains("6 of 8"), "The count starts again, but the toast says \(toast.label)")
+    }
+
     /// Home's Start opens the Active Workout of today's program workout (Feature 4).
     @MainActor
     func testHomeStartsTodaysWorkout() throws {
@@ -650,7 +669,8 @@ final class HarakaUITests: XCTestCase {
 
         let name = element("builder.name")
         name.tap()
-        name.typeText("Core Basics")
+        // Return closes the keyboard. On a smaller iPhone it pushes "Assign to Clients" over "Add exercise".
+        name.typeText("Core Basics\n")
         element("builder.addExercise.1").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
