@@ -1,22 +1,81 @@
 rules_version = '2';
 
-// The Firestore rules the project uses. Firebase console → Firestore → Rules must match this file;
+// The Firestore rules for the project. Firebase console → Firestore → Rules must match this file;
 // when you change one, change the other and tell the team.
 //
-// TEST RULES: anyone with the project can read and write until 15 Feb 2027, then everything is
-// refused. They stay like this until real sign-in (Feature 1) exists. After that, replace the rule
-// below with per-collection rules that check `request.auth`, for example:
-//   - `groupActivities`: signed-in members read; a member may only write their own participant
-//     document and their own `members/{uid}/joinedActivities` documents.
-//   - `chats`: a member reads a chat only when their id is in `memberIDs`, writes messages as themselves
-//     (`senderID == request.auth.uid`), and only admins in `adminIDs` change `pinned` or other people's
-//     messages. `presence/{uid}` is writable only by that member.
-//   - `members/{uid}/challenges` (and its `cheers`): only that member reads and writes them, until
-//     real friends exist and challenges move to a shared collection.
+// Everything needs a signed-in account (Feature 1). On top of that:
+//   - `users`: nobody can make themselves an admin or approve themselves.
+//   - workouts, joined activities and live positions: only the member they belong to writes them.
+//   - live messages: a member can only write as themselves.
+// Community, challenges and chat only check that someone is signed in. Community and challenges
+// still use a phone id instead of the account id, so stricter rules would lock them out.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.time < timestamp.date(2027, 2, 15);
+
+    function signedIn() {
+      return request.auth != null;
     }
+
+    function isOwner(id) {
+      return signedIn() && request.auth.uid == id;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Feature 1. Any member can read the list: New Chat searches it by name.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid)
+        && request.resource.data.role in ['member', 'coach', 'advisor']
+        && request.resource.data.get('verification', 'pending') == 'pending';
+      allow update: if isAdmin()
+        || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'verification']));
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // What belongs to one member.
+    match /members/{memberID} {
+      allow read, write: if signedIn();
+
+      match /{collection}/{document=**} {
+        allow read, write: if isOwner(memberID)
+          || (signedIn() && !(collection in ['workouts', 'joinedActivities']));
+      }
+    }
+
+    // Feature 5.
+    match /groupActivities/{activityID} {
+      allow read, create: if signedIn();
+      // Joining and leaving change the number of people by one, and never past the capacity.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount'])
+        && request.resource.data.participantCount - resource.data.participantCount in [1, -1]
+        && request.resource.data.participantCount >= 0
+        && request.resource.data.participantCount <= resource.data.capacity;
+
+      match /participants/{memberID} {
+        allow read: if signedIn();
+        allow write: if isOwner(memberID);
+      }
+
+      match /liveMessages/{messageID} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.authorID == request.auth.uid;
+        // Sending a failed message again writes the same document.
+        allow update: if signedIn()
+          && resource.data.authorID == request.auth.uid
+          && request.resource.data.authorID == request.auth.uid;
+      }
+    }
+
+    // Features 11, 12 and 15, and the connection check.
+    match /communityPosts/{document=**} { allow read, write: if signedIn(); }
+    match /communityGroups/{document=**} { allow read, write: if signedIn(); }
+    match /chats/{document=**} { allow read, write: if signedIn(); }
+    match /reports/{document=**} { allow read, write: if signedIn(); }
+    match /_health/{document=**} { allow read, write: if signedIn(); }
   }
 }
