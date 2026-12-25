@@ -32,7 +32,7 @@ final class MockCommunityService: CommunityService {
         if draft.audience == .group, group == nil { throw CommunityError.notFound }
 
         let post = CommunityPost(
-            id: UUID().uuidString,
+            id: draft.id,
             authorID: memberID,
             authorName: memberName,
             groupID: group?.id,
@@ -44,6 +44,7 @@ final class MockCommunityService: CommunityService {
             likeCount: 0,
             audience: draft.audience
         )
+        storedPosts.removeAll { $0.id == post.id }
         storedPosts.insert(post, at: 0)
         return post
     }

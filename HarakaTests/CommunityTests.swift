@@ -170,6 +170,19 @@ struct CreatePostTests {
         #expect(post.authorName == store.memberName)
     }
 
+    @Test func postingTheSameDraftAgainDoesNotMakeASecondPost() async throws {
+        let store = await Fixture.store()
+        var draft = PostDraft()
+        draft.text = "Leg day!"
+
+        let first = try await store.publish(draft)
+        let second = try await store.publish(draft)
+
+        #expect(first.id == second.id)
+        #expect(store.feed.filter { $0.id == first.id }.count == 1)
+        #expect(PostDraft().id != draft.id, "A new draft is a new post")
+    }
+
     @Test func invalidDraftIsRejected() async {
         let store = await Fixture.store()
 

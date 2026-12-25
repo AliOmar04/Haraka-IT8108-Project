@@ -22,6 +22,7 @@ private enum Fixture {
     }
 }
 
+@MainActor
 struct SamplePostRuleTests {
 
     @Test func samplePostsAreAddedWhenMissing() {
@@ -53,6 +54,7 @@ struct SamplePostRuleTests {
     }
 }
 
+@MainActor
 struct SampleGroupRuleTests {
 
     @Test func storedEventIDsIncludeTheirDate() throws {

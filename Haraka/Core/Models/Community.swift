@@ -79,6 +79,9 @@ struct PostComment: Identifiable, Hashable, Sendable, Codable {
 
 /// The composer's fields before the post exists (Screen 11.3).
 struct PostDraft: Equatable, Sendable {
+    /// The post's id. It stays the same when posting is tried again, so a slow first try that
+    /// still arrives later can't leave the post in the feed twice.
+    let id = UUID().uuidString
     var text = ""
     var attachment: WorkoutAttachment?
     var photos: [Data] = []

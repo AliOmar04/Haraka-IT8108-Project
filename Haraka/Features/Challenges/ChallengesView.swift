@@ -43,7 +43,11 @@ struct ChallengesView: View {
         }
         .task {
             if !store.hasLoaded { await store.load() }
-            if !workoutStore.hasLoaded { await workoutStore.load() }
+            if !workoutStore.hasLoaded {
+                await workoutStore.load()
+            } else if workoutStore.didFailToLoadHistory {
+                await workoutStore.loadHistory()
+            }
             await recordWorkouts()
         }
         .onChange(of: workoutStore.history.count) {

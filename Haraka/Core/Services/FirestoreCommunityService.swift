@@ -134,7 +134,7 @@ final class FirestoreCommunityService: CommunityService {
         }
 
         let post = CommunityPost(
-            id: UUID().uuidString,
+            id: draft.id,
             authorID: author.id,
             authorName: author.name,
             groupID: group?.id,
