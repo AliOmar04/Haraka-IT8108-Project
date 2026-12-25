@@ -28,7 +28,12 @@ final class MockWorkoutService: WorkoutService {
     }
 
     func save(_ workout: CompletedWorkout) async throws {
+        savedWorkouts.removeAll { $0.id == workout.id }
         savedWorkouts.append(workout)
+    }
+
+    func delete(_ id: CompletedWorkout.ID) async throws {
+        savedWorkouts.removeAll { $0.id == id }
     }
 }
 

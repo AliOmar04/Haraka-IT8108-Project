@@ -11,6 +11,7 @@ final class MockLiveSessionService: LiveSessionService {
 
     private let startedAt: Date
     private let now: () -> Date
+    private let isOffline: Bool
     private var me: LiveParticipant?
     private var sent: [LiveMessage] = []
 
@@ -36,8 +37,10 @@ final class MockLiveSessionService: LiveSessionService {
     /// - Parameters:
     ///   - startedAt: when the sample session began.
     ///   - now: the current date (injectable for tests).
-    init(startedAt: Date = .now, now: @escaping () -> Date = { .now }) {
+    ///   - isOffline: every write fails, as with no internet.
+    init(startedAt: Date = .now, isOffline: Bool = false, now: @escaping () -> Date = { .now }) {
         self.startedAt = startedAt
+        self.isOffline = isOffline
         self.now = now
     }
 
@@ -50,6 +53,7 @@ final class MockLiveSessionService: LiveSessionService {
     }
 
     func share(_ me: LiveParticipant, in activity: GroupActivity) async throws {
+        if isOffline { throw DeadlineError() }
         self.me = me
     }
 
@@ -58,6 +62,7 @@ final class MockLiveSessionService: LiveSessionService {
     }
 
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws {
+        if isOffline { throw DeadlineError() }
         sent.append(message)
     }
 
@@ -120,14 +125,14 @@ struct SimulatedPositionSource: PositionSource {
     /// Sample mode: from the start of the route at 2.2 m/s.
     static let sample = SimulatedPositionSource(startMetres: 0, metresPerSecond: 2.2)
 
-    func positions(for activity: GroupActivity) -> AsyncStream<GeoPoint> {
+    func positions(for activity: GroupActivity) -> AsyncStream<PositionUpdate> {
         AsyncStream { continuation in
             let task = Task {
                 var seconds = 0.0
                 while !Task.isCancelled {
                     let metres = startMetres + metresPerSecond * seconds
                     if let point = LiveSessionMath.point(onRoute: activity.route, atMetres: metres) {
-                        continuation.yield(point)
+                        continuation.yield(.position(point))
                     }
                     seconds += 1
                     try? await Task.sleep(for: .seconds(1))
@@ -136,5 +141,12 @@ struct SimulatedPositionSource: PositionSource {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+/// A phone whose member refused location access.
+struct DeniedPositionSource: PositionSource {
+    func positions(for activity: GroupActivity) -> AsyncStream<PositionUpdate> {
+        AsyncStream { $0.yield(.denied) }
     }
 }

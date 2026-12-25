@@ -98,8 +98,10 @@ enum TrainSegment: String, CaseIterable, Identifiable {
     }
 }
 
-/// Screens pushed from the Train tab that belong to other features.
+/// Screens pushed from the Train tab.
 enum TrainDestination: Hashable {
+    /// A saved workout from History (Feature 4).
+    case workout(CompletedWorkout.ID)
     /// Screen 5.1 Nearby Activities map (Feature 5).
     case groupActivities
     /// Screen 14.1 Find an Expert (Feature 14).
@@ -112,6 +114,8 @@ enum TrainDestination: Hashable {
     @ViewBuilder
     var screen: some View {
         switch self {
+        case .workout(let id):
+            WorkoutDetailView(workoutID: id)
         case .groupActivities:
             NearbyActivitiesView()
         case .findExpert:

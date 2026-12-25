@@ -13,6 +13,8 @@ final class WorkoutStore {
     private(set) var history: [CompletedWorkout] = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
+    /// Only the history couldn't be loaded (no internet). The member can still start a workout.
+    private(set) var didFailToLoadHistory = false
 
     @ObservationIgnored private let service: any WorkoutService
 
@@ -36,18 +38,55 @@ final class WorkoutStore {
             program = try await service.program()
             templates = try await service.templates()
             exercises = try await service.exercises()
-            history = try await service.history()
             didFailToLoad = false
         } catch {
             didFailToLoad = true
         }
+        await loadHistory()
         hasLoaded = true
+    }
+
+    func loadHistory() async {
+        do {
+            let loaded = try await service.history()
+            // A workout saved while this was loading may not be in the answer yet.
+            let missing = history.filter { workout in !loaded.contains { $0.id == workout.id } }
+            history = (missing + loaded).sorted { $0.startedAt > $1.startedAt }
+            didFailToLoadHistory = false
+        } catch {
+            didFailToLoadHistory = true
+        }
+    }
+
+    /// Forgets the member's workouts when they sign out, so the next account doesn't see them.
+    func reset() {
+        history = []
+        hasLoaded = false
+        didFailToLoadHistory = false
+    }
+
+    func workout(id: CompletedWorkout.ID) -> CompletedWorkout? {
+        history.first { $0.id == id }
     }
 
     /// Saves a completed workout and puts it at the top of the history.
     func save(_ workout: CompletedWorkout) async throws {
         try await service.save(workout)
+        history.removeAll { $0.id == workout.id }
         history.insert(workout, at: 0)
+    }
+
+    /// Saves changes to a workout that is already in the history.
+    func update(_ workout: CompletedWorkout) async throws {
+        try await service.save(workout)
+        if let index = history.firstIndex(where: { $0.id == workout.id }) {
+            history[index] = workout
+        }
+    }
+
+    func delete(_ workout: CompletedWorkout) async throws {
+        try await service.delete(workout.id)
+        history.removeAll { $0.id == workout.id }
     }
 
     /// Workouts and exercises whose name or muscle group contains `query`

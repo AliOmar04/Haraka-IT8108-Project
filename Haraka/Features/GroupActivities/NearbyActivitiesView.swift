@@ -132,6 +132,11 @@ struct NearbyActivitiesView: View {
                 }
                 .padding(.top, Spacing.cardGap)
                 FilterChips(selection: $filter)
+                if locator.isDenied {
+                    LocationOffNotice(text: "Location is off. Distances are from central Manama.")
+                        .frame(maxWidth: Size.controlMaxWidth)
+                        .screenMargins()
+                }
             }
         }
     }
@@ -193,8 +198,6 @@ private struct ActivityPin: View {
     }
 }
 
-/// The category chips, floating over the top of the map in Liquid Glass (they are controls,
-/// not content). The selected chip is tinted orange.
 /// Search box floating over the map, in Liquid Glass like the filter chips. Searching moves the map.
 private struct AreaSearchField: View {
     @Binding var text: String
@@ -220,6 +223,8 @@ private struct AreaSearchField: View {
     }
 }
 
+/// The category chips, floating over the top of the map in Liquid Glass (they are controls,
+/// not content). The selected chip is tinted orange.
 private struct FilterChips: View {
     @Binding var selection: ActivityFilter
 
