@@ -31,12 +31,31 @@ struct StaffProfileView: View {
         return saved.isEmpty ? (appState.currentUser?.name ?? String(localized: role.title)) : saved
     }
 
+    /// A real Firebase account, as opposed to the Debug role picker or a sample-data run. Only a real
+    /// account may show numbers as facts: the expert profile, clients and bookings are still sample
+    /// data, so they are shown for the demo accounts only, and labelled.
+    private var isRealAccount: Bool {
+        let id = appState.currentUser?.id ?? ""
+        return !FirebaseSetup.usesSampleData && !id.isEmpty && !id.hasPrefix("mock-")
+    }
+
     var body: some View {
         ProfileScaffold {
             ProfileIdentityCard(name: displayName, role: role, email: appState.currentUser?.email)
             switch role {
-            case .coach, .advisor: expertCards
-            case .admin: adminCard
+            case .coach, .advisor:
+                if isRealAccount {
+                    Text("Your rating, price and bookings appear here once your expert profile is verified.")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                        .accessibilityIdentifier("profile.expertPending")
+                } else {
+                    expertCards
+                    sampleNote
+                }
+            case .admin:
+                adminCard
+                if !isRealAccount { sampleNote }
             case .member: EmptyView()
             }
         }
@@ -91,16 +110,26 @@ struct StaffProfileView: View {
         return facts
     }
 
+    private var sampleNote: some View {
+        Text("Demo account: these numbers are sample data.")
+            .font(.haraka.caption)
+            .foregroundStyle(.textSecondary)
+            .accessibilityIdentifier("profile.sampleNote")
+    }
+
     // MARK: Admin
 
+    /// Open reports come from Firestore for a real account. The other numbers are still sample data,
+    /// so a real account only sees the reports.
     private var adminCard: some View {
-        ProfileFactsCard(title: "Platform today", facts: [
-            ProfileFact(label: "Open reports", value: "\(admin.openReports.count)"),
+        let reports = ProfileFact(label: "Open reports", value: "\(admin.openReports.count)")
+        let sample = [
             ProfileFact(label: "Applications waiting", value: "\(admin.pendingApplications.count)"),
             ProfileFact(label: "Flagged groups", value: "\(admin.openFlaggedGroups.count)"),
             ProfileFact(label: "Active users", value: "\(admin.stats.activeUsers)"),
             ProfileFact(label: "New this week", value: "\(admin.stats.newThisWeek)"),
-        ], identifier: "profile.platform")
+        ]
+        return ProfileFactsCard(title: "Platform today", facts: isRealAccount ? [reports] : [reports] + sample, identifier: "profile.platform")
     }
 }
 
