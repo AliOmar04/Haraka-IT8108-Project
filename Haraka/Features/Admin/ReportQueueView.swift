@@ -88,7 +88,7 @@ private struct ReportRow: View {
                     .foregroundStyle(.textPrimary)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
-                Text("\(report.authorHandle) · \(report.reporterCount) reports · \(report.postedAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))")
+                Text("\(report.authorHandle) · \(reporterCountText(report)) · \(report.postedAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
                     .lineLimit(1)
@@ -114,4 +114,11 @@ private struct ReportRow: View {
     }
     .environment(AdminStore())
     .preferredColorScheme(.dark)
+}
+
+private extension ReportRow {
+    /// "1 report" or "3 reports".
+    func reporterCountText(_ report: ModerationReport) -> String {
+        report.reporterCount == 1 ? String(localized: "1 report") : String(localized: "\(report.reporterCount) reports")
+    }
 }
