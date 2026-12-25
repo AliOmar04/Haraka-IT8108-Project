@@ -58,6 +58,14 @@ struct CommunityPost: Identifiable, Hashable, Sendable, Codable {
         photos.map(PostPhoto.stored) + (photoURLs ?? []).map(PostPhoto.online)
     }
 
+    /// This post with the likes and comments that an earlier copy of it already has.
+    func keepingReactions(of saved: CommunityPost) -> CommunityPost {
+        var post = self
+        post.likeCount = saved.likeCount
+        post.comments = saved.comments
+        return post
+    }
+
     /// An automatically built post: a workout or a personal record, with no text of the member's.
     var isAchievement: Bool { attachment != nil && text.isEmpty }
 }

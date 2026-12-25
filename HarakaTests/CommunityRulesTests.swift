@@ -1,3 +1,4 @@
+import FirebaseFirestore
 import Foundation
 import Testing
 @testable import Haraka
@@ -6,6 +7,7 @@ import Testing
 // sample posts and events are added again, dated event ids, and who may see which post. The
 // Firestore calls themselves are checked against the live database.
 
+@MainActor
 private enum Fixture {
     static let calendar = Calendar.current
     static let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 12)) ?? .now
@@ -204,7 +206,7 @@ struct PostPhotoTests {
         #expect(await uploads.sent.isEmpty)
     }
 
-    @Test func oneFailedPhotoFailsThePost() async {
+    @Test func oneFailedPhotoFailsTheUpload() async {
         let uploads = RecordingUploads(failsOn: photos[1])
 
         await #expect(throws: MediaUploadError.rejected("no")) {
@@ -224,12 +226,27 @@ struct PostPhotoTests {
         #expect(loaded.allPhotos == [.stored(Data([7]))])
     }
 
+    @Test func postingAgainKeepsTheLikesAndCommentsOfTheFirstTry() {
+        var first = Fixture.post("p")
+        first.text = "Before"
+        first.likeCount = 2
+        first.comments = [PostComment(id: "c", authorName: "Sara", text: "Nice", createdAt: Fixture.now)]
+        var again = Fixture.post("p")
+        again.text = "After"
+
+        let saved = again.keepingReactions(of: first)
+
+        #expect(saved.text == "After")
+        #expect(saved.likeCount == 2)
+        #expect(saved.comments.map(\.id) == ["c"])
+    }
+
     @Test func onlinePhotosSurviveSavingAndLoading() throws {
         let url = try #require(URL(string: "https://res.cloudinary.com/k1nv5uaw/image/upload/haraka/run.jpg"))
         var post = Fixture.post("new")
         post.photoURLs = [url]
 
-        let loaded = try JSONDecoder().decode(CommunityPost.self, from: JSONEncoder().encode(post))
+        let loaded = try Firestore.Decoder().decode(CommunityPost.self, from: Firestore.Encoder().encode(post))
 
         #expect(loaded.allPhotos == [.online(url)])
     }

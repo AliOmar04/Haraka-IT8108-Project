@@ -146,11 +146,26 @@ final class FirestoreCommunityService: CommunityService {
             likeCount: 0,
             audience: draft.audience
         )
-        let fields = try Firestore.Encoder().encode(post)
         let reference = postsCollection.document(post.id)
 
-        try await withDeadline(timeout) { try await reference.setData(fields) }
-        return post
+        return try await withDeadline(timeout) { [database] in
+            let result = try await database.runTransaction { transaction, errorPointer -> Any? in
+                do {
+                    let snapshot = try transaction.getDocument(reference)
+                    var saved = post
+                    // An earlier try did arrive: its likes and comments stay.
+                    if snapshot.exists, let earlier = try? snapshot.data(as: CommunityPost.self) {
+                        saved = post.keepingReactions(of: earlier)
+                    }
+                    transaction.setData(try Firestore.Encoder().encode(saved), forDocument: reference)
+                    return saved
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+            }
+            return try Self.value(result, as: CommunityPost.self)
+        }
     }
 
     func publish(_ post: CommunityPost) async throws -> CommunityPost {

@@ -338,9 +338,56 @@ struct SharedWorkoutPostTests {
         #expect(store.posts.count == before)
     }
 
+    @Test func sharingStopsWhenAnotherAccountSignsInHalfway() async {
+        let service = SwitchingAccountService()
+        let store = CommunityStore(service: service, now: { Fixture.now })
+
+        await store.publishSharedWorkouts([Fixture.workout(shared: true), Fixture.workout(shared: true)])
+
+        // The first one belongs to A. B signed in while it was being saved, so the second isn't sent.
+        #expect(service.published.map(\.authorID) == ["A"])
+    }
+
     @Test func attachmentSummarisesTheWorkout() {
         let attachment = CommunityStore.attachment(for: Fixture.workout(shared: false, record: true))
 
         #expect(CommunityFormat.workoutDetails(attachment) == "42 min · 312 kcal · PR: Bench 40 kg")
+    }
+}
+
+/// Account A is signed in until the first post is saved, then account B.
+@MainActor
+private final class SwitchingAccountService: CommunityService {
+    private(set) var memberID = "A"
+    var memberName: String { memberID }
+    private(set) var published: [CommunityPost] = []
+
+    func publish(_ post: CommunityPost) async throws -> CommunityPost {
+        published.append(post)
+        memberID = "B"
+        return post
+    }
+
+    func posts() async throws -> [CommunityPost] { [] }
+    func groups() async throws -> [CommunityGroup] { [] }
+    func reportedPostIDs() async throws -> Set<CommunityPost.ID> { [] }
+    func report(_ target: CommunityReport.Target, reason: String) async throws {}
+    func delete(postID: CommunityPost.ID) async throws {}
+
+    // Not used by the test.
+    func publish(_ draft: PostDraft) async throws -> CommunityPost { throw CommunityError.notFound }
+    func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func setJoined(_ joined: Bool, groupID: CommunityGroup.ID) async throws -> CommunityGroup {
+        throw CommunityError.notFound
+    }
+    func setGoing(
+        _ going: Bool, eventID: GroupEvent.ID, groupID: CommunityGroup.ID
+    ) async throws -> CommunityGroup {
+        throw CommunityError.notFound
     }
 }
