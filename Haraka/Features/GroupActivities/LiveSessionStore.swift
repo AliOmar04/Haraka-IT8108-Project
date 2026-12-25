@@ -12,11 +12,22 @@ import Observation
 final class LiveSessionStore: Identifiable {
     var id: GroupActivity.ID { activity.id }
 
-
     enum Phase: Equatable {
         case live
         case paused
         case ended
+    }
+
+    /// What happened to the member's SOS, so the screen only says what is true.
+    enum SOSResult: Equatable {
+        /// The group has it, with where the member is now.
+        case sentWithLocation
+        /// The group has it, with the last place the phone knew (paused, or location turned off since).
+        case sentWithLastLocation
+        /// The group has it, but not where the member is.
+        case sentWithoutLocation
+        /// It didn't reach the group.
+        case failed
     }
 
     let activity: GroupActivity
@@ -33,18 +44,27 @@ final class LiveSessionStore: Identifiable {
     private(set) var distanceKm = 0.0
     /// The member's latest position.
     private(set) var position: GeoPoint?
-    /// Set when the member sends an SOS, so the screen can confirm it.
-    private(set) var didSendSOS = false
+    /// Set after the member sends an SOS, until they close the alert.
+    private(set) var sosResult: SOSResult?
     /// Set when sharing with the group fails (e.g. no internet), so the screen can say so.
     private(set) var isOffline = false
+    /// The member refused location access, so the group can't see them and no distance is counted.
+    private(set) var isLocationOff = false
 
     private let startedAt: Date
     private var pausedAt: Date?
     private var pausedTotal: TimeInterval = 0
     private var endedAt: Date?
     private var lastShared = Date.distantPast
+    private var isSharing = false
+    /// The last message that failed. Sending it again reuses its id, so if the first try reaches
+    /// the database late, the group still sees it once.
+    private var unsentMessage: LiveMessage?
     /// How often the member's position is written to the database.
     private let shareInterval: TimeInterval = 3
+    /// How often the member is shared even when they stand still. It must stay well under
+    /// `LiveSessionMath.staleAfter`, or a member who stops to rest would drop off the map.
+    private let heartbeat: Duration = .seconds(30)
 
     init(
         activity: GroupActivity,
@@ -88,6 +108,15 @@ final class LiveSessionStore: Identifiable {
         LiveSessionMath.miniLeaderboard(leaderboard)
     }
 
+    /// The latest SOS of each other member that says where they are, for the pins on the map.
+    var sosAlerts: [LiveMessage] {
+        var latest: [String: LiveMessage] = [:]
+        for message in messages where message.kind == .sos && message.location != nil && message.authorID != memberID {
+            latest[message.authorID] = message
+        }
+        return latest.values.sorted { $0.sentAt < $1.sentAt }
+    }
+
     /// The newest message, for the ticker under the leaderboard.
     var latestMessage: LiveMessage? { messages.last }
 
@@ -114,8 +143,17 @@ final class LiveSessionStore: Identifiable {
     func run() async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { @MainActor [self] in
-                for await point in positionSource.positions(for: activity) {
-                    await receive(point)
+                for await update in positionSource.positions(for: activity) {
+                    handle(update)
+                    // Not awaited: with no internet a write takes seconds to give up, and the
+                    // distance must keep counting meanwhile.
+                    Task { await self.shareIfDue() }
+                }
+            }
+            group.addTask { @MainActor [self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: heartbeat)
+                    if !Task.isCancelled { await shareIfDue() }
                 }
             }
             group.addTask { @MainActor [self] in
@@ -134,6 +172,22 @@ final class LiveSessionStore: Identifiable {
     /// A new position from the phone: adds the step to the distance and shares it with the group.
     /// Positions that arrive while paused or after the end are ignored.
     func receive(_ point: GeoPoint) async {
+        handle(.position(point))
+        await shareIfDue()
+    }
+
+    /// Takes in what the phone says about the member's location.
+    func handle(_ update: PositionUpdate) {
+        switch update {
+        case .denied:
+            isLocationOff = true
+        case .position(let point):
+            isLocationOff = false
+            track(point)
+        }
+    }
+
+    private func track(_ point: GeoPoint) {
         guard phase == .live else { return }
         if let previous = position {
             let step = previous.location.distance(from: point.location)
@@ -142,13 +196,14 @@ final class LiveSessionStore: Identifiable {
             distanceKm += step / 1000
         }
         position = point
-        await shareIfDue()
     }
 
     private func shareIfDue() async {
         let date = now()
-        guard date.timeIntervalSince(lastShared) >= shareInterval else { return }
+        guard phase == .live, !isSharing, date.timeIntervalSince(lastShared) >= shareInterval else { return }
         lastShared = date
+        isSharing = true
+        defer { isSharing = false }
         do {
             try await service.share(me, in: activity)
             isOffline = false
@@ -172,8 +227,9 @@ final class LiveSessionStore: Identifiable {
         pausedTotal += now().timeIntervalSince(pausedAt)
         self.pausedAt = nil
         phase = .live
-        // The next position is shared straight away.
+        // Back on the map straight away, even if the member is standing still.
         lastShared = .distantPast
+        Task { await shareIfDue() }
     }
 
     /// Finishes the session and returns the workout to save in the Summary (Screen 4.3).
@@ -182,7 +238,8 @@ final class LiveSessionStore: Identifiable {
         let duration = elapsed(at: date)
         endedAt = date
         phase = .ended
-        try? await service.stopSharing(in: activity)
+        // Not awaited, so with no internet the member doesn't wait to see their summary.
+        Task { try? await service.stopSharing(in: activity) }
 
         let kind: WorkoutKind = activity.type == .yoga ? .yoga : .outdoorRun
         return CompletedWorkout(
@@ -196,26 +253,53 @@ final class LiveSessionStore: Identifiable {
     }
 
     /// Posts a chat message to the group. Empty messages are ignored.
-    func send(_ text: String) async {
+    /// Returns `false` if it couldn't be sent, so the screen can keep the text.
+    @discardableResult
+    func send(_ text: String) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        try? await service.send(message(text, kind: .chat), in: activity)
+        guard !text.isEmpty else { return true }
+        return await deliver(message(text, kind: .chat))
     }
 
-    /// Tells the group, including the host, that the member needs help, and where they are.
+    /// Tells the group, including the host, that the member needs help, and where they are if the
+    /// phone knows it.
     func sendSOS() async {
-        let text = String(localized: "\(memberName) needs help")
-        do {
-            try await service.send(message(text, kind: .sos, location: position), in: activity)
-            didSendSOS = true
-        } catch {
-            didSendSOS = false
-            isOffline = true
+        let text = position == nil
+            ? String(localized: "\(memberName) needs help. Location unknown.")
+            : String(localized: "\(memberName) needs help")
+        guard await deliver(message(text, kind: .sos, location: position)) else {
+            sosResult = .failed
+            return
+        }
+        if position == nil {
+            sosResult = .sentWithoutLocation
+        } else if isLocationOff || phase != .live {
+            sosResult = .sentWithLastLocation
+        } else {
+            sosResult = .sentWithLocation
         }
     }
 
-    func dismissSOSConfirmation() {
-        didSendSOS = false
+    func dismissSOSResult() {
+        sosResult = nil
+    }
+
+    /// Sends a message and records whether the group can be reached.
+    private func deliver(_ new: LiveMessage) async -> Bool {
+        var message = new
+        if let unsentMessage, unsentMessage.kind == new.kind, unsentMessage.text == new.text {
+            message.id = unsentMessage.id
+        }
+        do {
+            try await service.send(message, in: activity)
+            unsentMessage = nil
+            isOffline = false
+            return true
+        } catch {
+            unsentMessage = message
+            isOffline = true
+            return false
+        }
     }
 
     private func message(_ text: String, kind: LiveMessage.Kind, location: GeoPoint? = nil) -> LiveMessage {

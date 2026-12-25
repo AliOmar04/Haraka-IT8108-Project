@@ -48,6 +48,13 @@ final class GroupActivityStore {
         hasLoaded = true
     }
 
+    /// Forgets the member's joins when they sign out, so the next account doesn't see them.
+    func reset() {
+        activities = []
+        joinedIDs = []
+        hasLoaded = false
+    }
+
     func activities(matching filter: ActivityFilter) -> [GroupActivity] {
         activities.filter(filter.matches)
     }

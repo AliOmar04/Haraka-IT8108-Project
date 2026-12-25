@@ -89,6 +89,11 @@ enum AppSymbol: String, CaseIterable, Sendable {
     /// Send a chat message.
     case send = "arrow.up.circle.fill"
 
+    /// The member refused location access.
+    case locationOff = "location.slash"
+    /// The group can't be reached (no internet).
+    case offline = "wifi.slash"
+
     // MARK: Friend challenges (Steps uses `outdoorRun`, Active minutes `duration`, Workouts `train`)
 
     /// An invitation waiting for an answer.

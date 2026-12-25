@@ -42,6 +42,7 @@ struct LiveSessionView: View {
     @State private var isChatOpen = false
     @State private var isConfirmingSOS = false
     @State private var isConfirmingEnd = false
+    @State private var isSendingSOS = false
 
     var body: some View {
         ScrollView {
@@ -49,6 +50,7 @@ struct LiveSessionView: View {
             // stats, leaderboard and message on the right.
             AdaptiveColumns {
                 statusRow
+                notices
                 LiveMap(session: session)
             } trailing: {
                 stats
@@ -72,11 +74,15 @@ struct LiveSessionView: View {
         }
         .confirmationDialog("Send an SOS?", isPresented: $isConfirmingSOS, titleVisibility: .visible) {
             Button("Send SOS", role: .destructive) {
-                Task { await session.sendSOS() }
+                sendSOS()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your location is shared with the group, including the host, so they can find you.")
+            if session.position == nil {
+                Text("Your location isn't known, so the group will see that you need help but not where you are.")
+            } else {
+                Text("Your location is shared with the group, including the host, so they can find you.")
+            }
         }
         .confirmationDialog("End this session?", isPresented: $isConfirmingEnd, titleVisibility: .visible) {
             Button("End Session", role: .destructive) {
@@ -87,12 +93,36 @@ struct LiveSessionView: View {
             Text("Your time is saved, and you stop sharing your location.")
         }
         .alert(
-            "SOS sent",
-            isPresented: Binding(get: { session.didSendSOS }, set: { if !$0 { session.dismissSOSConfirmation() } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("The group can see where you are.")
+            Text(session.sosResult == .failed ? "SOS not sent" : "SOS sent"),
+            isPresented: Binding(get: { session.sosResult != nil }, set: { if !$0 { session.dismissSOSResult() } }),
+            presenting: session.sosResult
+        ) { result in
+            if result == .failed {
+                Button("Try Again") { sendSOS() }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { result in
+            switch result {
+            case .sentWithLocation:
+                Text("The group can see where you are.")
+            case .sentWithLastLocation:
+                Text("The group can see the last place your phone knew, not where you are now.")
+            case .sentWithoutLocation:
+                Text("The group knows you need help, but not where you are. Tell them in the chat. In an emergency, call 999.")
+            case .failed:
+                Text("The group didn't get it. Check your internet connection and try again. In an emergency, call 999.")
+            }
+        }
+    }
+
+    private func sendSOS() {
+        guard !isSendingSOS else { return }
+        isSendingSOS = true
+        Task {
+            await session.sendSOS()
+            isSendingSOS = false
         }
     }
 
@@ -130,6 +160,18 @@ struct LiveSessionView: View {
             }
             .accessibilityLabel("Group chat")
             .accessibilityIdentifier("live.chat")
+        }
+    }
+
+    /// What isn't working right now: no location, or no connection to the group.
+    @ViewBuilder
+    private var notices: some View {
+        if session.isLocationOff {
+            LocationOffNotice(text: "Location is off. The group can't see where you are, and your distance isn't counted.")
+        }
+        if session.isOffline {
+            NoticeBanner(symbol: .offline, text: "Can't reach the group. Your time still counts, and we keep trying.")
+                .accessibilityIdentifier("live.offline")
         }
     }
 
@@ -223,8 +265,14 @@ struct LiveSessionView: View {
             Button {
                 isConfirmingSOS = true
             } label: {
-                Label("SOS", symbol: .sos)
-                    .font(.haraka.button)
+                Group {
+                    if isSendingSOS {
+                        ProgressView()
+                    } else {
+                        Label("SOS", symbol: .sos)
+                    }
+                }
+                .font(.haraka.button)
                     .foregroundStyle(.coralStrong)
                     .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
                     .background(.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
@@ -233,6 +281,8 @@ struct LiveSessionView: View {
                             .strokeBorder(.coralStrong, lineWidth: 1.5)
                     }
             }
+            .disabled(isSendingSOS)
+            .accessibilityLabel("SOS")
             .accessibilityIdentifier("live.sos")
 
             // The word must never wrap ("Re-sume"), so the label shrinks a little instead.
@@ -324,7 +374,7 @@ private struct LiveMap: View {
 
     var body: some View {
         let route = session.activity.route
-        Map(initialPosition: .region(Self.region(fitting: route))) {
+        Map(initialPosition: .region(LiveSessionMath.region(fitting: route))) {
             if route.count > 1, let start = route.first, let finish = route.last {
                 MapPolyline(coordinates: route.map(\.coordinate))
                     .stroke(Color.igniteStrong, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [2, 7]))
@@ -335,6 +385,13 @@ private struct LiveMap: View {
                 if let position = member.position {
                     Annotation(member.name, coordinate: position.coordinate) {
                         MapPin(symbol: .profile)
+                    }
+                }
+            }
+            ForEach(session.sosAlerts) { alert in
+                if let location = alert.location {
+                    Annotation("\(alert.authorName) needs help", coordinate: location.coordinate) {
+                        MapPin(symbol: .sos, tint: .coralStrong)
                     }
                 }
             }
@@ -354,37 +411,20 @@ private struct LiveMap: View {
         .accessibilityLabel(Text("Live map of the group"))
         .accessibilityIdentifier("live.map")
     }
-
-    /// The area around the route, with some room at the edges.
-    private static func region(fitting route: [GeoPoint]) -> MKCoordinateRegion {
-        guard let first = route.first else {
-            return MKCoordinateRegion(center: LocationProvider.fallback.coordinate,
-                                      span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05))
-        }
-        var (minLat, maxLat, minLon, maxLon) = (first.latitude, first.latitude, first.longitude, first.longitude)
-        for point in route {
-            minLat = min(minLat, point.latitude); maxLat = max(maxLat, point.latitude)
-            minLon = min(minLon, point.longitude); maxLon = max(maxLon, point.longitude)
-        }
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2),
-            span: MKCoordinateSpan(latitudeDelta: max((maxLat - minLat) * 1.5, 0.01),
-                                   longitudeDelta: max((maxLon - minLon) * 1.5, 0.01))
-        )
-    }
 }
 
 private struct MapPin: View {
     let symbol: AppSymbol
     var isYou = false
+    var tint = Color.igniteStrong
 
     var body: some View {
         Image(symbol: symbol)
             .font(.haraka.subheadline)
-            .foregroundStyle(isYou ? Color.indigoStrong : .igniteStrong)
+            .foregroundStyle(isYou ? Color.indigoStrong : tint)
             .frame(width: isYou ? 40 : 32, height: isYou ? 40 : 32)
             .background(isYou ? Color.indigoTint : .surface, in: .circle)
-            .overlay { Circle().strokeBorder(isYou ? Color.indigoStrong : .primaryAction, lineWidth: 2) }
+            .overlay { Circle().strokeBorder(isYou ? Color.indigoStrong : tint, lineWidth: 2) }
     }
 }
 
@@ -395,6 +435,7 @@ struct LiveChatSheet: View {
     let session: LiveSessionStore
     @Environment(\.dismiss) private var dismiss
     @State private var draft = ""
+    @State private var didFailToSend = false
 
     var body: some View {
         NavigationStack {
@@ -428,20 +469,14 @@ struct LiveChatSheet: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                HStack(spacing: Spacing.small) {
-                    TextField("Message the group", text: $draft)
-                        .textFieldStyle(.roundedBorder)
-                        .submitLabel(.send)
-                        .onSubmit(send)
-                        .accessibilityIdentifier("live.chat.field")
-                    Button(action: send) {
-                        Image(symbol: .send)
-                            .font(.title)
-                            .foregroundStyle(.primaryAction)
+                VStack(alignment: .leading, spacing: Spacing.small) {
+                    if didFailToSend {
+                        Text("Message not sent. Check your internet connection and try again.")
+                            .font(.haraka.caption)
+                            .foregroundStyle(.alert)
+                            .accessibilityIdentifier("live.chat.failed")
                     }
-                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityLabel("Send")
-                    .accessibilityIdentifier("live.chat.send")
+                    messageField
                 }
                 .padding(Spacing.screenMargin)
                 .background(.bar)
@@ -450,10 +485,35 @@ struct LiveChatSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    private var messageField: some View {
+        HStack(spacing: Spacing.small) {
+            TextField("Message the group", text: $draft)
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .accessibilityIdentifier("live.chat.field")
+            Button(action: send) {
+                Image(symbol: .send)
+                    .font(.title)
+                    .foregroundStyle(.primaryAction)
+            }
+            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            .accessibilityLabel("Send")
+            .accessibilityIdentifier("live.chat.send")
+        }
+    }
+
     private func send() {
         let text = draft
         draft = ""
-        Task { await session.send(text) }
+        didFailToSend = false
+        Task {
+            if await session.send(text) == false {
+                didFailToSend = true
+                // Put the text back, unless the member already started another message.
+                if draft.isEmpty { draft = text }
+            }
+        }
     }
 }
 

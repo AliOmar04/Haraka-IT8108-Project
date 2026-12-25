@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 
 // Live Group Session models (Feature 5, Screen 5.3). Plain value types, `Codable` like the rest.
 
@@ -105,6 +106,27 @@ enum LiveSessionMath {
         return hours > 0
             ? String(format: "%d:%02d:%02d", hours, minutes, secs)
             : String(format: "%02d:%02d", minutes, secs)
+    }
+
+    /// The part of the map that shows a whole route, with room at the edges for the pins and
+    /// their labels ("Start" and "Finish").
+    static func region(fitting route: [GeoPoint]) -> MKCoordinateRegion {
+        guard let first = route.first else {
+            return MKCoordinateRegion(
+                center: LocationProvider.fallback.coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+            )
+        }
+        let latitudes = route.map(\.latitude), longitudes = route.map(\.longitude)
+        let (minLat, maxLat) = (latitudes.min() ?? first.latitude, latitudes.max() ?? first.latitude)
+        let (minLon, maxLon) = (longitudes.min() ?? first.longitude, longitudes.max() ?? first.longitude)
+        return MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2),
+            span: MKCoordinateSpan(
+                latitudeDelta: max((maxLat - minLat) * 1.6, 0.01),
+                longitudeDelta: max((maxLon - minLon) * 1.6, 0.01)
+            )
+        )
     }
 
     /// Length of a route in metres.

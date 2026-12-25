@@ -17,14 +17,23 @@ final class FirestoreLiveSessionService: LiveSessionService {
     private let database: Firestore
     private let currentMemberID: () -> String
     private let now: () -> Date
+    private let timeout: Duration
 
     /// - Parameters:
     ///   - memberID: the member's id, read each time it is needed (it changes on sign-in).
     ///   - now: the current date (injectable for tests).
-    init(database: Firestore = .firestore(), memberID: @escaping () -> String, now: @escaping () -> Date = { .now }) {
+    ///   - timeout: how long to wait for the database before giving up. Without it a write with no
+    ///     internet waits forever, so an SOS that never left the phone would not show as failed.
+    init(
+        database: Firestore = .firestore(),
+        memberID: @escaping () -> String,
+        now: @escaping () -> Date = { .now },
+        timeout: Duration = .seconds(8)
+    ) {
         self.database = database
         self.currentMemberID = memberID
         self.now = now
+        self.timeout = timeout
     }
 
     var memberID: String { currentMemberID() }
@@ -83,11 +92,13 @@ final class FirestoreLiveSessionService: LiveSessionService {
             data["longitude"] = position.longitude
         }
         // `merge` adds these fields to the join record instead of replacing it.
-        try await participantsCollection(activity).document(me.id).setData(data, merge: true)
+        let document = participantsCollection(activity).document(me.id)
+        try await withDeadline(timeout) { [data] in try await document.setData(data, merge: true) }
     }
 
     func stopSharing(in activity: GroupActivity) async throws {
-        try await participantsCollection(activity).document(memberID).setData(["isLive": false], merge: true)
+        let document = participantsCollection(activity).document(memberID)
+        try await withDeadline(timeout) { try await document.setData(["isLive": false], merge: true) }
     }
 
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws {
@@ -102,7 +113,8 @@ final class FirestoreLiveSessionService: LiveSessionService {
             data["latitude"] = location.latitude
             data["longitude"] = location.longitude
         }
-        try await messagesCollection(activity).document(message.id).setData(data)
+        let document = messagesCollection(activity).document(message.id)
+        try await withDeadline(timeout) { [data] in try await document.setData(data) }
     }
 
     // MARK: Reading documents
