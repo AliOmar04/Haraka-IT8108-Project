@@ -40,8 +40,10 @@ struct CommunityPost: Identifiable, Hashable, Sendable, Codable {
     var createdAt: Date
     var text: String
     var attachment: WorkoutAttachment?
-    /// Photos picked in the composer. Kept in memory until media storage (Cloudinary) is connected.
+    /// Photos kept inside the post: with sample data, and in posts saved before photos went online.
     var photos: [Data] = []
+    /// Where the post's photos are online (Cloudinary). `nil` in posts saved before that.
+    var photoURLs: [URL]?
     var likeCount: Int
     var isLikedByMember = false
     var comments: [PostComment] = []
@@ -51,8 +53,29 @@ struct CommunityPost: Identifiable, Hashable, Sendable, Codable {
 
     var commentCount: Int { baseCommentCount + comments.count }
 
+    /// Every photo to show, wherever it is kept.
+    var allPhotos: [PostPhoto] {
+        photos.map(PostPhoto.stored) + (photoURLs ?? []).map(PostPhoto.online)
+    }
+
+    /// This post with the likes and comments that an earlier copy of it already has.
+    func keepingReactions(of saved: CommunityPost) -> CommunityPost {
+        var post = self
+        post.likeCount = saved.likeCount
+        post.comments = saved.comments
+        return post
+    }
+
     /// An automatically built post: a workout or a personal record, with no text of the member's.
     var isAchievement: Bool { attachment != nil && text.isEmpty }
+}
+
+/// One photo of a post.
+enum PostPhoto: Hashable, Sendable {
+    /// Inside the post itself.
+    case stored(Data)
+    /// At an address (Cloudinary).
+    case online(URL)
 }
 
 struct PostComment: Identifiable, Hashable, Sendable, Codable {
@@ -64,6 +87,9 @@ struct PostComment: Identifiable, Hashable, Sendable, Codable {
 
 /// The composer's fields before the post exists (Screen 11.3).
 struct PostDraft: Equatable, Sendable {
+    /// The post's id. It stays the same when posting is tried again, so a slow first try that
+    /// still arrives later can't leave the post in the feed twice.
+    let id = UUID().uuidString
     var text = ""
     var attachment: WorkoutAttachment?
     var photos: [Data] = []

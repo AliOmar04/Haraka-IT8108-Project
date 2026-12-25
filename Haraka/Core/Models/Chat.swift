@@ -289,4 +289,6 @@ enum ChatError: Error, Equatable {
     /// Only the sender or a group admin may remove a message, and only an admin may pin.
     case notAllowed
     case noPeopleChosen
+    /// An admin suspended or banned this account (Feature 15).
+    case suspended
 }

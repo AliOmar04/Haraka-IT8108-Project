@@ -156,12 +156,15 @@ final class CommunityStore {
     /// Posts the workouts the member chose to share on the Workout Summary ("Share to Community feed").
     /// Safe to call again: a workout that already has a post is skipped.
     func publishSharedWorkouts(_ history: [CompletedWorkout]) async {
+        // Read once: if someone signs out halfway, the rest must not go to the next account.
+        let author = (id: memberID, name: memberName)
         for workout in history where workout.isSharedToCommunity {
+            guard memberID == author.id else { return }
             let id = "workout-\(workout.id.uuidString)"
             guard !posts.contains(where: { $0.id == id }), !deletedPostIDs.contains(id) else { continue }
 
             let post = CommunityPost(
-                id: id, authorID: memberID, authorName: memberName, createdAt: workout.startedAt,
+                id: id, authorID: author.id, authorName: author.name, createdAt: workout.startedAt,
                 text: "", attachment: Self.attachment(for: workout), likeCount: 0, audience: .friends
             )
             // A failed save is tried again the next time the feed refreshes.
