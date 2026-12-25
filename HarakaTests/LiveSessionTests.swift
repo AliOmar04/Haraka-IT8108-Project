@@ -289,7 +289,7 @@ struct LiveSessionStoreTests {
         #expect(store.memberCount == 1, "Alone until the group arrives")
 
         let running = Task { await store.run() }
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { store.memberCount == 9 && store.latestMessage != nil }
         running.cancel()
 
         #expect(store.memberCount == 9, "Eight sample members and the member")
@@ -394,7 +394,7 @@ struct LiveSessionStoreTests {
         await store.sendSOS()
 
         let running = Task { await store.run() }
-        try await Task.sleep(for: .milliseconds(200))
+        try await waitUntil { !store.sosAlerts.isEmpty }
         running.cancel()
 
         #expect(store.sosAlerts.map(\.authorID) == ["sara"])
@@ -451,5 +451,13 @@ struct LiveSessionAccessTests {
 
         #expect(yoga.route.isEmpty)
         #expect(!store.canOpenLiveSession(yoga, now: now))
+    }
+}
+
+/// Waits until `condition` is true, for up to 5 seconds, so a busy Mac doesn't fail the test.
+@MainActor
+private func waitUntil(_ condition: () -> Bool) async throws {
+    for _ in 0..<100 where !condition() {
+        try await Task.sleep(for: .milliseconds(50))
     }
 }
