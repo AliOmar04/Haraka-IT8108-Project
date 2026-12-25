@@ -262,6 +262,30 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(newestRow.label.contains("Upper Body A"), "Newest history row is \(newestRow.label)")
     }
 
+    /// History → a saved workout → change the effort → delete it.
+    @MainActor
+    func testOpenEditAndDeleteASavedWorkout() throws {
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        app.segmentedControls.buttons["History"].tap()
+        let rows = app.buttons.matching(identifier: "train.history.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        let before = rows.count
+        rows.firstMatch.tap()
+
+        element("workoutDetail.edit").tap()
+        element("summary.effort.2").tap()
+        element("editWorkout.save").tap()
+        // One element for VoiceOver: "Effort, 2 of 5".
+        let newEffort = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 of 5'")).firstMatch
+        XCTAssertTrue(newEffort.waitForExistence(timeout: 5), "The new effort is shown")
+
+        element("workoutDetail.delete").tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "Back on History")
+        XCTAssertEqual(rows.count, before - 1)
+    }
+
     /// Quick-start Outdoor Run is a timed session: no set table, Finish goes straight to the Summary.
     @MainActor
     func testQuickStartTimedSessionCanBeFinished() throws {
@@ -356,6 +380,30 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
         element("summary.save").tap()
         XCTAssertTrue(element("activity.leave").exists, "Back on Activity Details")
+    }
+
+    /// Location refused and no internet: the screen says so, and a failed SOS never says "sent".
+    @MainActor
+    func testLiveSessionSaysWhenLocationIsOffAndAnSOSFails() throws {
+        app.terminate()
+        app.launchArguments += ["-locationOff", "-liveSessionOffline"]
+        app.launch()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.groupActivities").tap()
+        allowLocationIfAsked()
+        element("activity.pin.sunset-walk-bahrain-bay").tap()
+        element("activity.preview").tap()
+        element("activity.joinActivity").tap()
+        element("activity.liveSession").tap()
+
+        XCTAssertTrue(element("location.off").exists)
+        element("live.sos").tap()
+        app.buttons["Send SOS"].tap()
+        XCTAssertTrue(app.alerts["SOS not sent"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts["SOS sent"].exists)
+        app.alerts["SOS not sent"].buttons["Cancel"].tap()
+        XCTAssertTrue(element("live.offline").exists)
     }
 
     /// Taps "Allow" on the location permission alert if iOS shows it.
