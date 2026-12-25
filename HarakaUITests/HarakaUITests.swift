@@ -723,7 +723,7 @@ final class HarakaUITests: XCTestCase {
     func testFindAnExpertByKindAndFilter() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
 
         let kind = element("findExpert.kind")
         XCTAssertTrue(kind.waitForExistence(timeout: 5))
@@ -746,7 +746,7 @@ final class HarakaUITests: XCTestCase {
     func testBookASessionWithAnExpert() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
 
         element("findExpert.row.expert-lina").tap()
         let book = element("expert.book")
@@ -840,7 +840,7 @@ final class HarakaUITests: XCTestCase {
     func testCancelABookedSession() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
 
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
@@ -865,7 +865,7 @@ final class HarakaUITests: XCTestCase {
     func testSecondSessionOnTheSameDayIsRefused() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
 
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
@@ -901,7 +901,7 @@ final class HarakaUITests: XCTestCase {
     func testCoachAcceptsAMembersBookingRequest() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
         element("book.day.1").tap()
@@ -924,7 +924,7 @@ final class HarakaUITests: XCTestCase {
     func testBookedHourIsLockedAndCoachCancelFreesIt() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
         element("book.day.1").tap()
@@ -970,7 +970,7 @@ final class HarakaUITests: XCTestCase {
         element("devLauncher.switchRole").tap()
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
         element("book.day.1").tap()
@@ -983,7 +983,7 @@ final class HarakaUITests: XCTestCase {
     func testMemberReschedulesASessionToAnotherHour() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
         element("book.day.1").tap()
@@ -1008,7 +1008,7 @@ final class HarakaUITests: XCTestCase {
     func testMemberIsToldWhenAnExpertDeclines() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         element("findExpert.row.expert-lina").tap()
         element("expert.book").tap()
         element("book.day.1").tap()
@@ -1027,7 +1027,7 @@ final class HarakaUITests: XCTestCase {
         element("devLauncher.switchRole").tap()
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         XCTAssertTrue(element("sessions.declined").waitForExistence(timeout: 5), "The member sees the decline")
         element("sessions.dismissDeclined").tap()
         XCTAssertTrue(app.descendants(matching: .any)["sessions.declined"].waitForNonExistence(timeout: 5))
@@ -1037,7 +1037,7 @@ final class HarakaUITests: XCTestCase {
     func testMemberReviewsAFinishedSession() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
 
         XCTAssertTrue(element("pastSessions").waitForExistence(timeout: 5), "Finished sessions are listed")
         element("pastSessions.review.0").tap()
@@ -1179,6 +1179,9 @@ final class HarakaUITests: XCTestCase {
         let reject = element("verify.reject")
         XCTAssertFalse(reject.isEnabled, "Rejecting needs a note")
         let note = element("verify.note")
+        // On a small screen the note sits under the bottom buttons, so bring it up first.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         note.tap()
         note.typeText("Please upload a clearer profile photo.")
         element("verify.keyboardDone").tap() // the keyboard covers the buttons
@@ -1209,7 +1212,7 @@ final class HarakaUITests: XCTestCase {
         element("devLauncher.switchRole").tap()
         signIn(as: "member")
         element("tab.member.train").tap()
-        element("train.findExpert").tap()
+        openFindAnExpert()
         element("findExpert.kind").buttons["Nutrition Advisors"].tap()
         XCTAssertTrue(element("findExpert.row.expert-dana").waitForExistence(timeout: 5), "The approved expert is now listed")
     }
@@ -1400,6 +1403,20 @@ final class HarakaUITests: XCTestCase {
     @MainActor
     /// Scrolls the current screen up in small steps until the element is on screen (the schedule is a
     /// long page, and a big swipe can jump past lazily built rows).
+    /// Opens Find an Expert from the Train tab. On a small screen (iPhone 17e) the entry sits just above
+    /// the floating tab bar, so a plain tap lands on the tab bar. Scroll it clear of the bar first.
+    private func openFindAnExpert() {
+        let entry = element("train.findExpert")
+        let limit = app.windows.firstMatch.frame.maxY - 160
+        var steps = 0
+        while entry.frame.midY > limit && steps < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            steps += 1
+        }
+        entry.tap()
+    }
+
     private func scrollTo(_ identifier: String) {
         let target = app.descendants(matching: .any)[identifier].firstMatch
         // A locked (disabled) element is never "hittable", so check that it is on screen instead.
