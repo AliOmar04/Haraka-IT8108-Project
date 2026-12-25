@@ -24,7 +24,7 @@ struct AdvisorPlanItem: Identifiable, Codable {
     var id = UUID()
     let day: Int
     let slot: NutritionMealSlot
-    let serving: NutritionServing
+    var serving: NutritionServing
 }
 
 struct AdvisorMealPlan: Identifiable, Codable {
@@ -32,6 +32,14 @@ struct AdvisorMealPlan: Identifiable, Codable {
     var name = ""
     var items: [AdvisorPlanItem] = []
     var clientID: String?
+
+    static let mealOrder: [NutritionMealSlot] = [.suhoor, .breakfast, .lunch, .dinner, .iftar, .snacks]
+
+    var scheduledDays: [Int] { Set(items.map(\.day)).sorted() }
+
+    func items(on day: Int, in slot: NutritionMealSlot) -> [AdvisorPlanItem] {
+        items.filter { $0.day == day && $0.slot == slot }
+    }
 }
 
 @Observable
@@ -82,6 +90,11 @@ final class AdvisorHubStore {
         } else {
             data.plans.insert(plan, at: 0)
         }
+        persist()
+    }
+
+    func deletePlan(id: AdvisorMealPlan.ID) {
+        data.plans.removeAll { $0.id == id }
         persist()
     }
 
