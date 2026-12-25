@@ -669,7 +669,8 @@ final class HarakaUITests: XCTestCase {
 
         let name = element("builder.name")
         name.tap()
-        name.typeText("Core Basics")
+        // Return closes the keyboard. On a smaller iPhone it pushes "Assign to Clients" over "Add exercise".
+        name.typeText("Core Basics\n")
         element("builder.addExercise.1").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
