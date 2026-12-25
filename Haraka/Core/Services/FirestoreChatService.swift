@@ -357,6 +357,8 @@ final class FirestoreChatService: ChatService {
 
     /// Writes a message and updates the chat's latest message and everyone's unread count together.
     private func post(_ message: ChatMessage, in chatID: String) async throws {
+        // A suspended or banned member can still read, but not send.
+        if await FirebaseAdminService.isSanctioned(message.senderID) { throw ChatError.suspended }
         let chat = try await fetchChat(chatID)
         let chatReference = chatsCollection.document(chatID)
 

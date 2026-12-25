@@ -269,6 +269,7 @@ struct CommentsSheet: View {
 
     @State private var text = ""
     @State private var didFail = false
+    @State private var isSuspended = false
 
     private var post: CommunityPost? { store.post(id: postID) }
 
@@ -324,6 +325,8 @@ struct CommentsSheet: View {
             }
             .alert(Text("Couldn't send your comment"), isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
+            } message: {
+                if isSuspended { Text("Your account is suspended, so you can't post or comment.") }
             }
         }
         .presentationDetents([.medium, .large])
@@ -338,6 +341,7 @@ struct CommentsSheet: View {
                 try await store.addComment(message, to: post)
             } catch {
                 text = message
+                isSuspended = error as? CommunityError == .suspended
                 didFail = true
             }
         }

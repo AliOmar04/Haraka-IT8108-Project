@@ -34,4 +34,6 @@ enum CommunityError: Error, Equatable {
     case notFound
     case invalidDraft
     case emptyComment
+    /// An admin suspended or banned this account (Feature 15).
+    case suspended
 }

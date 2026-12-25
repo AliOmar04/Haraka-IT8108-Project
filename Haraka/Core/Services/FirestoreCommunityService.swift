@@ -117,6 +117,7 @@ final class FirestoreCommunityService: CommunityService {
 
     func publish(_ draft: PostDraft) async throws -> CommunityPost {
         guard draft.isValid else { throw CommunityError.invalidDraft }
+        try await checkNotSuspended()
         // Read before the upload, which takes a while: the post belongs to whoever tapped Post.
         let author = GroupMember(id: memberID, name: memberName)
 
@@ -169,6 +170,7 @@ final class FirestoreCommunityService: CommunityService {
     }
 
     func publish(_ post: CommunityPost) async throws -> CommunityPost {
+        try await checkNotSuspended()
         let reference = postsCollection.document(post.id)
         let deleted = memberCollection("deletedPosts").document(post.id)
         let fields = try Firestore.Encoder().encode(post)
@@ -255,9 +257,15 @@ final class FirestoreCommunityService: CommunityService {
         }
     }
 
+    /// A suspended or banned member can still read, but not post or comment.
+    private func checkNotSuspended() async throws {
+        if await FirebaseAdminService.isSanctioned(memberID) { throw CommunityError.suspended }
+    }
+
     func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CommunityError.emptyComment }
+        try await checkNotSuspended()
 
         let comment = PostComment(id: UUID().uuidString, authorName: memberName, text: trimmed, createdAt: now())
         let encoded = try Firestore.Encoder().encode(comment)

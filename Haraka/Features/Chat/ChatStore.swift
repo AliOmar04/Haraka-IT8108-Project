@@ -368,6 +368,8 @@ final class ChatRoomStore {
             String(localized: "A message can have up to \(ChatLogic.maxMessageLength) characters.")
         case .invalidPoll:
             String(localized: "A poll needs a question and two to four different answers.")
+        case .suspended:
+            String(localized: "Your account is suspended, so you can't send messages.")
         case .notAllowed:
             String(localized: "You can't do that in this chat.")
         case .emptyMessage:

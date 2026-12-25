@@ -18,6 +18,7 @@ struct CreatePostView: View {
     /// Groups of picked photos still being read, so Post can't leave one out.
     @State private var photoLoads = 0
     @State private var didFail = false
+    @State private var isSuspended = false
     @FocusState private var isTextFocused: Bool
 
     private static let maxPhotos = 4
@@ -99,7 +100,9 @@ struct CreatePostView: View {
             .alert(Text("Couldn't publish your post"), isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Check your internet connection and try again.")
+                Text(isSuspended
+                    ? "Your account is suspended, so you can't post or comment."
+                    : "Check your internet connection and try again.")
             }
         }
         // A swipe down must not lose the text.
@@ -283,6 +286,7 @@ struct CreatePostView: View {
                 try await store.publish(draft)
                 dismiss()
             } catch {
+                isSuspended = error as? CommunityError == .suspended
                 didFail = true
             }
         }
