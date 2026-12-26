@@ -85,7 +85,7 @@ final class MemberTabRouter {
 }
 
 /// Orange Liquid Glass circle with a white `+`, floating above the tab bar (Member only).
-/// It sits in the same `GlassEffectContainer` as the tab bar (see `HarakaBottomBar`).
+/// `HarakaTabScaffold` floats it above the trailing end of the system tab bar.
 private struct QuickLogButton: View {
     let action: () -> Void
 
