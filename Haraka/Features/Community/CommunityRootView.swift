@@ -5,7 +5,12 @@ import SwiftUI
 /// Feed is Screen 11.1 and Groups lead to Screen 11.2 (Feature F11), Challenges is Screen 10.1 (Feature F10).
 /// The tab view wraps it in its own NavigationStack, so this tab's routes are declared here.
 struct CommunityRootView: View {
+    @Environment(FriendStore.self) private var friendStore
+    @Environment(CommunityStore.self) private var communityStore
+    @Environment(ChallengeStore.self) private var challengeStore
     @State private var section: CommunitySection = .feed
+    /// The friends the feed was last loaded for.
+    @State private var knownFriendIDs: Set<String>?
     /// How far the floating tab bar reaches up the screen, so the last card can scroll clear of it.
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
 
@@ -37,7 +42,27 @@ struct CommunityRootView: View {
         .background(.appBackground)
         .navigationTitle("Community")
         .navigationBarTitleDisplayMode(.large)
+        .refreshable {
+            await communityStore.load()
+            await challengeStore.load()
+        }
+        // Friend requests arrive while this tab is open.
+        .task { await friendStore.watch() }
+        // A new friend's "Friends" posts appear, and a removed friend's go.
+        .task(id: friendStore.friendIDs) {
+            guard let friendIDs = friendStore.friendIDs else { return }
+            let isChange = knownFriendIDs != nil && knownFriendIDs != friendIDs
+            knownFriendIDs = friendIDs
+            if isChange { await communityStore.load() }
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: CommunityRoute.friends) {
+                    Label("Friends", symbol: .addUser)
+                }
+                .badge(friendStore.requests.count)
+                .accessibilityIdentifier("community.friends")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: CommunityRoute.messages) {
                     Label("Messages", symbol: .messages)
@@ -75,6 +100,7 @@ enum CommunitySection: String, CaseIterable, Identifiable {
     NavigationStack {
         CommunityRootView()
     }
+    .environment(FriendStore())
     .environment(ChallengeStore())
     .environment(CommunityStore())
     .environment(ChatStore())

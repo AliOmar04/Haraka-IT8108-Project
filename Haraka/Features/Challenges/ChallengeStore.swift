@@ -53,9 +53,15 @@ final class ChallengeStore {
             groups = try await service.friendGroups()
             didFailToLoad = false
         } catch {
-            didFailToLoad = true
+            // A failed refresh keeps what is already on screen.
+            if !hasLoaded { didFailToLoad = true }
         }
         hasLoaded = true
+    }
+
+    /// Who can be invited, after the member added a friend while making a challenge.
+    func loadFriends() async {
+        if let latest = try? await service.friends() { friends = latest }
     }
 
     func challenge(id: Challenge.ID) -> Challenge? {
@@ -64,6 +70,15 @@ final class ChallengeStore {
 
     func isInvitation(_ challenge: Challenge) -> Bool {
         challenge.participant(id: member.id)?.hasAccepted == false
+    }
+
+    func isHost(of challenge: Challenge) -> Bool {
+        challenge.isHosted(by: member)
+    }
+
+    /// Whether the member may leave (or, as the host, cancel): only while it isn't over.
+    func canLeave(_ challenge: Challenge) -> Bool {
+        !isInvitation(challenge) && challenge.phase(at: now) != .ended
     }
 
     /// Active includes accepted challenges that haven't started yet.
@@ -91,12 +106,12 @@ final class ChallengeStore {
 
     /// The friends whose daily steps are closest to the member's, for a fair suggestion.
     func suggestedFriends(limit: Int = 3) -> [Friend] {
-        let mine = member.averageDailySteps
-        return Array(
-            friends
-                .sorted { abs($0.averageDailySteps - mine) < abs($1.averageDailySteps - mine) }
-                .prefix(limit)
-        )
+        // Friends whose steps aren't known come last, in the order they are listed.
+        func distance(_ friend: Friend) -> Int {
+            guard let theirs = friend.averageDailySteps, let mine = member.averageDailySteps else { return .max }
+            return abs(theirs - mine)
+        }
+        return Array(friends.sorted { distance($0) < distance($1) }.prefix(limit))
     }
 
     @discardableResult
@@ -116,6 +131,16 @@ final class ChallengeStore {
         challenges.removeAll { $0.id == challenge.id }
     }
 
+    func leave(_ challenge: Challenge) async throws {
+        try await service.leave(challenge.id)
+        challenges.removeAll { $0.id == challenge.id }
+    }
+
+    func cancel(_ challenge: Challenge) async throws {
+        try await service.cancel(challenge.id)
+        challenges.removeAll { $0.id == challenge.id }
+    }
+
     func sendCheer(to challenge: Challenge) async throws {
         try await service.sendCheer(to: challenge.id)
     }
@@ -123,7 +148,11 @@ final class ChallengeStore {
     /// Applies score changes while a leaderboard is open. Cancel the task to stop listening.
     func observe(_ challengeID: Challenge.ID) async {
         for await updated in service.liveUpdates(for: challengeID) {
-            apply(updated)
+            if let updated {
+                apply(updated)
+            } else {
+                challenges.removeAll { $0.id == challengeID }
+            }
         }
     }
 

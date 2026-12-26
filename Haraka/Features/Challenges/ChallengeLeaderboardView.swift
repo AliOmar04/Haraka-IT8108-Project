@@ -8,6 +8,8 @@ import SwiftUI
 /// they did each day, a toast says when their rank changes, and anyone can send a cheer.
 struct ChallengeLeaderboardView: View {
     @Environment(ChallengeStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let challengeID: Challenge.ID
@@ -19,6 +21,9 @@ struct ChallengeLeaderboardView: View {
     @State private var isEnteringSteps = false
     @State private var stepsText = ""
     @State private var didFailToLog = false
+    @State private var isConfirmingLeave = false
+    @State private var isLeaving = false
+    @State private var didFailToLeave = false
 
     var body: some View {
         if let challenge = store.challenge(id: challengeID) {
@@ -102,6 +107,49 @@ struct ChallengeLeaderboardView: View {
                 }
                 .accessibilityIdentifier("leaderboard.chat")
             }
+            if store.canLeave(challenge) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) {
+                            isConfirmingLeave = true
+                        } label: {
+                            if store.isHost(of: challenge) {
+                                Label("Cancel Challenge", symbol: .close)
+                            } else {
+                                Label("Leave Challenge", symbol: .signOut)
+                            }
+                        }
+                        .accessibilityIdentifier("leaderboard.leave")
+                    } label: {
+                        Label("More options", symbol: .more)
+                    }
+                    .disabled(isLeaving)
+                    .accessibilityIdentifier("leaderboard.menu")
+                }
+            }
+        }
+        .confirmationDialog(
+            store.isHost(of: challenge) ? Text("Cancel this challenge?") : Text("Leave this challenge?"),
+            isPresented: $isConfirmingLeave, titleVisibility: .visible
+        ) {
+            if store.isHost(of: challenge) {
+                Button("Cancel Challenge", role: .destructive) { leave(challenge) }
+                Button("Keep Challenge", role: .cancel) {}
+            } else {
+                Button("Leave Challenge", role: .destructive) { leave(challenge) }
+                Button("Stay", role: .cancel) {}
+            }
+        } message: {
+            if store.isHost(of: challenge) {
+                Text("It ends for everyone, and the scores are deleted.")
+            } else {
+                Text("Your scores are removed. The others keep playing.")
+            }
+        }
+        .alert("Couldn't save the change", isPresented: $didFailToLeave) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
         }
         // A rank message left unread must not reappear on a later visit.
         .onDisappear {
@@ -174,6 +222,26 @@ struct ChallengeLeaderboardView: View {
                 try await store.logToday(value, in: challenge)
             } catch {
                 didFailToLog = true
+            }
+        }
+    }
+
+    /// Cancels the member's own challenge, or leaves someone else's, and its chat with it.
+    private func leave(_ challenge: Challenge) {
+        guard !isLeaving else { return }
+        isLeaving = true
+        Task {
+            do {
+                if store.isHost(of: challenge) {
+                    try await store.cancel(challenge)
+                } else {
+                    try await store.leave(challenge)
+                }
+                dismiss()
+                await chatStore.leaveChallengeChat(challengeID: challenge.id)
+            } catch {
+                isLeaving = false
+                didFailToLeave = true
             }
         }
     }
@@ -380,6 +448,7 @@ extension PreviewStores {
         ChallengeLeaderboardView(challengeID: SampleChallenges.stepsBattleID)
     }
     .environment(PreviewStores.challenges())
+    .environment(ChatStore())
 }
 
 #Preview("Leaderboard — Dark") {
@@ -387,5 +456,6 @@ extension PreviewStores {
         ChallengeLeaderboardView(challengeID: SampleChallenges.stepsBattleID)
     }
     .environment(PreviewStores.challenges())
+    .environment(ChatStore())
     .preferredColorScheme(.dark)
 }

@@ -6,6 +6,8 @@ import SwiftUI
     @State private var workoutStore = WorkoutStore()
     /// Group activities and the member's joins (Feature 5), shared by the map and details screens.
     @State private var groupActivityStore = GroupActivityStore()
+    /// The member's friends and friend requests (Features 10 and 11).
+    @State private var friendStore = FriendStore()
     /// Friend challenges (Feature 10), shared by the list and the leaderboard.
     @State private var challengeStore = ChallengeStore()
     /// Posts, groups and events (Feature 11), shared by the feed, the group pages and the composer.
@@ -32,6 +34,7 @@ import SwiftUI
     /// Make a new, empty feed and challenge list (at launch, and after someone signs out).
     private let makeCommunityStore: () -> CommunityStore
     private let makeChallengeStore: () -> ChallengeStore
+    private let makeFriendStore: () -> FriendStore
     /// Account settings read and save the signed-in account (Firebase), or the sample member in sample-data runs.
     private let makeAccountSettingsStore: () -> AccountSettingsStore
 
@@ -44,6 +47,7 @@ import SwiftUI
         if FirebaseSetup.usesSampleData {
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
+            makeFriendStore = { FriendStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
             // The failure cases can be shown without a real phone: `-locationOff` acts as if location
             // was refused, and `-liveSessionOffline` as if the group can't be reached.
@@ -80,14 +84,21 @@ import SwiftUI
                 liveService: FirestoreLiveSessionService(memberID: accountID),
                 positionSource: GPSPositionSource()
             ))
+            // Friends are pairs of accounts. The feed and the challenges ask who the member's friends are.
+            let friendService = FirestoreFriendService(memberID: accountID, memberName: accountName)
+            makeFriendStore = { FriendStore(service: friendService) }
             // The feed and the groups are shared by everyone. Posts, likes, joined groups and challenges
             // belong to the signed-in account, so two people using one phone stay two people.
             makeCommunityStore = {
-                CommunityStore(service: FirestoreCommunityService(memberID: accountID, memberName: accountName))
+                CommunityStore(service: FirestoreCommunityService(
+                    memberID: accountID, memberName: accountName,
+                    friendIDs: { Set(try await friendService.friends().map(\.id)) }
+                ))
             }
-            // The friends in a challenge are still the sample friends.
             makeChallengeStore = {
-                ChallengeStore(service: FirestoreChallengeService(memberID: accountID, memberName: accountName))
+                ChallengeStore(service: FirestoreChallengeService(
+                    memberID: accountID, memberName: accountName, friends: { try await friendService.friends() }
+                ))
             }
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
@@ -97,6 +108,7 @@ import SwiftUI
         }
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
+        _friendStore = State(initialValue: makeFriendStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
     }
 
@@ -110,6 +122,7 @@ import SwiftUI
         // New stores instead of a reset: their sample services keep what was saved, too.
         communityStore = makeCommunityStore()
         challengeStore = makeChallengeStore()
+        friendStore = makeFriendStore()
         wellnessStore = WellnessStore()
         accountSettingsStore = makeAccountSettingsStore()
         notificationStore = NotificationStore()
@@ -121,6 +134,7 @@ import SwiftUI
                 .environment(appState)
                 .environment(workoutStore)
                 .environment(groupActivityStore)
+                .environment(friendStore)
                 .environment(challengeStore)
                 .environment(communityStore)
                 .environment(chatStore)

@@ -65,6 +65,13 @@ protocol ChatService: AnyObject {
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatConversation
 
+    // MARK: People in a private group
+
+    /// Adds someone to a group made in New Chat. Group admins only.
+    func addPerson(_ person: ChatPerson, to chatID: String) async throws
+    /// Takes someone else out of a group made in New Chat. Group admins only.
+    func removePerson(_ person: ChatPerson, from chatID: String) async throws
+
     // MARK: Messages
 
     func send(_ content: ChatContent, in chatID: String) async throws

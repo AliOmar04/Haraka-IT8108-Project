@@ -210,6 +210,35 @@ enum ChatLogic {
         conversation.kind != .direct && conversation.isAdmin(memberID)
     }
 
+    /// A group made in New Chat, whose admins choose who is in it. Its id is `group_` and a UUID;
+    /// a community group's chat has that group's own id instead.
+    static func isPrivateGroup(_ chatID: String, kind: ChatKind) -> Bool {
+        let prefix = "group_"
+        return kind == .group && chatID.hasPrefix(prefix) && UUID(uuidString: String(chatID.dropFirst(prefix.count))) != nil
+    }
+
+    /// Whether this member may read and write in the chat. Opening a community group's or a
+    /// challenge's chat joins it; a private group needs an admin to add them.
+    static func mayTakePart(in conversation: ChatConversation, viewer memberID: String) -> Bool {
+        !isPrivateGroup(conversation.id, kind: conversation.kind) || conversation.memberIDs.contains(memberID)
+    }
+
+    /// The admins of a private group add and remove people.
+    static func canManagePeople(in conversation: ChatConversation, viewer memberID: String) -> Bool {
+        isPrivateGroup(conversation.id, kind: conversation.kind)
+            && conversation.memberIDs.contains(memberID) && conversation.isAdmin(memberID)
+    }
+
+    /// Everyone in the chat: the viewer first, then the others by name.
+    static func people(in conversation: ChatConversation, viewer memberID: String) -> [ChatPerson] {
+        conversation.memberIDs
+            .map { ChatPerson(id: $0, name: conversation.memberNames[$0] ?? String(localized: "Member"), role: nil) }
+            .sorted {
+                if ($0.id == memberID) != ($1.id == memberID) { return $0.id == memberID }
+                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }
+    }
+
     /// Members report other people's messages, never their own or the chat's notes.
     static func canReport(_ message: ChatMessage, viewer memberID: String) -> Bool {
         !message.isRemoved && message.kind != .system && message.senderID != memberID

@@ -35,6 +35,7 @@ private struct ChatRoomContent: View {
     let room: ChatRoomStore
 
     @Environment(WorkoutStore.self) private var workouts
+    @Environment(\.dismiss) private var dismiss
 
     /// Changing it starts listening again ("Try Again").
     @State private var attempt = 0
@@ -43,31 +44,58 @@ private struct ChatRoomContent: View {
     @State private var messageToReport: ChatMessage?
     @State private var messageToRemove: ChatMessage?
     @State private var didReport = false
+    @State private var isShowingMembers = false
+    /// The member left the group from the members sheet: the chat closes once the sheet has.
+    @State private var hasLeft = false
 
     private static let bottomID = "chat.bottom"
 
     var body: some View {
         VStack(spacing: 0) {
-            if let pinned = room.pinnedText {
+            if let pinned = room.pinnedText, !room.isNoLongerMember {
                 PinnedBanner(text: pinned, canUnpin: room.canPin) {
                     Task { await room.unpin() }
                 }
                 .padding(.horizontal, Spacing.screenMargin)
                 .padding(.bottom, Spacing.small)
             }
-            messageList
+            if room.isNoLongerMember {
+                ContentUnavailableView {
+                    Label("You're not in this group", symbol: .people)
+                } description: {
+                    Text("An admin can add you again.")
+                }
+                .accessibilityIdentifier("chat.notMember")
+            } else {
+                messageList
+            }
         }
         .background(.appBackground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MessageBar(room: room, onMakePoll: { isMakingPoll = true }, onShareWorkout: { isSharingWorkout = true })
+            if !room.isNoLongerMember {
+                MessageBar(room: room, onMakePoll: { isMakingPoll = true }, onShareWorkout: { isSharingWorkout = true })
+            }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 header
             }
+            if room.kind != .direct, room.conversation != nil, !room.isNoLongerMember {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isShowingMembers = true
+                    } label: {
+                        Label("Members", symbol: .people)
+                    }
+                    .accessibilityIdentifier("chat.members")
+                }
+            }
         }
         .task(id: attempt) {
             await room.run()
+        }
+        .sheet(isPresented: $isShowingMembers, onDismiss: { if hasLeft { dismiss() } }) {
+            ChatMembersSheet(room: room) { hasLeft = true }
         }
         .sheet(isPresented: $isMakingPoll) {
             NewPollSheet(room: room)
@@ -88,7 +116,7 @@ private struct ChatRoomContent: View {
             Text("Thank you. Our moderators will review this message.")
         }
         .confirmationDialog("Why are you reporting this?", isPresented: isReporting, titleVisibility: .visible, presenting: messageToReport) { message in
-            ForEach(Self.reportReasons, id: \.self) { reason in
+            ForEach(ReportReasons.all, id: \.self) { reason in
                 Button(reason) {
                     Task {
                         await room.report(message, reason: reason)
@@ -256,13 +284,6 @@ private struct ChatRoomContent: View {
     }
 
     // MARK: Bindings and options
-
-    private static let reportReasons = [
-        String(localized: "Spam"),
-        String(localized: "Harassment"),
-        String(localized: "Inappropriate content"),
-        String(localized: "Something else"),
-    ]
 
     private var errorIsShown: Binding<Bool> {
         Binding(

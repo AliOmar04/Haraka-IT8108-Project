@@ -49,6 +49,9 @@ struct CreateChallengeView: View {
 
                     label("Invite friends")
                     inviteList
+                    Text("After you create it, you can cancel the challenge but not change it.")
+                        .font(.haraka.caption)
+                        .foregroundStyle(.textSecondary)
 
                     field("Friendly stakes (optional)", prompt: "Loser buys karak for everyone", text: $draft.stakes, identifier: "create.stakes")
                 }
@@ -78,6 +81,10 @@ struct CreateChallengeView: View {
                 // Solid, so the form doesn't show through the faded button and its hint.
                 .frame(maxWidth: .infinity)
                 .background(.appBackground)
+            }
+            // Also runs when coming back from Friends, so a new friend can be invited.
+            .onAppear {
+                Task { await store.loadFriends() }
             }
             .navigationTitle("New Challenge")
             .navigationBarTitleDisplayMode(.inline)
@@ -182,11 +189,16 @@ struct CreateChallengeView: View {
     private var inviteList: some View {
         HarakaCard {
             VStack(spacing: Spacing.cardGap) {
+                if store.friends.isEmpty {
+                    Text("You haven't added any friends yet.")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 ForEach(store.friends) { friend in
-                    let steps = friend.averageDailySteps.formatted(.number.notation(.compactName))
                     inviteRow(
                         name: Text(verbatim: friend.name),
-                        detail: Text("Level \(friend.level) · \(steps) steps/day"),
+                        detail: detail(of: friend),
                         isSelected: draft.friendIDs.contains(friend.id),
                         identifier: "create.friend.\(friend.id)"
                     ) {
@@ -209,13 +221,31 @@ struct CreateChallengeView: View {
                         draft.groupID = draft.groupID == group.id ? nil : group.id
                     }
                 }
+                NavigationLink {
+                    FriendsView()
+                } label: {
+                    Label("Find Friends", symbol: .addUser)
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textLink)
+                        .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("create.findFriends")
             }
         }
     }
 
+    /// "Level 8 · 9.1K steps/day", for friends whose numbers are known.
+    private func detail(of friend: Friend) -> Text? {
+        guard let level = friend.level, let average = friend.averageDailySteps else { return nil }
+        let steps = average.formatted(.number.notation(.compactName))
+        return Text("Level \(level) · \(steps) steps/day")
+    }
+
     private func inviteRow(
         name: Text,
-        detail: Text,
+        detail: Text?,
         isSelected: Bool,
         identifier: String,
         isGroup: Bool = false,
@@ -237,9 +267,11 @@ struct CreateChallengeView: View {
                     name
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
-                    detail
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
+                    if let detail {
+                        detail
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // A filled tick or an empty circle, so the choice doesn't rely on colour.
@@ -280,4 +312,5 @@ struct CreateChallengeView: View {
 #Preview("Create Challenge") {
     CreateChallengeView()
         .environment(PreviewStores.challenges())
+        .environment(FriendStore())
 }

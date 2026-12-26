@@ -10,6 +10,7 @@ struct PostCard: View {
     @State private var isShowingComments = false
     @State private var isConfirmingReport = false
     @State private var isConfirmingDelete = false
+    @State private var isEditing = false
     @State private var errorMessage: LocalizedStringResource?
 
     var body: some View {
@@ -35,9 +36,14 @@ struct PostCard: View {
         .sheet(isPresented: $isShowingComments) {
             CommentsSheet(postID: post.id)
         }
-        .confirmationDialog("Report this post?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
-            Button("Report Post", role: .destructive) {
-                run { try await store.report(post) }
+        .sheet(isPresented: $isEditing) {
+            EditPostView(post: post)
+        }
+        .confirmationDialog("Why are you reporting this post?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
+            ForEach(ReportReasons.all, id: \.self) { reason in
+                Button(reason) {
+                    run { try await store.report(post, reason: reason) }
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -90,12 +96,19 @@ struct PostCard: View {
         } else {
             context = String(localized: post.audience.title)
         }
-        return "\(context) · \(age)"
+        let edited = post.editedAt == nil ? "" : " · " + String(localized: "Edited")
+        return "\(context) · \(age)\(edited)"
     }
 
     private var menu: some View {
         Menu {
             if store.isOwnPost(post) {
+                Button {
+                    isEditing = true
+                } label: {
+                    Label("Edit", symbol: .edit)
+                }
+                .accessibilityIdentifier("post.edit.\(post.id)")
                 Button(role: .destructive) {
                     isConfirmingDelete = true
                 } label: {

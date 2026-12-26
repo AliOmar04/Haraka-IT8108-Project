@@ -59,11 +59,12 @@ enum ChallengeDuration: Int, CaseIterable, Identifiable, Hashable, Sendable, Cod
 }
 
 /// A friend who can be invited. Level and average steps help create fair challenges.
+/// Real accounts have neither yet, because nothing in the app measures steps.
 struct Friend: Identifiable, Hashable, Sendable, Codable {
     let id: String
     var name: String
-    var level: Int
-    var averageDailySteps: Int
+    var level: Int?
+    var averageDailySteps: Int?
 }
 
 /// A community group that can be invited as a whole (Feature 11 owns the group pages).
@@ -71,6 +72,8 @@ struct FriendGroup: Identifiable, Hashable, Sendable, Codable {
     let id: String
     var name: String
     var memberCount: Int
+    /// Who gets an invitation when the group is invited.
+    var people: [Friend] = []
 }
 
 /// Someone in a challenge, with what they scored on each day of it.
@@ -137,6 +140,14 @@ struct Challenge: Identifiable, Hashable, Sendable, Codable {
     var hostName: String
     var invitedGroupName: String?
     var participants: [ChallengeParticipant]
+    /// The member who made it. `nil` in challenges saved before hosts had an id.
+    var hostID: String?
+
+    /// The host can cancel the challenge for everyone; anyone else can only leave it.
+    func isHosted(by member: Friend) -> Bool {
+        if let hostID { return hostID == member.id }
+        return hostName == member.name
+    }
 
     /// The last moment of the last day.
     func endDate(calendar: Calendar = .current) -> Date {

@@ -59,6 +59,18 @@ final class MockChallengeService: ChallengeService {
         stored.removeAll { $0.id == challengeID }
     }
 
+    func leave(_ challengeID: Challenge.ID) async throws {
+        guard let challenge = stored.first(where: { $0.id == challengeID }) else { throw ChallengeError.notFound }
+        guard !challenge.isHosted(by: member) else { throw ChallengeError.notAllowed }
+        stored.removeAll { $0.id == challengeID }
+    }
+
+    func cancel(_ challengeID: Challenge.ID) async throws {
+        guard let challenge = stored.first(where: { $0.id == challengeID }) else { throw ChallengeError.notFound }
+        guard challenge.isHosted(by: member) else { throw ChallengeError.notAllowed }
+        stored.removeAll { $0.id == challengeID }
+    }
+
     func record(_ dailyScores: [Int], for challengeID: Challenge.ID) async throws -> Challenge {
         try update(challengeID) { challenge in
             if let index = challenge.participants.firstIndex(where: { $0.id == member.id }) {
@@ -71,7 +83,7 @@ final class MockChallengeService: ChallengeService {
         guard stored.contains(where: { $0.id == challengeID }) else { throw ChallengeError.notFound }
     }
 
-    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge> {
+    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge?> {
         AsyncStream { continuation in
             let task = Task {
                 defer { continuation.finish() }
@@ -132,12 +144,11 @@ enum SampleChallenges {
     ]
 
     static let groups = [
-        FriendGroup(id: "morning-runners", name: "Morning Runners", memberCount: 1_240),
-    ]
-
-    /// The friends who are in each group (the rest of its members aren't modelled).
-    static let groupMembers: [FriendGroup.ID: [Friend.ID]] = [
-        "morning-runners": ["mohammed", "fatima"],
+        // The friends who are in the group (the rest of its members aren't modelled).
+        FriendGroup(
+            id: "morning-runners", name: "Morning Runners", memberCount: 1_240,
+            people: friends.filter { ["mohammed", "fatima"].contains($0.id) }
+        ),
     ]
 
     /// Dates are relative to `now`, so the sample data never goes stale.

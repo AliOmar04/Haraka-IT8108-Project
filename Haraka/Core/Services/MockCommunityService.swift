@@ -55,6 +55,17 @@ final class MockCommunityService: CommunityService {
         return post
     }
 
+    func editText(_ text: String, postID: CommunityPost.ID) async throws -> CommunityPost {
+        guard let post = storedPosts.first(where: { $0.id == postID }), post.authorID == memberID else {
+            throw CommunityError.notFound
+        }
+        guard post.canChangeText(to: text) else { throw CommunityError.invalidDraft }
+        return try updatePost(postID) { post in
+            post.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            post.editedAt = now()
+        }
+    }
+
     func delete(postID: CommunityPost.ID) async throws {
         guard let index = storedPosts.firstIndex(where: { $0.id == postID }) else {
             throw CommunityError.notFound
@@ -79,8 +90,25 @@ final class MockCommunityService: CommunityService {
         }
     }
 
+    func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup {
+        guard draft.isValid else { throw CommunityError.invalidDraft }
+        let host = GroupMember(id: memberID, name: memberName)
+        let group = draft.makeGroup(host: host, rules: SampleCommunity.defaultRules)
+        storedGroups.removeAll { $0.id == group.id }
+        storedGroups.append(group)
+        return group
+    }
+
+    func deleteGroup(_ groupID: CommunityGroup.ID) async throws {
+        guard let group = storedGroups.first(where: { $0.id == groupID }), group.isHosted(by: memberID) else {
+            throw CommunityError.notFound
+        }
+        storedGroups.removeAll { $0.id == groupID }
+    }
+
     func setJoined(_ joined: Bool, groupID: CommunityGroup.ID) async throws -> CommunityGroup {
         try updateGroup(groupID) { group in
+            guard !group.isHosted(by: memberID) else { return }
             group.setJoined(joined)
             // The Members tab follows the member in and out.
             group.members.removeAll { $0.id == memberID }
@@ -139,6 +167,13 @@ enum SampleCommunity {
 
     static let morningRunnersID = "morning-runners"
 
+    /// The rules every group starts with.
+    static let defaultRules = [
+        "Be kind",
+        "No diet pills promotion",
+        "Respect privacy",
+    ]
+
     /// Dates are relative to `now`, so the sample data never goes stale.
     static func posts(around now: Date) -> [CommunityPost] {
         func ago(hours: Double) -> Date { now.addingTimeInterval(-hours * 3_600) }
@@ -180,11 +215,7 @@ enum SampleCommunity {
                 after: now, matching: DateComponents(hour: hour, minute: 0, weekday: weekday), matchingPolicy: .nextTime
             ) ?? now
         }
-        let rules = [
-            "Be kind",
-            "No diet pills promotion",
-            "Respect privacy",
-        ]
+        let rules = defaultRules
 
         return [
             CommunityGroup(

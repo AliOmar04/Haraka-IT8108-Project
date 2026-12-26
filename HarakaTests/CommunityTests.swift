@@ -384,9 +384,14 @@ private final class SwitchingAccountService: CommunityService {
     func reportedPostIDs() async throws -> Set<CommunityPost.ID> { [] }
     func report(_ target: CommunityReport.Target, reason: String) async throws {}
     func delete(postID: CommunityPost.ID) async throws {}
+    func deleteGroup(_ groupID: CommunityGroup.ID) async throws {}
 
     // Not used by the test.
     func publish(_ draft: PostDraft) async throws -> CommunityPost { throw CommunityError.notFound }
+    func editText(_ text: String, postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup { throw CommunityError.notFound }
     func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost {
         throw CommunityError.notFound
     }

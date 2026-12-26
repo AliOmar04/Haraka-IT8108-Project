@@ -54,6 +54,7 @@ struct RootView: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(FriendStore())
         .environment(ChallengeStore())
         .environment(CommunityStore())
         .environment(ChatStore())

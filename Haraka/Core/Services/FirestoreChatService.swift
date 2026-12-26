@@ -128,6 +128,7 @@ final class FirestoreChatService: ChatService {
             let snapshot = try await reference.getDocument()
 
             if snapshot.exists, var chat = try? snapshot.data(as: ChatConversation.self) {
+                guard ChatLogic.mayTakePart(in: chat, viewer: member) else { throw ChatError.notAllowed }
                 // Opening a group or a challenge chat for the first time joins it. If its last
                 // admin has left, whoever opens it next takes over, so someone can still moderate.
                 let needsAdmin = chat.adminIDs.isEmpty
@@ -168,30 +169,9 @@ final class FirestoreChatService: ChatService {
 
     func searchPeople(_ term: String) async throws -> [ChatPerson] {
         let member = memberID
-        let variants = ChatLogic.nameVariants(of: ChatLogic.trimmed(term))
-        guard !variants.isEmpty else { return [] }
-
-        return try await withDeadline(timeout) { [self] () async throws -> [ChatPerson] in
-            var found: [String: ChatPerson] = [:]
-            for variant in variants {
-                // Names that start with the text: from `variant` up to `variant` plus the last character.
-                // A range on one field needs no extra index, and only a few documents come back.
-                let snapshot = try await usersCollection
-                    .whereField("name", isGreaterThanOrEqualTo: variant)
-                    .whereField("name", isLessThan: variant + "\u{f8ff}")
-                    .limit(to: ChatLogic.maxSearchResults)
-                    .getDocuments()
-                for document in snapshot.documents {
-                    guard document.documentID != member, let name = document.get("name") as? String else { continue }
-                    let role = (document.get("role") as? String).flatMap(UserRole.init(rawValue:)) ?? .member
-                    guard role != .admin else { continue }
-                    found[document.documentID] = ChatPerson(id: document.documentID, name: name, role: role)
-                }
-            }
-            return found.values
-                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-                .prefix(ChatLogic.maxSearchResults)
-                .map { $0 }
+        let users = usersCollection
+        return try await withDeadline(timeout) {
+            try await MemberDirectory.search(term, in: users, excluding: member)
         }
     }
 
@@ -232,6 +212,46 @@ final class FirestoreChatService: ChatService {
 
         try await withDeadline(timeout) { try await reference.setData(fields) }
         return chat
+    }
+
+    // MARK: ChatService: people in a private group
+
+    func addPerson(_ person: ChatPerson, to chatID: String) async throws {
+        try await changePeople(of: chatID, note: String(localized: "\(memberName) added \(person.name)"), [
+            "memberIDs": FieldValue.arrayUnion([person.id]),
+            "memberNames.\(person.id)": person.name,
+        ])
+    }
+
+    func removePerson(_ person: ChatPerson, from chatID: String) async throws {
+        guard person.id != memberID else { throw ChatError.notAllowed }
+        try await changePeople(of: chatID, note: String(localized: "\(memberName) removed \(person.name)"), [
+            "memberIDs": FieldValue.arrayRemove([person.id]),
+            "adminIDs": FieldValue.arrayRemove([person.id]),
+            "memberNames.\(person.id)": FieldValue.delete(),
+            "unread.\(person.id)": FieldValue.delete(),
+            "reads.\(person.id)": FieldValue.delete(),
+        ])
+    }
+
+    /// Changes who is in a private group and leaves a note in the chat, both or neither.
+    private func changePeople(of chatID: String, note text: String, _ fields: [String: Any]) async throws {
+        let reference = chatsCollection.document(chatID)
+        let member = memberID
+        let note = ChatMessage(kind: .system, senderID: member, senderName: memberName, text: text, createdAt: now())
+        let batch = database.batch()
+        batch.updateData(fields, forDocument: reference)
+        batch.setData(try Firestore.Encoder().encode(note), forDocument: messageCollection(chatID).document(note.id))
+
+        try await withDeadline(timeout) {
+            // Asked from the server: another admin may have changed the group.
+            let snapshot = try await reference.getDocument()
+            guard snapshot.exists, let chat = try? snapshot.data(as: ChatConversation.self) else {
+                throw ChatError.notFound
+            }
+            guard ChatLogic.canManagePeople(in: chat, viewer: member) else { throw ChatError.notAllowed }
+            try await batch.commit()
+        }
     }
 
     // MARK: ChatService: messages
@@ -360,6 +380,8 @@ final class FirestoreChatService: ChatService {
         // A suspended or banned member can still read, but not send.
         if await FirebaseAdminService.isSanctioned(message.senderID) { throw ChatError.suspended }
         let chat = try await fetchChat(chatID)
+        // Removed from a private group while the chat was still open.
+        guard ChatLogic.mayTakePart(in: chat, viewer: message.senderID) else { throw ChatError.notAllowed }
         let chatReference = chatsCollection.document(chatID)
 
         var unread: [String: Any] = [message.senderID: 0]

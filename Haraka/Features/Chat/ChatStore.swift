@@ -82,6 +82,11 @@ final class ChatStore {
         await service.leaveMembership(of: ChatTarget.group(id: groupID, name: "").id)
     }
 
+    /// The member left or cancelled a challenge, so they leave its chat too.
+    func leaveChallengeChat(challengeID: String) async {
+        await service.leaveMembership(of: ChatTarget.challenge(id: challengeID, name: "").id)
+    }
+
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatTarget {
         let chat = try await service.startGroupChat(title: title, with: people)
         return ChatTarget(chat, viewer: memberID)
@@ -106,6 +111,8 @@ final class ChatRoomStore {
     /// The chat opened and its first messages arrived.
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
+    /// The chat didn't open because the member isn't in this private group any more.
+    private var wasRefused = false
     /// What the message bar holds.
     var draft = ""
     /// Shown in an alert; the screen clears it when dismissed.
@@ -157,6 +164,47 @@ final class ChatRoomStore {
             : String(localized: "\(count) members · \(online) online")
     }
 
+    // MARK: People
+
+    /// Everyone in the chat, the member first.
+    var people: [ChatPerson] {
+        conversation.map { ChatLogic.people(in: $0, viewer: memberID) } ?? []
+    }
+
+    /// A group made in New Chat, which people can be added to, removed from and leave.
+    var isPrivateGroup: Bool { ChatLogic.isPrivateGroup(target.id, kind: kind) }
+
+    var canManagePeople: Bool {
+        conversation.map { ChatLogic.canManagePeople(in: $0, viewer: memberID) } ?? false
+    }
+
+    /// The member was taken out of this private group, or left it.
+    var isNoLongerMember: Bool {
+        if wasRefused { return true }
+        guard let conversation else { return false }
+        return !ChatLogic.mayTakePart(in: conversation, viewer: memberID)
+    }
+
+    func isMember(_ personID: String) -> Bool { conversation?.memberIDs.contains(personID) ?? false }
+
+    func isGroupAdmin(_ personID: String) -> Bool { conversation?.isAdmin(personID) ?? false }
+
+    func searchPeople(_ term: String) async throws -> [ChatPerson] {
+        try await service.searchPeople(term)
+    }
+
+    func addPerson(_ person: ChatPerson) async throws {
+        try await service.addPerson(person, to: target.id)
+    }
+
+    func removePerson(_ person: ChatPerson) async throws {
+        try await service.removePerson(person, from: target.id)
+    }
+
+    func leaveGroup() async {
+        await service.leaveMembership(of: target.id)
+    }
+
     /// "Ali is typing…", or `nil` when no one is.
     var typingText: String? {
         ChatLogic.typingText(ChatLogic.typingNames(presence, viewer: memberID, now: now))
@@ -187,6 +235,10 @@ final class ChatRoomStore {
         didFailToLoad = false
         do {
             conversation = try await service.open(target)
+            wasRefused = false
+        } catch ChatError.notAllowed {
+            wasRefused = true
+            return
         } catch {
             didFailToLoad = true
             return
@@ -244,7 +296,7 @@ final class ChatRoomStore {
                 lastTypingSent = nil
             }
             // Every 21 seconds, well inside the 45 seconds a member counts as online.
-            if tick % 7 == 0 {
+            if tick % 7 == 0, !isNoLongerMember {
                 await service.updatePresence(in: target.id, typing: lastTypingSent != nil)
             }
             tick += 1
@@ -259,7 +311,7 @@ final class ChatRoomStore {
         let isFirstTime = !hasMarkedRead
         hasMarkedRead = true
         lastMarkedMessageID = latest?.id
-        guard isFirstTime || latest?.senderID != memberID else { return }
+        guard isFirstTime || latest?.senderID != memberID, !isNoLongerMember else { return }
         try? await service.markRead(target.id)
     }
 
