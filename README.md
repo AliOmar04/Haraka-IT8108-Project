@@ -16,18 +16,18 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 25 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 27 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
 | Naser Alrayes | F1, F2 ★, F3 | 8 / 10 | 80% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
-| Mohammed Jaffar | F4, F5 ★, F6 | 6 / 8 | 75% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
-| Ali Salem | F7, F8, F9 | 6 / 9 | 67% | Created the GitHub repository |
+| Mohammed Jaffar | F4, F5 ★, F6, F9 | 11 / 11 | 100% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
+| Ali Salem | F7, F8 | 6 / 6 | 100% | Created the GitHub repository |
 | Khalid Albuainain | F10 + F11 Community & Challenges, F12 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 numbered features (F10 and F11 are presented as one) | **37 / 44** | **84%** | |
+| **Team** | 15 numbered features (F10 and F11 are presented as one) | **42 / 44** | **95%** | |
 
 ★ = advanced feature.
 
@@ -40,7 +40,7 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
 | Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)); the other screens still have to use it | Mohammed | 🟡 Service done, used by post photos (F11) and form videos (F13) |
-| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports | Mohammed | ✅ Published on 26 Dec 2026, with the F7 and F8 rules added |
+| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports | Mohammed | ✅ Published on 26 Dec 2026, with the F7 and F8 rules added; the habits and badges rules still have to be published |
 | Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
@@ -60,29 +60,41 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Done (F1):** Sign In with email and password (inline errors, Forgot password, Sign in with Apple note), Create Account with a password strength label and role choice (Member, Fitness Coach, Nutrition Advisor), Goals & Health Profile (goal chips, age, height, weight, activity level, Apple Health, Ramadan Mode, accessibility), and a three-card Quick Tour. Real accounts use Firebase Authentication, and the app remembers who is signed in. Unit tests (`AccountTests`) and UI tests run on the in-memory accounts.
 
-**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's 6.1 placeholder; Quick Log's Meal tile still needs to be connected to the merged F7 scan screen; Ask Haraka AI opens F2's 2.1 AI Coach Chat once `feature/f2-haraka-ai` is merged.
+**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's Habits; Quick Log's Meal tile still needs to be connected to the merged F7 scan screen; Ask Haraka AI opens F2's 2.1 AI Coach Chat once `feature/f2-haraka-ai` is merged.
 
-### Mohammed Jaffar: F4, F5 ★, F6 (6 / 8)
+### Mohammed Jaffar: F4, F5 ★, F6, F9 (11 / 11)
+
+Two features: **Workouts & Live Group Activities ★** (F4 + F5) and **Goals, Habits & Achievements** (F6 + F9). F9 moved from Ali to Mohammed in the final feature list. The old numbers stay in the code comments and the rest of this README.
 
 | Feature | Screens | Status |
 |---|---|---|
 | F4 Workout Tracking | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the program, templates and exercises ship with the app) |
 | F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session ✅ | ✅ 3 / 3 (activities, joins and live sessions are in Firestore; other members' movement is sample data in the demo) |
-| F6 Wellness Goals & Habits | 6.1 Habits · 6.2 New Goal | ⬜ 0 / 2 |
+| F6 Wellness Goals & Habits | 6.1 Habits ✅ · 6.2 New Goal ✅ | ✅ 2 / 2 (saved to the signed-in account in Firestore) |
+| F9 Achievements, Badges & Levels | 9.0 Profile ✅ · 9.1 Achievements ✅ · 9.2 Badge Unlocked ✅ | ✅ 3 / 3 (earned badges are in Firestore; XP is counted from the member's activity) |
 
-**Left:** F6. The Live Group Session's SOS reaches the other members of the session, but there is no emergency contact or push notification yet (see the design decisions table).
+**Done (F6):** Habits (streak, week strip, one-tap logging with Undo, mood check-in, accountability buddy with Nudge) and New Goal (type, target stepper, repeat days, reminder as a local notification, share with the buddy). A goal can be edited, paused and deleted, and shows its last eight weeks. Mood & Weight shows 30 days of mood and the weight log with its chart. Water, sleep, steps, mindful minutes and mood use the same daily record as Quick Log (`WellnessStore`), so nothing is logged twice.
 
-### Ali Salem: F7, F8, F9 (6 / 9)
+**What breaks a streak:** a day with habits due and none of them done. Days off and paused goals are skipped, and today only counts once something is done. A new target counts from the day it is changed, never for earlier days (`HabitMath`).
+
+**Done (F9):** Profile shows the level, streak and badges. Achievements has 12 badges (tap one to see how to earn it), milestones and personal records. Badge Unlocked appears when a badge is earned, and can post it to the Community feed.
+
+**How XP works (`XPMath`):** a completed habit is 10 XP, a personal record 25, a workout 50, a finished challenge 100, and a badge 50 to 500. Level *n* starts at 50 × *n* × (*n* − 1) XP.
+
+**Habits demo:** with `-sampleData`, open Home → Today's habits and tap +1 on Drink water three times. The seventh day on target unlocks the Hydrated badge.
+
+**Left:** publish the updated `firestore.rules`, which make habits, weigh-ins and badges private to their member. The Live Group Session's SOS reaches the other members of the session, but there is no emergency contact or push notification yet (see the design decisions table).
+
+### Ali Salem: F7, F8 (6 / 6)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F7 Meal & Nutrition Logging | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 (diary and targets are in Firestore) |
 | F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 (clients, feedback and meal plans are in Firestore) |
-| F9 Achievements, Badges & Levels | 9.0 Profile · 9.1 Achievements · 9.2 Badge Unlocked | ⬜ 0 / 3 |
 
 **F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. A logged food can be opened to change its servings or meal, or deleted. **Edit Targets** sets the member's own calories and macros, typed or suggested from the health profile (adults only, an estimate). The diary and targets are saved to the signed-in account in Firestore.
 
-**Left:** Connect Quick Log to F7 and agree on a shared calorie source with F3. F9 will be reviewed separately.
+**Left:** Connect Quick Log to F7 and agree on a shared calorie source with F3.
 
 **F8:** A member picks one advisor in Nutrition → Choose an Advisor, which shares their diary, and can stop sharing at any time. Advisors review a client's meals and send feedback, and build meal plans with foods grouped by meal and servings they can change, so the daily totals update. A plan can be assigned, moved to another client with Save, unassigned, duplicated and deleted, and it has a start date and a length in weeks. On the member side, Nutrition → Advisor Updates shows feedback and the assigned plan grouped by day and meal, and the plan disappears once it is unassigned.
 
@@ -258,7 +270,13 @@ The Design Document allows the design to evolve as long as every change is docum
 | Quick Tour (1.4) | The last of three cards | All three cards: what Haraka is, the Quick Log `+`, and the four pillars, with Next, Skip and page dots | The Design Document describes a three-card tour |
 | Home greeting (3.1) | Greeting, date and bell/profile buttons in the screen content | The greeting is the navigation title and the date its subtitle; the bell and profile buttons are in the navigation bar. Profile switches to the Profile tab | The standard iOS large title, like the other tabs. The Design Document gives the bell a screen that isn't designed yet, so it opens a placeholder |
 | Today's workout (3.1) | "30 min · from your AI plan · 7:30 PM" | "45 min · from Coach Sara's program" | The card shows the member's real next workout from Feature 4. AI plans (Feature 2) aren't built yet |
-| Habits card (3.1) | "Today's habits · 4 of 5 done" | Same, from sample data | Habits are Feature 6, not built yet. The card links to its placeholder |
+| Habits card (3.1) | "Today's habits · 4 of 5 done" | The real count from Habits. Without goals it says "Habits & goals" | A new member needs a way in to add their first goal |
+| Habit rows (6.1) | Sleep and steps show a percentage | They show a log button, and a row opens the goal | Steps and sleep are typed in, because the app doesn't read Apple Health |
+| Past days in the week strip (6.1) | View completion on earlier days | Same, view only | Logging for an earlier day would let a member repair a broken streak |
+| Goal page, Mood & Weight (6.1) | Not in the prototype | Two extra pages with history and charts | Asked for in the tutor's feedback |
+| Badges (9.1) | First 5K and AI Explorer | First Run and Record Breaker | Workouts have no distance, and AI chats aren't counted |
+| Levels (9.1) | "2,340 / 3,000 XP to Level 8" | 2,340 XP is also level 7, and level 8 starts at 2,800 | One formula for every level is easier to explain |
+| Profile (9.0) | Level bar inside the name card, Workouts tile | The level has its own card, and workouts are in "Your training" | The name card is shared by every role's Profile |
 | Heat banner (3.1) | "Feels like 41°C" from the weather | Sample temperature; shown from 38 °C | Real weather needs WeatherKit |
 | Wellness Score formula (3.2) | Not specified | Average of the four pillars, 25% each, against daily targets (see Naser's section) | Fair and easy to explain, as answered in the Tutor Interview (question 5) |
 | Wellness Score chart (3.2) | One trend line for every range | Day shows today's four pillars as bars; Week and Month show the daily score trend | One day has only one score, so a line wouldn't show anything |

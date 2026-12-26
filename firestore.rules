@@ -6,6 +6,7 @@ rules_version = '2';
 // Everything needs a signed-in account (Feature 1). On top of that:
 //   - `users`: nobody can make themselves an admin or approve themselves.
 //   - workouts, joined activities and live positions: only the member they belong to writes them.
+//   - habits, weigh-ins and badges: only their member; the buddy they chose sees today's shared count.
 //   - live messages: a member can only write as themselves.
 //   - the nutrition diary: only its member writes it, and only the advisor they chose reads it.
 //   - meal plans and advisor feedback: the advisor who wrote them, and the client they are for.
@@ -57,7 +58,13 @@ service cloud.firestore {
 
       match /{collection}/{document=**} {
         allow read, write: if isOwner(memberID)
-          || (signedIn() && !(collection in ['workouts', 'joinedActivities', 'nutrition', 'nutritionEntries']));
+          || (signedIn() && !(collection in ['workouts', 'joinedActivities', 'nutrition', 'nutritionEntries',
+            'wellnessDays', 'habits', 'weights', 'buddy', 'buddyShare', 'achievements']));
+      }
+
+      // Habits. Only the accountability buddy the member chose sees today's shared progress.
+      match /buddyShare/{document} {
+        allow read: if signedIn() && resource.data.buddyID == request.auth.uid;
       }
 
       // Feature 7. The advisor the member chose can read the diary, unless Privacy says no.
