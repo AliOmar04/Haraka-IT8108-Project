@@ -47,15 +47,15 @@
       "package-product-members": [
         {
           "package": "firebase-ios-sdk",
+          "product-name": "FirebaseAuth",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "firebase-ios-sdk",
           "product-name": "FirebaseCore",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "firebase-ios-sdk",
           "product-name": "FirebaseFirestore",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "firebase-ios-sdk",
-          "product-name": "FirebaseAuth",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
