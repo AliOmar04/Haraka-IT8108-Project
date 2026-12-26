@@ -29,11 +29,16 @@ import SwiftUI
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
 
+    /// Haraka AI's chat, weekly plan and settings (Feature 2), shared by Home, Train and its own screens.
+    @State private var aiStore = HarakaAIStore()
+
     /// Make a new, empty feed and challenge list (at launch, and after someone signs out).
     private let makeCommunityStore: () -> CommunityStore
     private let makeChallengeStore: () -> ChallengeStore
     /// Account settings read and save the signed-in account (Firebase), or the sample member in sample-data runs.
     private let makeAccountSettingsStore: () -> AccountSettingsStore
+    /// Daily wellness data: Firestore for real accounts, the sample month in sample-data runs.
+    private let makeWellnessStore: () -> WellnessStore
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -45,6 +50,7 @@ import SwiftUI
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
+            makeWellnessStore = { WellnessStore() }
             // The failure cases can be shown without a real phone: `-locationOff` acts as if location
             // was refused, and `-liveSessionOffline` as if the group can't be reached.
             _groupActivityStore = State(initialValue: GroupActivityStore(
@@ -92,12 +98,20 @@ import SwiftUI
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
             }
+            // Quick Log entries and the Wellness Score belong to the signed-in account.
+            makeWellnessStore = { WellnessStore(service: FirestoreWellnessService(memberID: accountID)) }
+            // Haraka AI: Gemini, the on-device model or the offline coach, saved on this phone.
+            let ai = HarakaAI()
+            _aiStore = State(initialValue: HarakaAIStore(
+                service: ai, engine: ai.engine, storage: DefaultsSnapshotService(), reminder: LocalCheckInReminder()
+            ))
             // Reports members send, and suspensions and bans, are in Firestore.
             _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))
         }
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
+        _wellnessStore = State(initialValue: makeWellnessStore())
     }
 
     /// Signed out: the next account must not see the last one's personal data.
@@ -110,7 +124,8 @@ import SwiftUI
         // New stores instead of a reset: their sample services keep what was saved, too.
         communityStore = makeCommunityStore()
         challengeStore = makeChallengeStore()
-        wellnessStore = WellnessStore()
+        wellnessStore = makeWellnessStore()
+        aiStore.close()
         accountSettingsStore = makeAccountSettingsStore()
         notificationStore = NotificationStore()
     }
@@ -130,8 +145,13 @@ import SwiftUI
                 .environment(accountSettingsStore)
                 .environment(notificationStore)
                 .environment(wellnessStore)
+                .environment(aiStore)
                 .onChange(of: appState.currentUser?.id) { _, id in
-                    if id == nil { clearPersonalData() }
+                    if let id { aiStore.open(memberID: id) } else { clearPersonalData() }
+                }
+                // Accepting an AI plan changes the nutrition targets of the Wellness Score.
+                .onChange(of: aiStore.targets) { _, targets in
+                    wellnessStore.use(targets)
                 }
         }
     }

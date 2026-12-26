@@ -139,6 +139,12 @@ final class CoachStore {
 
     // MARK: Actions
 
+    /// Approves a client's AI Weekly Plan (Feature 2), which takes it off the "Needs attention" list.
+    func approveAIPlan(for clientID: Client.ID) {
+        guard let index = clients.firstIndex(where: { $0.id == clientID }) else { return }
+        clients[index].hasAIPlanToReview = false
+    }
+
     /// Saves a new or edited program and keeps the library in sync.
     func save(_ program: CoachProgram) async throws {
         try await service.save(program)
