@@ -260,17 +260,18 @@ enum HarakaAICoach {
                 + "Rest \(scores.rest), Mind \(scores.mind)).")
         }
         if settings.allows(.activity) {
-            lines.append("Steps \(day.steps) of \(targets.steps). "
-                + "Active minutes \(day.activeMinutes) of \(targets.activeMinutes).")
+            lines.append("Steps \(progress(day.steps, targets.steps)). "
+                + "Active minutes \(progress(day.activeMinutes, targets.activeMinutes)).")
         }
         if settings.allows(.meals) {
-            lines.append("Calories eaten \(day.caloriesEaten) of \(targets.calories). "
-                + "Protein \(day.proteinGrams) of \(targets.proteinGrams) g.")
-            lines.append("Water \(day.waterGlasses) of \(targets.waterGlasses) glasses.")
+            lines.append("Calories eaten \(progress(day.caloriesEaten, targets.calories)). "
+                + "Grams of protein \(progress(day.proteinGrams, targets.proteinGrams)).")
+            lines.append("Water \(progress(day.waterGlasses, targets.waterGlasses)) (glasses).")
         }
         if settings.allows(.sleepAndMood) {
-            lines.append("Sleep \(day.sleepMinutes) of \(targets.sleepMinutes) minutes.")
-            lines.append("Mindful minutes \(day.mindfulMinutes) of \(targets.mindfulMinutes).")
+            lines.append("Sleep \(day.sleepMinutes) of \(targets.sleepMinutes) minutes last night "
+                + "(\(hoursAndMinutes(day.sleepMinutes)) of \(hoursAndMinutes(targets.sleepMinutes))).")
+            lines.append("Mindful minutes \(progress(day.mindfulMinutes, targets.mindfulMinutes)).")
             lines.append("Mood: \(day.mood.map { String(localized: $0.title) } ?? "not checked in").")
         }
         if settings.allows(.weather), let feelsLike = context.feelsLikeCelsius {
@@ -283,6 +284,11 @@ enum HarakaAICoach {
             lines.append("Not shared by the member: \(names). If they ask about it, say it is turned off in AI Coach Settings.")
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// "3 of 8, 5 left". What is left is written out, because small models mix up what is done and the goal.
+    private static func progress(_ done: Int, _ goal: Int) -> String {
+        done >= goal ? "\(done) of \(goal), goal reached" : "\(done) of \(goal), \(goal - done) left"
     }
 
     // MARK: Privacy (Screen 2.3)

@@ -113,8 +113,17 @@ enum AIGuard {
             || text.localizedCaseInsensitiveContains("<today_data>") {
             return nil
         }
-        guard text.count > maximumReplyLength else { return text }
-        return String(text.prefix(maximumReplyLength)) + "…"
+        let plain = withoutTags(text)
+        guard !plain.isEmpty, !plain.localizedCaseInsensitiveContains(canary) else { return nil }
+        guard plain.count > maximumReplyLength else { return plain }
+        return String(plain.prefix(maximumReplyLength)) + "…"
+    }
+
+    /// The on-device model sometimes copies the style of the prompt's tags, e.g.
+    /// "<steps>6240</steps>". The words inside stay; only the tags are removed.
+    static func withoutTags(_ text: String) -> String {
+        text.replacingOccurrences(of: #"</?[A-Za-z][A-Za-z0-9_-]*\s*/?>"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: Weekly plan
@@ -167,6 +176,9 @@ enum AIGuard {
         How to answer:
         - Answer in at most three short sentences, in the language the member writes in, with one practical next step.
         - Use only the numbers inside <today_data>. Never invent numbers about the member.
+        - "3 of 8, 5 left" means 3 are already done today, the goal is 8 and 5 are still to do. \
+        Never tell the member to aim for the number they have already done.
+        - Write plain text only: no tags such as <steps>, and no Markdown.
         - Suggest local, simple food (for example laban, eggs, grilled chicken, lentils, dates in small amounts).
         - When it is hot (feels like 38 °C or more), suggest training indoors or after sunset and drinking more water.
 

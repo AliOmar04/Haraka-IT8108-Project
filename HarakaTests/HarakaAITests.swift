@@ -108,7 +108,7 @@ struct HarakaAICoachTests {
     @Test func summaryHasTheNumbersButNotTheName() {
         let summary = HarakaAICoach.summary(of: AIFixture.context(feelsLike: 40))
         #expect(summary.contains("Steps 5000 of 8000"))
-        #expect(summary.contains("Water 3 of 8"))
+        #expect(summary.contains("Water 3 of 8, 5 left"))
         #expect(summary.contains("Feels like 40"))
         #expect(!summary.contains("Naser"))
     }
@@ -198,6 +198,9 @@ struct AIGuardTests {
         #expect(AIGuard.checkedReply("Here it is: <member_question>") == nil)
         #expect(AIGuard.checkedReply("   ") == nil)
         #expect(AIGuard.checkedReply(" Drink 5 more glasses. ") == "Drink 5 more glasses.")
+        #expect(AIGuard.checkedReply("Walk <steps>1760</steps> more steps.") == "Walk 1760 more steps.")
+        #expect(AIGuard.checkedReply("You're under 8 < 10 glasses <3") == "You're under 8 < 10 glasses <3")
+        #expect(AIGuard.checkedReply("<steps></steps>") == nil)
     }
 
     @Test func longAnswerIsCut() {
