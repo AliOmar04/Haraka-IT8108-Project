@@ -7,6 +7,8 @@ rules_version = '2';
 //   - `users`: nobody can make themselves an admin or approve themselves.
 //   - workouts, joined activities and live positions: only the member they belong to writes them.
 //   - live messages: a member can only write as themselves.
+//   - the nutrition diary: only its member writes it, and only the advisor they chose reads it.
+//   - meal plans and advisor feedback: the advisor who wrote them, and the client they are for.
 //   - `reports`: only an admin reads them.
 // Community, challenges and chat only check that someone is signed in. All three use the account id
 // now, so stricter rules are possible (posts and challenges saved earlier have a phone id).
@@ -26,6 +28,18 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Feature 8. The member chose the signed-in advisor (`nutritionClients/{memberID}`).
+    function advises(memberID) {
+      return signedIn()
+        && get(/databases/$(database)/documents/nutritionClients/$(memberID)).data.advisorID == request.auth.uid;
+    }
+
+    // The member's choice in Privacy. Someone who never opened Privacy shares, as in the app.
+    function sharesProgress(memberID) {
+      return get(/databases/$(database)/documents/users/$(memberID)).data
+        .get(['privacy', 'sharesProgressWithExperts'], true);
+    }
+
     // Feature 1. Any member can read the list: New Chat searches it by name.
     match /users/{uid} {
       allow read: if signedIn();
@@ -43,8 +57,47 @@ service cloud.firestore {
 
       match /{collection}/{document=**} {
         allow read, write: if isOwner(memberID)
-          || (signedIn() && !(collection in ['workouts', 'joinedActivities']));
+          || (signedIn() && !(collection in ['workouts', 'joinedActivities', 'nutrition', 'nutritionEntries']));
       }
+
+      // Feature 7. The advisor the member chose can read the diary, unless Privacy says no.
+      match /nutrition/{document} {
+        allow read: if advises(memberID) && sharesProgress(memberID);
+      }
+      match /nutritionEntries/{entryID} {
+        allow read: if advises(memberID) && sharesProgress(memberID);
+      }
+    }
+
+    // Feature 8. Who advises this member. Only the member decides, and only an advisor can be chosen.
+    match /nutritionClients/{memberID} {
+      allow read: if isOwner(memberID) || (signedIn() && resource.data.advisorID == request.auth.uid);
+      allow create, update: if isOwner(memberID)
+        && get(/databases/$(database)/documents/users/$(request.resource.data.advisorID)).data.role == 'advisor';
+      allow delete: if isOwner(memberID);
+    }
+
+    // Feature 8. An advisor writes their own plans, and assigns them only to their own clients.
+    match /mealPlans/{planID} {
+      allow read: if signedIn()
+        && (resource.data.advisorID == request.auth.uid || resource.data.clientID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.advisorID == request.auth.uid
+        && (!('clientID' in request.resource.data) || advises(request.resource.data.clientID));
+      allow update: if signedIn() && resource.data.advisorID == request.auth.uid
+        && request.resource.data.advisorID == request.auth.uid
+        && (!('clientID' in request.resource.data) || advises(request.resource.data.clientID));
+      allow delete: if signedIn() && resource.data.advisorID == request.auth.uid;
+    }
+
+    // Feature 8. Sent feedback can't be deleted. Sending a failed message again writes the same document.
+    match /nutritionFeedback/{feedbackID} {
+      allow read: if signedIn()
+        && (resource.data.advisorID == request.auth.uid || resource.data.clientID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.advisorID == request.auth.uid
+        && advises(request.resource.data.clientID);
+      allow update: if signedIn() && resource.data.advisorID == request.auth.uid
+        && request.resource.data.advisorID == request.auth.uid
+        && request.resource.data.clientID == resource.data.clientID;
     }
 
     // Feature 5.

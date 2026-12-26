@@ -247,6 +247,69 @@ final class HarakaUITests: XCTestCase {
         let calories = app.staticTexts["nutrition.calories"]
         XCTAssertTrue(calories.waitForExistence(timeout: 5))
         XCTAssertEqual(calories.label, "520")
+
+        // Tap the logged food and make it one and a quarter servings.
+        let entry = element("nutrition.entry.machboos")
+        scroll(to: entry)
+        entry.tap()
+        app.steppers["nutrition.edit.servings"].buttons.element(boundBy: 1).tap()
+        element("nutrition.edit.save").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'nutrition.calories' AND label == '650'"))
+            .firstMatch.waitForExistence(timeout: 5), "520 × 1.25")
+    }
+
+    /// Nutrition → Edit Targets → type a new calorie target → the diary counts down from it.
+    @MainActor
+    func testEditDailyTargets() {
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        element("nutrition.editTargets").tap()
+
+        let calories = element("nutrition.targets.calories")
+        // Tap the right-hand end, so the cursor is after the number and delete clears it.
+        calories.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        calories.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "300")
+        XCTAssertFalse(element("nutrition.targets.save").isEnabled, "300 kcal is too low")
+        calories.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "1800")
+        element("nutrition.targets.save").tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1,800 kcal remaining' OR label CONTAINS '1800 kcal remaining'"))
+            .firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Stop sharing with the sample advisor, then choose another one.
+    @MainActor
+    func testLeaveAndChooseANutritionAdvisor() {
+        signIn(as: "member")
+        element("tab.member.nutrition").tap()
+        let updates = element("nutrition.advisorUpdates")
+        scroll(to: updates)
+        updates.tap()
+        let stop = app.buttons["advisor.stopSharing"]
+        scroll(to: stop)
+        stop.tap()
+        app.buttons["Stop Sharing"].firstMatch.tap()
+
+        let choose = element("nutrition.chooseAdvisor")
+        scroll(to: choose)
+        choose.tap()
+        element("advisor.choose.sample-advisor-yousef").tap()
+        app.alerts.buttons["Share"].tap()
+        XCTAssertTrue(element("nutrition.advisorUpdates").label.contains("Dr. Yousef N."))
+    }
+
+    /// Scrolls down until `element` can be tapped. On an iPhone it must also be clear of the floating tab
+    /// bar: a button behind the bar counts as tappable, but the tap opens a tab instead.
+    @MainActor
+    private func scroll(to element: XCUIElement) {
+        let tabBar = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tab.'")).firstMatch
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<6 {
+            // Some screens hide the tab bar, and then nothing is behind it.
+            let isBarAtBottom = tabBar.exists && tabBar.isHittable && tabBar.frame.midY > screen.midY
+            let limit = isBarAtBottom ? tabBar.frame.minY : screen.maxY
+            if element.exists, element.isHittable, element.frame.midY < limit { return }
+            app.swipeUp()
+        }
     }
 
     // MARK: - Workout tracking (Feature 4)
@@ -1355,41 +1418,67 @@ final class HarakaUITests: XCTestCase {
         let name = app.textFields["advisor.plan.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
-        name.typeText("Training Meals")
-        app.swipeUp()
-        element("Add to Day").tap()
+        // Return closes the keyboard, which covers half of a small iPhone and stops the swipes below.
+        name.typeText("Training Meals\n")
+        let weeks = app.steppers["advisor.plan.weeks"]
+        weeks.buttons.element(boundBy: 1).tap()
+        let addFood = app.buttons["Add to Day"]
+        scroll(to: addFood)
+        addFood.tap()
 
-        let client = element("advisor.plan.client")
-        if !client.isHittable { app.swipeUp() }
+        let client = app.descendants(matching: .any)["advisor.plan.client"].firstMatch
+        scroll(to: client)
         client.tap()
         element("Naser").tap()
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Naser"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 weeks"].exists)
 
         element("tab.advisor.profile").tap()
         element("devLauncher.switchRole").tap()
         signIn(as: "member")
         element("tab.member.nutrition").tap()
-        app.swipeUp()
-        element("Advisor Updates").tap()
+        let updates = element("nutrition.advisorUpdates")
+        scroll(to: updates)
+        updates.tap()
         // Section headers can be shown in capitals, so match the day header without caring about case.
         let dayHeader = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Training Meals · Day 1")).firstMatch
-        XCTAssertTrue(dayHeader.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Week 1 of 2'"))
+            .firstMatch.waitForExistence(timeout: 5))
+        scroll(to: dayHeader)
+        XCTAssertTrue(dayHeader.exists)
 
         element("tab.member.profile").tap()
         element("devLauncher.switchRole").tap()
         signIn(as: "advisor")
         element("tab.advisor.mealPlans").tap()
         element("Training Meals").tap()
-        app.swipeUp()
-        element("Unassign Plan").tap()
-        XCTAssertTrue(app.staticTexts["Draft"].waitForExistence(timeout: 5))
+        let duplicate = app.buttons["Duplicate Plan"]
+        scroll(to: duplicate)
+        duplicate.tap()
+        XCTAssertTrue(app.staticTexts["Training Meals (Copy)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Draft"].exists, "The copy isn't assigned")
+        XCTAssertTrue(app.staticTexts["Naser"].exists, "The original still is")
+        deletePlan("Training Meals (Copy)")
 
         element("Training Meals").tap()
-        app.swipeUp()
-        element("Delete Plan").tap()
-        element("advisor.plan.confirmDelete").tap()
+        let unassign = app.buttons["Unassign Plan"]
+        scroll(to: unassign)
+        unassign.tap()
+        XCTAssertTrue(app.staticTexts["Draft"].waitForExistence(timeout: 5))
+
+        deletePlan("Training Meals")
         XCTAssertTrue(app.staticTexts["No saved plans"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func deletePlan(_ name: String) {
+        element(name).tap()
+        let delete = app.buttons["Delete Plan"]
+        scroll(to: delete)
+        delete.tap()
+        element("advisor.plan.confirmDelete").tap()
+        XCTAssertTrue(app.staticTexts[name].waitForNonExistence(timeout: 5))
     }
 
     // MARK: - Helpers

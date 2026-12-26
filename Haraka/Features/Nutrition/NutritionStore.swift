@@ -132,8 +132,6 @@ struct NutritionFood: Identifiable, Codable, Equatable {
         guard !name.isEmpty, !portion.isEmpty, values.isValidForCustomFood else { return nil }
         return Self(id: customIDPrefix + UUID().uuidString, name: name, portion: portion, values: values)
     }
-
-
 }
 
 enum NutritionMealSlot: String, CaseIterable, Codable, Identifiable {
@@ -167,118 +165,233 @@ enum NutritionMealSlot: String, CaseIterable, Codable, Identifiable {
     }
 }
 
-struct NutritionServing: Identifiable, Codable {
+struct NutritionServing: Identifiable, Codable, Equatable {
     var id = UUID()
     let food: NutritionFood
     var count = 1.0
 
+    /// How many servings can be logged, in steps of a quarter.
+    static let countRange = 0.25...20.0
+    static let countStep = 0.25
+
     var values: NutritionValues { food.values.scaled(by: count) }
 }
 
-struct NutritionEntry: Identifiable, Codable {
+struct NutritionEntry: Identifiable, Codable, Equatable {
     var id = UUID()
     let date: Date
-    let slot: NutritionMealSlot
-    let serving: NutritionServing
+    var slot: NutritionMealSlot
+    var serving: NutritionServing
 }
 
-struct SavedNutritionMeal: Identifiable, Codable {
+struct SavedNutritionMeal: Identifiable, Codable, Equatable {
     var id = UUID()
     let name: String
     let servings: [NutritionServing]
 }
 
+/// What a member's diary keeps besides the logged foods.
+struct NutritionProfile: Codable, Equatable {
+    var favorites: Set<String> = []
+    var savedMeals: [SavedNutritionMeal] = []
+    var customFoods: [NutritionFood] = []
+    var ramadan = false
+    /// The member's own daily targets, or `nil` to use `NutritionTargets.standard`.
+    var targets: NutritionValues?
+
+    var dailyTargets: NutritionValues { targets ?? NutritionTargets.standard }
+}
+
+/// Daily calorie and macro targets (Feature 7).
+enum NutritionTargets {
+    static let standard = NutritionValues(calories: 2100, protein: 120, carbs: 250, fat: 70)
+
+    /// Limits that keep out typing mistakes and very low targets. They are not medical advice.
+    static let calorieRange = 1200.0...6000.0
+    static let macroRange = 1.0...1000.0
+
+    static func isValid(_ targets: NutritionValues) -> Bool {
+        calorieRange.contains(targets.calories)
+            && [targets.protein, targets.carbs, targets.fat].allSatisfy(macroRange.contains)
+    }
+
+    /// An estimate from the member's health profile, or `nil` when age, height or weight is missing.
+    /// Also `nil` under 18, because this formula is for adults.
+    ///
+    /// Resting calories come from the Mifflin-St Jeor formula. It adds 5 for men and takes away 161 for
+    /// women; the profile doesn't ask, so this uses the middle (-78). That is multiplied by how active
+    /// the member is, then lowered to lose weight or raised to build muscle.
+    static func suggested(for health: HealthProfile) -> NutritionValues? {
+        guard let age = health.age, let height = health.heightCm, let weight = health.weightKg, age >= 18 else { return nil }
+
+        let resting = 10 * weight + 6.25 * Double(height) - 5 * Double(age) - 78
+        let activity = switch health.activityLevel {
+        case .low: 1.2
+        case .moderate: 1.55
+        case .high: 1.725
+        }
+        var calories = resting * activity
+        if health.goals.contains(.loseWeight) { calories -= 400 }
+        if health.goals.contains(.buildMuscle) { calories += 250 }
+        calories = min(max((calories / 10).rounded() * 10, calorieRange.lowerBound), calorieRange.upperBound)
+
+        // Protein by body weight (at most 30% of the calories), 30% from fat and the rest from carbs.
+        // A gram of protein or carbs has 4 kcal, a gram of fat has 9.
+        let needsMoreProtein = !health.goals.isDisjoint(with: [.loseWeight, .buildMuscle])
+        let protein = min(weight * (needsMoreProtein ? 1.6 : 1.2), calories * 0.3 / 4).rounded()
+        let fat = (calories * 0.3 / 9).rounded()
+        let carbs = ((calories - protein * 4 - fat * 9) / 4).rounded()
+        return NutritionValues(calories: calories, protein: protein, carbs: carbs, fat: fat)
+    }
+}
+
+/// A saved change was refused because the diary hasn't been loaded: saving now could overwrite what is
+/// in the database.
+struct NutritionNotLoadedError: Error {}
+
+/// The signed-in member's nutrition diary (Feature 7). Created in `HarakaApp` and injected with
+/// `.environment(_:)`. If a change can't be saved, the method throws and
+/// the diary stays as it was.
 @Observable
 final class NutritionStore {
-    private struct Diary: Codable {
-        var entries: [NutritionEntry] = []
-        var favorites: Set<String> = []
-        var savedMeals: [SavedNutritionMeal] = []
-        // Older diaries omit this field.
-        var customFoods: [NutritionFood]?
-        var ramadan = false
-    }
+    private(set) var profile = NutritionProfile()
+    /// Logged foods from `loadedFrom` until now, oldest first.
+    private(set) var entries: [NutritionEntry] = []
+    private(set) var hasLoaded = false
+    private(set) var didFailToLoad = false
 
-    private var diary: Diary
-    private let service: any HarakaSnapshotService
-    private let key: String
+    @ObservationIgnored private let service: any NutritionService
+    @ObservationIgnored private let calendar = Calendar.current
+    /// The first day that has been loaded. Older days are loaded when the member opens them.
+    private var loadedFrom = Date.distantFuture
 
-    let targets = NutritionValues(calories: 2100, protein: 120, carbs: 250, fat: 70)
+    /// Recent foods come from these days.
+    private static let recentDays = 30
 
-    init(memberID: String, service: any HarakaSnapshotService) {
-        let key = "nutrition.diary.v1." + memberID
-        self.key = key
+    init(service: any NutritionService = MockNutritionService()) {
         self.service = service
-        diary = service.load(Diary.self, key: key) ?? Diary()
     }
 
-    var ramadan: Bool {
-        get { diary.ramadan }
-        set { diary.ramadan = newValue; persist() }
+    /// Loads the diary up to `date` or the last 30 days, whichever goes back further. Safe to call
+    /// again, e.g. to retry after a failure.
+    func load(showing date: Date = .now) async {
+        do {
+            let recent = calendar.date(byAdding: .day, value: -Self.recentDays, to: .now) ?? .now
+            let start = calendar.startOfDay(for: min(recent, date, loadedFrom))
+            let member = service.memberID
+            let loadedProfile = try await service.profile(of: member)
+            entries = try await service.entries(of: member, from: start, to: .distantFuture)
+            profile = loadedProfile
+            loadedFrom = start
+            didFailToLoad = false
+        } catch {
+            didFailToLoad = true
+        }
+        hasLoaded = true
     }
 
-    var savedMeals: [SavedNutritionMeal] { diary.savedMeals }
-    var searchableFoods: [NutritionFood] { (diary.customFoods ?? []) + NutritionFood.catalog }
-    var favoriteFoods: [NutritionFood] {
-        let knownFoods = searchableFoods
-        let knownIDs = Set(knownFoods.map(\.id))
-        return (knownFoods + recentFoods.filter { !knownIDs.contains($0.id) })
-            .filter { isFavorite($0) }
-    }
+    /// Whether `date` is ready to show.
+    func isLoaded(_ date: Date) -> Bool { date >= loadedFrom }
 
-    var loggedDays: Set<Date> {
-        Set(diary.entries.map { Calendar.current.startOfDay(for: $0.date) })
-    }
+    var targets: NutritionValues { profile.dailyTargets }
+    var ramadan: Bool { profile.ramadan }
+    var savedMeals: [SavedNutritionMeal] { profile.savedMeals }
+    var searchableFoods: [NutritionFood] { profile.customFoods + NutritionFood.catalog }
+    var favoriteFoods: [NutritionFood] { searchableFoods.filter(isFavorite) }
 
     var recentFoods: [NutritionFood] {
         var seen = Set<String>()
-        return diary.entries.reversed().compactMap { entry in
+        return entries.reversed().compactMap { entry in
             let food = entry.serving.food
             return seen.insert(food.id).inserted ? food : nil
         }
     }
 
     func entries(on date: Date) -> [NutritionEntry] {
-        diary.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+        entries.filter { calendar.isDate($0.date, inSameDayAs: date) }
     }
 
     func totals(on date: Date) -> NutritionValues {
         entries(on: date).reduce(NutritionValues()) { $0 + $1.serving.values }
     }
 
-    func add(_ servings: [NutritionServing], on date: Date, to slot: NutritionMealSlot) {
-        var customFoods = diary.customFoods ?? []
-        var savedIDs = Set(customFoods.map(\.id))
-        for serving in servings where serving.food.isCustom && savedIDs.insert(serving.food.id).inserted {
-            customFoods.append(serving.food)
+    // MARK: Logged foods
+
+    /// Logs a meal. Each entry reuses the serving's id, so logging the same meal again after a failure
+    /// can't add it twice.
+    func add(_ servings: [NutritionServing], on date: Date, to slot: NutritionMealSlot) async throws {
+        try checkLoaded()
+        let knownIDs = Set(profile.customFoods.map(\.id))
+        var newFoods: [NutritionFood] = []
+        for food in servings.map(\.food) where food.isCustom && !knownIDs.contains(food.id) && !newFoods.contains(food) {
+            newFoods.append(food)
         }
-        diary.customFoods = customFoods
-        diary.entries.append(contentsOf: servings.map {
-            NutritionEntry(date: date, slot: slot, serving: $0)
-        })
-        persist()
+        if !newFoods.isEmpty {
+            try await changeProfile { $0.customFoods += newFoods }
+        }
+
+        let new = servings.map { NutritionEntry(id: $0.id, date: date, slot: slot, serving: $0) }
+        try await service.save(new)
+        let ids = Set(new.map(\.id))
+        entries.removeAll { ids.contains($0.id) }
+        entries = (entries + new).sorted { $0.date < $1.date }
     }
 
-    func remove(_ entry: NutritionEntry) {
-        diary.entries.removeAll { $0.id == entry.id }
-        persist()
+    /// Saves a change to a food that is already logged: its servings or its meal.
+    func update(_ entry: NutritionEntry) async throws {
+        try await service.save([entry])
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index] = entry
+        }
     }
 
-    func isFavorite(_ food: NutritionFood) -> Bool { diary.favorites.contains(food.id) }
-
-    func toggleFavorite(_ food: NutritionFood) {
-        if diary.favorites.remove(food.id) == nil { diary.favorites.insert(food.id) }
-        persist()
+    func remove(_ entry: NutritionEntry) async throws {
+        try await service.delete(entry.id)
+        entries.removeAll { $0.id == entry.id }
     }
 
-    func saveMeal(named name: String, entries: [NutritionEntry]) {
+    // MARK: Favourites, saved meals and targets
+
+    func isFavorite(_ food: NutritionFood) -> Bool { profile.favorites.contains(food.id) }
+
+    func toggleFavorite(_ food: NutritionFood) async throws {
+        try await changeProfile { profile in
+            if profile.favorites.remove(food.id) == nil { profile.favorites.insert(food.id) }
+        }
+    }
+
+    func setRamadan(_ isOn: Bool) async throws {
+        try await changeProfile { $0.ramadan = isOn }
+    }
+
+    func saveMeal(named name: String, entries: [NutritionEntry]) async throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !entries.isEmpty else { return }
-        diary.savedMeals.append(SavedNutritionMeal(name: name, servings: entries.map(\.serving)))
-        persist()
+        try await changeProfile { $0.savedMeals.append(SavedNutritionMeal(name: name, servings: entries.map(\.serving))) }
     }
 
-    private func persist() {
-        service.save(diary, key: key)
+    /// Saves the member's own targets, or goes back to the standard ones with `nil`.
+    func setTargets(_ targets: NutritionValues?) async throws {
+        if let targets, !NutritionTargets.isValid(targets) { return }
+        try await changeProfile { $0.targets = targets }
+    }
+
+    /// Shows the change at once and saves it. If saving fails the old value comes back.
+    private func changeProfile(_ change: (inout NutritionProfile) -> Void) async throws {
+        try checkLoaded()
+        let previous = profile
+        change(&profile)
+        let changed = profile
+        do {
+            try await service.save(changed)
+        } catch {
+            // Only when nothing newer was changed in the meantime.
+            if profile == changed { profile = previous }
+            throw error
+        }
+    }
+
+    private func checkLoaded() throws {
+        guard loadedFrom != .distantFuture else { throw NutritionNotLoadedError() }
     }
 }
