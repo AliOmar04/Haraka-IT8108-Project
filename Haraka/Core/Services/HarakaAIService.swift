@@ -4,7 +4,7 @@ import FoundationModels
 #endif
 
 /// Where an answer from Haraka AI came from, shown under the message.
-enum AIReplySource: Equatable, Sendable {
+enum AIReplySource: String, Equatable, Sendable, Codable {
     /// Google Gemini, through its API (needs the API key in `Secrets.plist`).
     case cloud
     /// Apple's on-device model (Apple Intelligence, Foundation Models framework).
@@ -28,6 +28,8 @@ protocol HarakaAIService: AnyObject {
     func startNewChat()
     /// `history` is the conversation so far, oldest first, without the new question.
     func reply(to question: String, context: CoachContext, history: [AIChatMessage]) async -> AIReply
+    /// Writes the AI Weekly Plan (Screen 2.2). Always returns a plan inside `WeeklyPlanRules`.
+    func weeklyPlan(for input: WeeklyPlanInput) async -> WeeklyPlan
 }
 
 /// Always answers with the offline coach. Used by tests, previews and when nothing else works.
@@ -36,6 +38,10 @@ final class OfflineAIService: HarakaAIService {
 
     func reply(to question: String, context: CoachContext, history: [AIChatMessage]) async -> AIReply {
         AIReply(text: HarakaAICoach.reply(to: question, context: context), source: .offline)
+    }
+
+    func weeklyPlan(for input: WeeklyPlanInput) async -> WeeklyPlan {
+        WeeklyPlanMaker.plan(for: input)
     }
 }
 
@@ -55,6 +61,8 @@ final class HarakaAI: HarakaAIService {
 
     #if canImport(FoundationModels)
     private var onDeviceSession: LanguageModelSession?
+    /// The instructions `onDeviceSession` was made with. New tone or language needs a new session.
+    private var onDeviceInstructions = ""
     #endif
 
     init(
@@ -105,10 +113,13 @@ final class HarakaAI: HarakaAIService {
         }
 
         let facts = HarakaAICoach.summary(of: context)
+        let system = AIGuard.systemPrompt(for: context.settings)
 
         if let gemini {
             do {
-                let raw = try await gemini.reply(prompt: AIGuard.prompt(question: clean, facts: facts), history: history)
+                let raw = try await gemini.reply(
+                    prompt: AIGuard.prompt(question: clean, facts: facts), history: history, system: system
+                )
                 guard let text = AIGuard.checkedReply(raw) else {
                     return AIReply(text: AIGuard.leakRefusal, source: .guarded)
                 }
@@ -121,7 +132,9 @@ final class HarakaAI: HarakaAIService {
         #if canImport(FoundationModels)
         if usesOnDeviceModel {
             do {
-                let session = onDeviceSession ?? LanguageModelSession(instructions: AIGuard.systemPrompt)
+                if onDeviceInstructions != system { onDeviceSession = nil }
+                let session = onDeviceSession ?? LanguageModelSession(instructions: system)
+                onDeviceInstructions = system
                 onDeviceSession = session
                 let response = try await session.respond(to: AIGuard.prompt(question: clean, facts: facts))
                 guard let text = AIGuard.checkedReply(response.content) else {
@@ -137,6 +150,39 @@ final class HarakaAI: HarakaAIService {
         #endif
 
         return await offline.reply(to: clean, context: context, history: history)
+    }
+
+    /// Gemini, then the on-device model, then the offline plan. The model's answer is only used when
+    /// `WeeklyPlanRules` accepts it.
+    func weeklyPlan(for input: WeeklyPlanInput) async -> WeeklyPlan {
+        let offlinePlan = await offline.weeklyPlan(for: input)
+        guard gemini != nil || usesOnDeviceModel, limiter.allow(at: clock()) else { return offlinePlan }
+
+        let system = AIGuard.planSystemPrompt + "\n\n" + input.settings.styleInstructions
+        let prompt = AIGuard.planPrompt(facts: WeeklyPlanMaker.facts(for: input))
+
+        if let gemini, let text = try? await gemini.json(prompt: prompt, system: system),
+           let plan = Self.checkedPlan(text, input: input, source: .cloud) {
+            return plan
+        }
+
+        #if canImport(FoundationModels)
+        if usesOnDeviceModel {
+            // Its own session, so the plan doesn't mix with the chat.
+            let session = LanguageModelSession(instructions: system)
+            if let response = try? await session.respond(to: prompt),
+               let plan = Self.checkedPlan(response.content, input: input, source: .onDevice) {
+                return plan
+            }
+        }
+        #endif
+
+        return offlinePlan
+    }
+
+    /// The model's JSON as a safe plan, or nil if it can't be read or used.
+    static func checkedPlan(_ text: String, input: WeeklyPlanInput, source: AIReplySource) -> WeeklyPlan? {
+        WeeklyPlanDraft.read(text).flatMap { WeeklyPlanRules.plan(from: $0, input: input, source: source) }
     }
 
     private static var onDeviceModelIsAvailable: Bool {

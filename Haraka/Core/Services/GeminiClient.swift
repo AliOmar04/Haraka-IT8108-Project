@@ -48,15 +48,28 @@ final class GeminiClient {
 
     /// Sends the prompt (built by `AIGuard.prompt`) with the system prompt and the last few
     /// messages, and returns the model's text.
-    func reply(prompt: String, history: [AIChatMessage]) async throws -> String {
-        let request = try makeRequest(prompt: prompt, history: history)
+    func reply(prompt: String, history: [AIChatMessage], system: String? = nil) async throws -> String {
+        try await send(makeRequest(prompt: prompt, history: history, system: system))
+    }
+
+    /// Asks for a JSON answer (the AI Weekly Plan) and returns the JSON as text.
+    func json(prompt: String, system: String) async throws -> String {
+        try await send(makeRequest(
+            prompt: prompt, history: [], system: system,
+            generation: GenerationConfig(temperature: 0.7, maxOutputTokens: 1_500, responseMimeType: "application/json")
+        ))
+    }
+
+    private func send(_ request: URLRequest) async throws -> String {
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw GeminiError.badResponse(status: status) }
         return try Self.text(from: data)
     }
 
-    func makeRequest(prompt: String, history: [AIChatMessage]) throws -> URLRequest {
+    func makeRequest(
+        prompt: String, history: [AIChatMessage], system: String? = nil, generation: GenerationConfig? = nil
+    ) throws -> URLRequest {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "generativelanguage.googleapis.com"
@@ -68,7 +81,9 @@ final class GeminiClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         // The key goes in a header, not the URL, so it doesn't end up in logs.
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-        request.httpBody = try JSONEncoder().encode(Self.body(prompt: prompt, history: history))
+        request.httpBody = try JSONEncoder().encode(Self.body(
+            prompt: prompt, history: history, system: system, generation: generation
+        ))
         return request
     }
 
@@ -100,6 +115,8 @@ final class GeminiClient {
     struct GenerationConfig: Encodable {
         var temperature = 0.5
         var maxOutputTokens = 400
+        /// "application/json" for the weekly plan; left out of the request when nil.
+        var responseMimeType: String?
     }
 
     struct SafetySetting: Encodable {
@@ -107,7 +124,10 @@ final class GeminiClient {
         var threshold = "BLOCK_MEDIUM_AND_ABOVE"
     }
 
-    static func body(prompt: String, history: [AIChatMessage]) -> Body {
+    /// `system` is the chat's system prompt and `generation` the chat's settings unless given.
+    static func body(
+        prompt: String, history: [AIChatMessage], system: String? = nil, generation: GenerationConfig? = nil
+    ) -> Body {
         // Earlier questions are sanitized again and wrapped like the new one, so an old message
         // can't carry instructions either.
         let earlier = history.suffix(historyLimit).map { message in
@@ -119,9 +139,9 @@ final class GeminiClient {
             )
         }
         return Body(
-            systemInstruction: Content(role: nil, parts: [Part(text: AIGuard.systemPrompt)]),
+            systemInstruction: Content(role: nil, parts: [Part(text: system ?? AIGuard.systemPrompt)]),
             contents: earlier + [Content(role: "user", parts: [Part(text: prompt)])],
-            generationConfig: GenerationConfig(),
+            generationConfig: generation ?? GenerationConfig(),
             safetySettings: [
                 "HARM_CATEGORY_HARASSMENT",
                 "HARM_CATEGORY_HATE_SPEECH",
