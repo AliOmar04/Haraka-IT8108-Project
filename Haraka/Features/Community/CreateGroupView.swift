@@ -6,6 +6,7 @@ import SwiftUI
 /// see its posts. The member becomes its host.
 struct CreateGroupView: View {
     @Environment(CommunityStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft = GroupDraft()
@@ -102,7 +103,8 @@ struct CreateGroupView: View {
         Task {
             defer { isWorking = false }
             do {
-                try await store.createGroup(draft)
+                let group = try await store.createGroup(draft)
+                await chatStore.prepareChat(for: .group(id: group.id, name: group.name))
                 dismiss()
             } catch {
                 isSuspended = error as? CommunityError == .suspended
@@ -115,4 +117,5 @@ struct CreateGroupView: View {
 #Preview("New Group") {
     CreateGroupView()
         .environment(CommunityStore())
+        .environment(ChatStore())
 }

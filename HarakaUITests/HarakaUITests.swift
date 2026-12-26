@@ -654,13 +654,13 @@ final class HarakaUITests: XCTestCase {
         element("groups.create").tap()
         let name = element("createGroup.name")
         name.tap()
-        name.typeText("Budaiya Walkers")
+        name.typeText("Evening Walkers")
         element("createGroup.submit").tap()
 
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Budaiya Walkers'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Evening Walkers'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "The new group is listed")
         row.tap()
-        XCTAssertTrue(element("group.joined").waitForExistence(timeout: 5), "The member is its host")
+        XCTAssertTrue(element("group.host").waitForExistence(timeout: 5), "The member is its host")
     }
 
     @MainActor

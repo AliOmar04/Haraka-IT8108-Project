@@ -82,9 +82,25 @@ final class ChatStore {
         await service.leaveMembership(of: ChatTarget.group(id: groupID, name: "").id)
     }
 
-    /// The member left or cancelled a challenge, so they leave its chat too.
-    func leaveChallengeChat(challengeID: String) async {
-        await service.leaveMembership(of: ChatTarget.challenge(id: challengeID, name: "").id)
+    /// The member left a challenge, or its host cancelled it (`isOver`), and its chat goes with it.
+    func leaveChallengeChat(challengeID: String, isOver: Bool) async {
+        let chatID = ChatTarget.challenge(id: challengeID, name: "").id
+        if isOver {
+            await service.close(chatID)
+        } else {
+            await service.leaveMembership(of: chatID)
+        }
+    }
+
+    /// The host deleted a community group, so its chat closes for everyone.
+    func closeGroupChat(groupID: String) async {
+        await service.close(ChatTarget.group(id: groupID, name: "").id)
+    }
+
+    /// Makes the chat of a group or challenge the member just created, so they are its admin, not
+    /// whoever opens it first. If it fails, the chat is made when someone opens it.
+    func prepareChat(for target: ChatTarget) async {
+        _ = try? await service.open(target)
     }
 
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatTarget {

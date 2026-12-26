@@ -9,8 +9,9 @@ rules_version = '2';
 //   - live messages: a member can only write as themselves.
 //   - `reports`: only an admin reads them.
 //   - `friendships`: only the two members see it, and only the one who was asked can accept.
-//   - `challenges`: only the people in it see it, only the host makes and cancels it, and nobody
-//     can take someone else out of it.
+//   - `challenges`: only the people in it see it, and only the host makes and cancels it. The scores
+//     are one list that everyone in it writes to, so the rules can't stop a changed copy of the app
+//     from changing someone else's score.
 // The community, chat and the sample challenges only check that someone is signed in, so a changed
 // copy of the app could still read a "Friends" post. The app itself doesn't show it.
 service cloud.firestore {

@@ -147,7 +147,7 @@ struct GroupPageView: View {
                     run {
                         try await store.delete(group)
                         dismiss()
-                        await chatStore.leaveGroupChat(groupID: group.id)
+                        await chatStore.closeGroupChat(groupID: group.id)
                     }
                 }
                 Button("Keep", role: .cancel) {}
@@ -207,8 +207,17 @@ struct GroupPageView: View {
         HStack(spacing: Spacing.cardGap) {
             // Join Group shows a spinner, then a green "Joined" in the same place, then settles into
             // the normal Joined button.
-            if group.isJoined && justJoined != "group" {
-                SecondaryButton(store.isHost(of: group) ? "You're the Host" : "Joined", symbol: .done) {
+            if store.isHost(of: group) {
+                // Not a button: the host can't leave. Deleting the group is in the "…" menu.
+                Label("You're the Host", symbol: .done)
+                    .font(.haraka.button)
+                    .foregroundStyle(.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
+                    .background(.border, in: .capsule)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("group.host")
+            } else if group.isJoined && justJoined != "group" {
+                SecondaryButton("Joined", symbol: .done) {
                     isConfirmingLeave = true
                 }
                 .accessibilityIdentifier("group.joined")

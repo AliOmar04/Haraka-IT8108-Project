@@ -128,29 +128,11 @@ struct ChallengeLeaderboardView: View {
                 }
             }
         }
-        .confirmationDialog(
-            store.isHost(of: challenge) ? Text("Cancel this challenge?") : Text("Leave this challenge?"),
-            isPresented: $isConfirmingLeave, titleVisibility: .visible
+        .modifier(LeaveChallengeDialog(
+            isHost: store.isHost(of: challenge), isConfirming: $isConfirmingLeave, didFail: $didFailToLeave
         ) {
-            if store.isHost(of: challenge) {
-                Button("Cancel Challenge", role: .destructive) { leave(challenge) }
-                Button("Keep Challenge", role: .cancel) {}
-            } else {
-                Button("Leave Challenge", role: .destructive) { leave(challenge) }
-                Button("Stay", role: .cancel) {}
-            }
-        } message: {
-            if store.isHost(of: challenge) {
-                Text("It ends for everyone, and the scores are deleted.")
-            } else {
-                Text("Your scores are removed. The others keep playing.")
-            }
-        }
-        .alert("Couldn't save the change", isPresented: $didFailToLeave) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Please try again.")
-        }
+            leave(challenge)
+        })
         // A rank message left unread must not reappear on a later visit.
         .onDisappear {
             if store.rankChange?.challengeID == challengeID { store.clearRankChange() }
@@ -232,13 +214,15 @@ struct ChallengeLeaderboardView: View {
         isLeaving = true
         Task {
             do {
-                if store.isHost(of: challenge) {
+                let isHost = store.isHost(of: challenge)
+                if isHost {
                     try await store.cancel(challenge)
                 } else {
                     try await store.leave(challenge)
                 }
                 dismiss()
-                await chatStore.leaveChallengeChat(challengeID: challenge.id)
+                // The chat of a sample challenge is shared by everyone who has the sample.
+                await chatStore.leaveChallengeChat(challengeID: challenge.id, isOver: isHost && challenge.isShared)
             } catch {
                 isLeaving = false
                 didFailToLeave = true
@@ -351,6 +335,41 @@ struct ChallengeLeaderboardView: View {
                 didFailToCheer = true
             }
         }
+    }
+}
+
+/// "Leave this challenge?", or "Cancel this challenge?" for its host, and the alert when it fails.
+private struct LeaveChallengeDialog: ViewModifier {
+    let isHost: Bool
+    @Binding var isConfirming: Bool
+    @Binding var didFail: Bool
+    let onConfirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                isHost ? Text("Cancel this challenge?") : Text("Leave this challenge?"),
+                isPresented: $isConfirming, titleVisibility: .visible
+            ) {
+                if isHost {
+                    Button("Cancel Challenge", role: .destructive, action: onConfirm)
+                    Button("Keep Challenge", role: .cancel) {}
+                } else {
+                    Button("Leave Challenge", role: .destructive, action: onConfirm)
+                    Button("Stay", role: .cancel) {}
+                }
+            } message: {
+                if isHost {
+                    Text("It ends for everyone, and the scores are deleted.")
+                } else {
+                    Text("Your scores are removed. The others keep playing.")
+                }
+            }
+            .alert("Couldn't save the change", isPresented: $didFail) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Please try again.")
+            }
     }
 }
 

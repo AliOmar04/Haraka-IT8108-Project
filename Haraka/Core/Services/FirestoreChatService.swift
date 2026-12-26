@@ -314,6 +314,12 @@ final class FirestoreChatService: ChatService {
         try? await queued { try await reference.updateData(fields) }
     }
 
+    func close(_ chatID: String) async {
+        let reference = chatsCollection.document(chatID)
+        // An update, so a chat nobody opened is not created now.
+        try? await queued { try await reference.updateData(["memberIDs": [String](), "adminIDs": [String]()]) }
+    }
+
     // MARK: ChatService: moderation
 
     func setPinned(_ text: String?, in chatID: String) async throws {

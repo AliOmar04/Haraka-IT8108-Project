@@ -88,6 +88,10 @@ protocol ChatService: AnyObject {
     /// The chat leaves their Messages list. Opening it again, as a member, joins it again.
     func leaveMembership(of chatID: String) async
 
+    /// Takes everyone out of the chat of a group or challenge that no longer exists, so it leaves
+    /// their Messages lists. Its host only.
+    func close(_ chatID: String) async
+
     // MARK: Moderation
 
     /// Pins a message to the top of the chat, or clears it with `nil`. Group admins only.

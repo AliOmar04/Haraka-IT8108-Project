@@ -10,6 +10,7 @@ struct EditPostView: View {
 
     @State private var text: String
     @State private var isWorking = false
+    @State private var isConfirmingDiscard = false
     @State private var didFail = false
     @State private var isSuspended = false
 
@@ -39,9 +40,19 @@ struct EditPostView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                        .disabled(isWorking)
-                        .accessibilityIdentifier("editPost.cancel")
+                    Button("Cancel") {
+                        if hasChanges {
+                            isConfirmingDiscard = true
+                        } else {
+                            dismiss()
+                        }
+                    }
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("editPost.cancel")
+                    .confirmationDialog("Discard your changes?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isWorking {

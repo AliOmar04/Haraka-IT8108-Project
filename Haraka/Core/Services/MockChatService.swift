@@ -232,6 +232,13 @@ final class MockChatService: ChatService {
         save(chat)
     }
 
+    func close(_ chatID: String) async {
+        guard var chat = chats[chatID] else { return }
+        chat.memberIDs = []
+        chat.adminIDs = []
+        save(chat)
+    }
+
     // MARK: Moderation
 
     func setPinned(_ text: String?, in chatID: String) async throws {

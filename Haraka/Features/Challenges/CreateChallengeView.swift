@@ -5,6 +5,7 @@ import SwiftUI
 /// A focused form shown as a sheet: name, type, duration, who to invite and optional stakes.
 struct CreateChallengeView: View {
     @Environment(ChallengeStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: ChallengeDraft
@@ -84,7 +85,11 @@ struct CreateChallengeView: View {
             }
             // Also runs when coming back from Friends, so a new friend can be invited.
             .onAppear {
-                Task { await store.loadFriends() }
+                Task {
+                    await store.loadFriends()
+                    // Someone removed on the Friends screen is no longer invited.
+                    draft.friendIDs.formIntersection(store.friends.map(\.id))
+                }
             }
             .navigationTitle("New Challenge")
             .navigationBarTitleDisplayMode(.inline)
@@ -213,7 +218,7 @@ struct CreateChallengeView: View {
                     let members = group.memberCount.formatted(.number.notation(.compactName))
                     inviteRow(
                         name: Text("Group: \(group.name)"),
-                        detail: Text("\(members) members"),
+                        detail: group.memberCount == 1 ? Text("1 member") : Text("\(members) members"),
                         isSelected: draft.groupID == group.id,
                         identifier: "create.group.\(group.id)",
                         isGroup: true
@@ -294,7 +299,10 @@ struct CreateChallengeView: View {
         isWorking = true
         Task {
             do {
-                try await store.create(draft)
+                let challenge = try await store.create(draft)
+                if challenge.isShared {
+                    await chatStore.prepareChat(for: .challenge(id: challenge.id, name: challenge.name))
+                }
                 isWorking = false
                 didCreate = true
                 // Let the button show "Created" for a moment, then close.
@@ -313,4 +321,5 @@ struct CreateChallengeView: View {
     CreateChallengeView()
         .environment(PreviewStores.challenges())
         .environment(FriendStore())
+        .environment(ChatStore())
 }

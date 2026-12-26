@@ -287,7 +287,9 @@ struct ChallengesView: View {
             do {
                 try await action()
             } catch {
-                errorMessage = "Please try again."
+                errorMessage = error as? ChallengeError == .notFound
+                    ? "The host cancelled this challenge."
+                    : "Please try again."
             }
         }
     }

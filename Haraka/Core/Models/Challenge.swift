@@ -143,6 +143,12 @@ struct Challenge: Identifiable, Hashable, Sendable, Codable {
     /// The member who made it. `nil` in challenges saved before hosts had an id.
     var hostID: String?
 
+    /// Ids of challenges between real members start with this. The sample challenges have plain names.
+    static let sharedPrefix = "friends-"
+
+    /// One challenge for everyone in it, not the member's own copy of a sample.
+    var isShared: Bool { id.hasPrefix(Self.sharedPrefix) }
+
     /// The host can cancel the challenge for everyone; anyone else can only leave it.
     func isHosted(by member: Friend) -> Bool {
         if let hostID { return hostID == member.id }
@@ -227,6 +233,9 @@ struct Challenge: Identifiable, Hashable, Sendable, Codable {
 
 /// What the member has filled in on New Challenge (Screen 10.2).
 struct ChallengeDraft: Equatable, Sendable {
+    /// Stays the same when creating is tried again, so a slow first try that still arrives later
+    /// can't invite everyone twice.
+    let id = UUID().uuidString
     var name = ""
     var kind: ChallengeKind = .steps
     var duration: ChallengeDuration = .week

@@ -184,6 +184,20 @@ struct PrivateGroupChatTests {
         #expect(!room.didFailToLoad)
     }
 
+    @Test func whoeverMakesAGroupIsTheAdminOfItsChatUntilItCloses() async throws {
+        let service = MockChatService(now: { Fixture.now })
+        let store = ChatStore(service: service)
+        let target = ChatTarget.group(id: "community-1", name: "Walkers")
+
+        await store.prepareChat(for: target)
+        var chat = try #require(await Fixture.first(service.conversation(id: target.id)))
+        #expect(chat.isAdmin(service.memberID))
+
+        await store.closeGroupChat(groupID: "community-1")
+        chat = try #require(await Fixture.first(service.conversation(id: target.id)))
+        #expect(chat.memberIDs.isEmpty, "It leaves everyone's Messages list")
+    }
+
     @Test func theViewerIsListedFirst() {
         let chat = ChatConversation(
             id: "group_x", kind: .group, title: "Trip", memberIDs: ["b", "me", "a"],

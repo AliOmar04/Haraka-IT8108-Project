@@ -75,10 +75,8 @@ final class FirestoreChallengeService: ChallengeService {
         database.collection("challenges")
     }
 
-    private static let sharedPrefix = "friends-"
-
     private static func isShared(_ challengeID: Challenge.ID) -> Bool {
-        challengeID.hasPrefix(sharedPrefix)
+        challengeID.hasPrefix(Challenge.sharedPrefix)
     }
 
     private func document(for challengeID: Challenge.ID) -> DocumentReference {
@@ -127,7 +125,7 @@ final class FirestoreChallengeService: ChallengeService {
         if draft.groupID != nil { groups = try await friendGroups() }
         let challenge = SampleChallenges.makeChallenge(
             from: draft, member: member, friends: friends, groups: groups,
-            id: Self.sharedPrefix + UUID().uuidString, now: now(), calendar: calendar
+            id: Challenge.sharedPrefix + draft.id, now: now(), calendar: calendar
         )
         // The friend, or everyone in the group, may have gone since the form was opened.
         guard !challenge.pendingParticipants.isEmpty else { throw ChallengeError.invalidDraft }
@@ -136,10 +134,13 @@ final class FirestoreChallengeService: ChallengeService {
         fields[Self.memberIDsField] = challenge.participants.map(\.id)
         let reference = document(for: challenge.id)
 
-        try await withDeadline(timeout) { [fields] in
+        return try await withDeadline(timeout) { [fields] in
+            // An earlier try did arrive: keep it, with any answers it already has.
+            let snapshot = try await reference.getDocument()
+            if snapshot.exists, let earlier = try? snapshot.data(as: Challenge.self) { return earlier }
             try await reference.setData(fields)
+            return challenge
         }
-        return challenge
     }
 
     func accept(_ challengeID: Challenge.ID) async throws -> Challenge {

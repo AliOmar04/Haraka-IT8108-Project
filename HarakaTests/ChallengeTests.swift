@@ -186,6 +186,19 @@ struct ChallengeStoreTests {
         #expect(store.challenge(id: "test") == nil)
     }
 
+    @Test func anInvitationTheHostCancelledGoesAway() async throws {
+        let store = ChallengeStore(service: CancelledChallengeService(), now: { Fixture.now })
+        await store.load()
+        let challenge = try #require(store.challenge(id: "test"))
+
+        await #expect(throws: ChallengeError.notFound, "The member is told") { try await store.accept(challenge) }
+        #expect(store.challenges.isEmpty)
+
+        await store.load()
+        try await store.decline(challenge)
+        #expect(store.challenges.isEmpty, "Declining it is simply done")
+    }
+
     @Test func aFailedRefreshKeepsTheList() async throws {
         let service = CancelledChallengeService()
         let store = ChallengeStore(service: service, now: { Fixture.now })
@@ -446,7 +459,7 @@ private final class CancelledChallengeService: ChallengeService {
     func friendGroups() async throws -> [FriendGroup] { [] }
     func create(_ draft: ChallengeDraft) async throws -> Challenge { throw ChallengeError.invalidDraft }
     func accept(_ challengeID: Challenge.ID) async throws -> Challenge { throw ChallengeError.notFound }
-    func decline(_ challengeID: Challenge.ID) async throws {}
+    func decline(_ challengeID: Challenge.ID) async throws { throw ChallengeError.notFound }
     func leave(_ challengeID: Challenge.ID) async throws {}
     func cancel(_ challengeID: Challenge.ID) async throws {}
     func record(_ dailyScores: [Int], for challengeID: Challenge.ID) async throws -> Challenge {
