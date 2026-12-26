@@ -5,7 +5,7 @@ import FoundationModels
 
 /// Where an answer from Haraka AI came from, shown under the message.
 enum AIReplySource: String, Equatable, Sendable, Codable {
-    /// Google Gemini, through its API (needs the API key in `Secrets.plist`).
+    /// Google Gemini, through the team's Firebase project (Firebase AI Logic).
     case cloud
     /// Apple's on-device model (Apple Intelligence, Foundation Models framework).
     case onDevice
@@ -48,12 +48,12 @@ final class OfflineAIService: HarakaAIService {
 /// The app's Haraka AI. For each question it tries, in order:
 ///   1. safety questions (pain, injury, feeling faint) → the offline coach, which says to call 999;
 ///   2. `AIGuard` → refuses prompt injection and too many messages on the phone;
-///   3. Gemini, if an API key is set in `Secrets.plist`;
+///   3. Gemini, through Firebase (no API key in the app);
 ///   4. Apple's on-device model, if the phone supports Apple Intelligence;
 ///   5. the offline coach.
 /// Only today's numbers are sent to the model, never the member's name, email or account.
 final class HarakaAI: HarakaAIService {
-    private let gemini: GeminiClient?
+    private let gemini: FirebaseGemini?
     private let offline = OfflineAIService()
     private var limiter: AIRateLimiter
     private let clock: () -> Date
@@ -66,7 +66,7 @@ final class HarakaAI: HarakaAIService {
     #endif
 
     init(
-        gemini: GeminiClient? = GeminiClient.fromSecrets(),
+        gemini: FirebaseGemini? = FirebaseGemini.ifConfigured(),
         limiter: AIRateLimiter = AIRateLimiter(),
         allowOnDeviceModel: Bool = true,
         now: @escaping () -> Date = { .now }
@@ -125,7 +125,7 @@ final class HarakaAI: HarakaAIService {
                 }
                 return AIReply(text: text, source: .cloud)
             } catch {
-                // No internet, a wrong key or the quota is used up: try the next option.
+                // No internet, a blocked answer or the free limit is used up: try the next option.
             }
         }
 

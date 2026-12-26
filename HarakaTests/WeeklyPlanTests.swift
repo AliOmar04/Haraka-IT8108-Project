@@ -330,16 +330,6 @@ struct HarakaAIStoreTests {
         #expect(prompt.contains(AICoachTone.calm.instruction))
         #expect(prompt.contains(AICoachLanguage.arabic.instruction))
     }
-
-    @Test func thePlanRequestAsksForJSON() throws {
-        let body = GeminiClient.body(
-            prompt: "p", history: [], system: AIGuard.planSystemPrompt,
-            generation: GeminiClient.GenerationConfig(responseMimeType: "application/json")
-        )
-        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
-        let config = try #require(json["generationConfig"] as? [String: Any])
-        #expect(config["responseMimeType"] as? String == "application/json")
-    }
 }
 
 @MainActor

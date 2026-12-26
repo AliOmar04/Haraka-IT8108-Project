@@ -1,0 +1,101 @@
+import FirebaseAILogic
+import FirebaseCore
+import Foundation
+
+/// Calls Google Gemini for Haraka AI (Feature 2) through Firebase AI Logic.
+///
+/// The app has no Gemini API key: the request goes to the team's Firebase project (from
+/// `GoogleService-Info.plist`), and Firebase adds the key on Google's servers. So everyone who
+/// runs the app gets Gemini, with nothing to set up.
+///
+/// If Firebase doesn't answer (no internet, the free limit is used up), `HarakaAI` uses the
+/// on-device model or the offline coach instead.
+final class FirebaseGemini {
+    static let modelName = "gemini-3.5-flash-lite"
+    /// How many earlier messages are sent with each question, so answers follow the conversation.
+    static let historyLimit = 6
+    /// Seconds to wait before trying the next option.
+    static let timeout: TimeInterval = 20
+
+    private let ai: FirebaseAI
+
+    private init(ai: FirebaseAI) {
+        self.ai = ai
+    }
+
+    /// Nil when Firebase hasn't started, for example in previews.
+    static func ifConfigured() -> FirebaseGemini? {
+        guard FirebaseApp.app() != nil else { return nil }
+        return FirebaseGemini(ai: FirebaseAI.firebaseAI(backend: .googleAI()))
+    }
+
+    enum GeminiError: Error {
+        case empty
+    }
+
+    /// Sends the prompt (built by `AIGuard.prompt`) with the system prompt and the last few
+    /// messages, and returns the model's text.
+    func reply(prompt: String, history: [AIChatMessage], system: String) async throws -> String {
+        try await send(
+            Self.turns(prompt: prompt, history: history),
+            system: system,
+            configuration: GenerationConfig(maxOutputTokens: 400)
+        )
+    }
+
+    /// Asks for a JSON answer (the AI Weekly Plan) and returns the JSON as text.
+    func json(prompt: String, system: String) async throws -> String {
+        try await send(
+            Self.turns(prompt: prompt, history: []),
+            system: system,
+            configuration: GenerationConfig(maxOutputTokens: 1_500, responseMIMEType: "application/json")
+        )
+    }
+
+    /// Throws if Gemini blocked the question or the answer.
+    private func send(_ turns: [Turn], system: String, configuration: GenerationConfig) async throws -> String {
+        let model = ai.generativeModel(
+            modelName: Self.modelName,
+            generationConfig: configuration,
+            safetySettings: Self.safetySettings,
+            systemInstruction: ModelContent(role: "system", parts: system),
+            requestOptions: RequestOptions(timeout: Self.timeout)
+        )
+        let contents = turns.map { ModelContent(role: $0.role, parts: $0.text) }
+
+        let answer: String?
+        do {
+            answer = try await model.generateContent(contents).text
+        } catch GenerateContentError.responseStoppedEarly(let reason, let response) where reason == .maxTokens {
+            // A long answer that was cut off is still useful.
+            answer = response.text
+        }
+        guard let answer, !answer.isEmpty else { throw GeminiError.empty }
+        return answer
+    }
+
+    // MARK: Request
+
+    /// One message of the conversation, as Gemini expects it.
+    struct Turn: Equatable {
+        var role: String
+        var text: String
+    }
+
+    /// Earlier questions are sanitized again and wrapped like the new one, so an old message can't
+    /// carry instructions either.
+    static func turns(prompt: String, history: [AIChatMessage]) -> [Turn] {
+        let earlier = history.suffix(historyLimit).map { message in
+            message.isFromMember
+                ? Turn(role: "user", text: "<member_question>\n\(AIGuard.sanitized(message.text))\n</member_question>")
+                : Turn(role: "model", text: message.text)
+        }
+        return earlier + [Turn(role: "user", text: prompt)]
+    }
+
+    private static var safetySettings: [SafetySetting] {
+        [HarmCategory.harassment, .hateSpeech, .sexuallyExplicit, .dangerousContent].map {
+            SafetySetting(harmCategory: $0, threshold: .blockMediumAndAbove)
+        }
+    }
+}

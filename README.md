@@ -155,17 +155,17 @@ Feature 2's AI Coach Chat (Screen 2.1) answers the member's questions from their
 
 1. **Safety questions** (pain, injury, feeling faint) are answered on the phone by the offline coach: stop, see a doctor or call 999. They are never sent to a model.
 2. **`AIGuard`** refuses prompt-injection attempts on the phone and limits AI requests to 8 a minute.
-3. **Google Gemini API** (`GeminiClient`, model `gemini-3.5-flash-lite`), if `Haraka/Resources/Secrets.plist` has a key. The system prompt is `AIGuard.systemPrompt`; only today's numbers are sent, never the member's name or email.
+3. **Google Gemini** (`FirebaseGemini`, model `gemini-3.5-flash-lite`), through Firebase AI Logic. The system prompt is `AIGuard.systemPrompt`; only today's numbers are sent, never the member's name or email.
 4. **Apple Foundation Models** (the on-device Apple Intelligence model in iOS 26), if the phone or Mac supports it. Free, no key, nothing leaves the device.
 5. **The offline coach** (`HarakaAICoach`), which always works.
 
-**API key:** `Secrets.plist` is in `.gitignore`. **Never commit it: this repo is public, and Google disables any key it finds on GitHub.** To use Gemini, copy `Haraka/Resources/Secrets.example.plist` to `Secrets.plist` and paste your own free key from https://aistudio.google.com/apikey. Without a key the chat still works with the on-device model or the offline coach. The chat header and the label under each answer show which one answered.
+**No API key needed:** the app calls Gemini through the team's Firebase project, and Firebase keeps the key on Google's servers. Pull the repo, run the app, and it works. Never add a Gemini key to the app or the repo: the repo is public, and Google disables any key it finds on GitHub. If Gemini can't answer (no internet or the free limit is used up), the on-device model or the offline coach answers. The label under each answer shows which one it was.
 
 ## Firebase
 
 The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firestore, free Spark plan).
 
-- **Package:** the Firebase iOS SDK (`firebase-ios-sdk`, version 13.2.0, products `FirebaseCore` and `FirebaseFirestore`), added with Swift Package Manager. It is the only outside library in the app. Xcode downloads it the first time you build, so the first build is slower.
+- **Package:** the Firebase iOS SDK (`firebase-ios-sdk`, version 13.2.0, products `FirebaseCore`, `FirebaseFirestore`, `FirebaseAuth` and `FirebaseAILogic`), added with Swift Package Manager. It is the only outside library in the app. Xcode downloads it the first time you build, so the first build is slower.
 - **Config:** `Haraka/GoogleService-Info.plist` holds the project settings. `HarakaApp` calls `FirebaseSetup.configure()` once when the app starts.
 - **Check it works:** in a Debug build the role picker shows **Firebase: connected ✓** at the bottom. It writes one small document (`_health/ping`) and reads it back from the server. Once the real rules are published this check needs a signed-in account, so an error there while signed out is expected.
 - **Already on Firestore:** group activities (F5). The activities are in `groupActivities`, who joined is in `groupActivities/{id}/participants`, and each member's joins are in `members/{id}/joinedActivities`. `FirestoreGroupActivityService` adds a set of sample activities (their ids end with the date) the first time, and again when fewer than three are still to come, so there is always something to join; it never overwrites an activity that already exists. Joining and leaving run in a database transaction, so the last spot can't be taken twice. The member is the signed-in account (the Debug role picker's sample users fall back to `DeviceMemberID`). If Firestore doesn't answer within 10 seconds (no internet), the map shows "Couldn't load activities" with a Try again button.
