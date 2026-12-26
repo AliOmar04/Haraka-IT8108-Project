@@ -72,8 +72,8 @@ final class FirebaseGemini {
             // A long answer that was cut off is still useful.
             answer = response.text
         }
-        guard let answer, !answer.isEmpty else { throw GeminiError.empty }
-        return answer
+        guard let text = answer, !text.isEmpty else { throw GeminiError.empty }
+        return text
     }
 
     // MARK: Request
