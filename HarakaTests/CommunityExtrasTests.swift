@@ -196,6 +196,7 @@ struct PrivateGroupChatTests {
         await store.closeGroupChat(groupID: "community-1")
         chat = try #require(await Fixture.first(service.conversation(id: target.id)))
         #expect(chat.memberIDs.isEmpty, "It leaves everyone's Messages list")
+        await #expect(throws: ChatError.notAllowed, "It can't be opened again") { try await service.open(target) }
     }
 
     @Test func theViewerIsListedFirst() {

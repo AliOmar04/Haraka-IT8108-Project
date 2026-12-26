@@ -54,8 +54,10 @@ final class ChallengeStore {
     func load() async {
         let started = changeCount
         do {
-            let latest = try await service.challenges()
-            if changeCount == started { challenges = latest }
+            var latest = try await service.challenges()
+            // Something changed meanwhile, so this list may be older than what is on screen.
+            if changeCount != started { latest = try await service.challenges() }
+            challenges = latest
             friends = try await service.friends()
             groups = try await service.friendGroups()
             didFailToLoad = false
@@ -255,8 +257,8 @@ final class ChallengeStore {
     }
 
     private func replace(_ challenge: Challenge) {
-        changeCount += 1
-        if let index = challenges.firstIndex(where: { $0.id == challenge.id }) {
+        if let index = challenges.firstIndex(where: { $0.id == challenge.id }), challenges[index] != challenge {
+            changeCount += 1
             challenges[index] = challenge
         }
     }

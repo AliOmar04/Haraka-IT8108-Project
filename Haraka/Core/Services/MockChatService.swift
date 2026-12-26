@@ -236,6 +236,7 @@ final class MockChatService: ChatService {
         guard var chat = chats[chatID] else { return }
         chat.memberIDs = []
         chat.adminIDs = []
+        chat.isClosed = true
         save(chat)
     }
 

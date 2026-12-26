@@ -61,9 +61,9 @@ private struct ChatRoomContent: View {
             }
             if room.isNoLongerMember {
                 ContentUnavailableView {
-                    Label("You're not in this group", symbol: .people)
+                    Label("This chat isn't available", symbol: .people)
                 } description: {
-                    Text("An admin can add you again.")
+                    Text("It was closed, or you are no longer in this group.")
                 }
                 .accessibilityIdentifier("chat.notMember")
             } else {

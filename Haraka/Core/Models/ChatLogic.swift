@@ -218,9 +218,10 @@ enum ChatLogic {
     }
 
     /// Whether this member may read and write in the chat. Opening a community group's or a
-    /// challenge's chat joins it; a private group needs an admin to add them.
+    /// challenge's chat joins it; a private group needs an admin to add them. A closed chat is for nobody.
     static func mayTakePart(in conversation: ChatConversation, viewer memberID: String) -> Bool {
-        !isPrivateGroup(conversation.id, kind: conversation.kind) || conversation.memberIDs.contains(memberID)
+        guard !conversation.isClosed else { return false }
+        return !isPrivateGroup(conversation.id, kind: conversation.kind) || conversation.memberIDs.contains(memberID)
     }
 
     /// The admins of a private group add and remove people.

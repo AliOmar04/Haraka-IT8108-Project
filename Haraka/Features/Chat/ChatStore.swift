@@ -194,7 +194,7 @@ final class ChatRoomStore {
         conversation.map { ChatLogic.canManagePeople(in: $0, viewer: memberID) } ?? false
     }
 
-    /// The member was taken out of this private group, or left it.
+    /// The member was taken out of this private group or left it, or the chat was closed.
     var isNoLongerMember: Bool {
         if wasRefused { return true }
         guard let conversation else { return false }
