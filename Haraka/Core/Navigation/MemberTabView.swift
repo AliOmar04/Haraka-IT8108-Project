@@ -34,7 +34,6 @@ enum MemberTab: HarakaTab {
 /// `+` (Quick Log) button. Each tab owns its own NavigationStack, so its back stack survives
 /// tab switches. Quick Log opens as a sheet over whichever tab is showing.
 struct MemberTabView: View {
-    var nutritionService: (any HarakaSnapshotService)? = nil
     /// The selected tab and the Quick Log sheet. Shared with the screens through the
     /// environment, so a screen can send the member to another tab (see `MemberTabRouter`).
     @State private var router = MemberTabRouter()
@@ -60,7 +59,7 @@ struct MemberTabView: View {
         switch tab {
         case .home: HomeRootView()
         case .train: TrainRootView()
-        case .nutrition: NutritionRootView(service: nutritionService)
+        case .nutrition: NutritionRootView()
         case .community: CommunityRootView()
         case .profile: ProfileRootView()
         }
@@ -121,6 +120,8 @@ private struct QuickLogButton: View {
         .environment(CommunityStore())
         .environment(ChatStore())
         .environment(ExpertStore())
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
 }
 
 #Preview("Member — RTL") {
@@ -133,5 +134,7 @@ private struct QuickLogButton: View {
         .environment(CommunityStore())
         .environment(ChatStore())
         .environment(ExpertStore())
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
         .environment(\.layoutDirection, .rightToLeft)
 }
