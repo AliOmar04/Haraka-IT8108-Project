@@ -8,8 +8,6 @@ import SwiftUI
 /// in-memory accounts (sample account: naser@example.com / Haraka123).
 struct RootView: View {
     @Environment(AppState.self) private var appState
-    @State private var nutritionSnapshots: any HarakaSnapshotService =
-        FirebaseSetup.usesSampleData ? MockSnapshotService() : DefaultsSnapshotService()
 
     var body: some View {
         Group {
@@ -25,11 +23,11 @@ struct RootView: View {
                     OnboardingFlow()
                 }
             case .signedIn(.member):
-                MemberTabView(nutritionService: nutritionSnapshots)
+                MemberTabView()
             case .signedIn(.coach):
                 CoachTabView()
             case .signedIn(.advisor):
-                AdvisorTabView(service: nutritionSnapshots)
+                AdvisorTabView()
             case .signedIn(.admin):
                 AdminTabView()
             }
@@ -62,4 +60,7 @@ struct RootView: View {
         .environment(AdminStore())
         .environment(WellnessStore())
         .environment(HarakaAIStore())
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
+        .environment(AdvisorHubStore())
 }

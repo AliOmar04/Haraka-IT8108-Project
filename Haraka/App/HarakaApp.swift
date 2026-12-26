@@ -28,6 +28,12 @@ import SwiftUI
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
+    /// The member's nutrition diary (Feature 7), shared by the diary and the Log Meal sheet.
+    @State private var nutritionStore: NutritionStore
+    /// The member's nutrition advisor and what they sent (Feature 8, member side).
+    @State private var memberAdvisorStore: MemberAdvisorStore
+    /// Clients, meal plans and feedback (Feature 8), shared by the advisor's tabs.
+    @State private var advisorHubStore: AdvisorHubStore
 
     /// Haraka AI's chat, weekly plan and settings (Feature 2), shared by Home, Train and its own screens.
     @State private var aiStore = HarakaAIStore()
@@ -39,6 +45,10 @@ import SwiftUI
     private let makeAccountSettingsStore: () -> AccountSettingsStore
     /// Daily wellness data: Firestore for real accounts, the sample month in sample-data runs.
     private let makeWellnessStore: () -> WellnessStore
+    /// Diaries, advisors and meal plans. The services stay for the whole app run: in sample-data runs they
+    /// hold the data in memory, so what the member logs is there after switching to the advisor.
+    private let nutritionService: any NutritionService
+    private let advisorService: any AdvisorService
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -47,6 +57,11 @@ import SwiftUI
         // UI tests start the app with `-sampleData`, so they use the in-memory sample services and
         // don't depend on the internet or on what is saved in the database.
         if FirebaseSetup.usesSampleData {
+            let appState = AppState()
+            _appState = State(initialValue: appState)
+            let userID = { appState.currentUser?.id ?? "" }
+            nutritionService = MockNutritionService(memberID: userID)
+            advisorService = MockAdvisorService(userID: userID)
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
@@ -105,6 +120,9 @@ import SwiftUI
             _aiStore = State(initialValue: HarakaAIStore(
                 service: ai, engine: ai.engine, storage: DefaultsSnapshotService(), reminder: LocalCheckInReminder()
             ))
+            // The diary belongs to the signed-in member. Their advisor reads it from the same place.
+            nutritionService = FirestoreNutritionService(memberID: accountID)
+            advisorService = FirestoreAdvisorService(userID: accountID, userName: accountName)
             // Reports members send, and suspensions and bans, are in Firestore.
             _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))
         }
@@ -112,6 +130,9 @@ import SwiftUI
         _challengeStore = State(initialValue: makeChallengeStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
         _wellnessStore = State(initialValue: makeWellnessStore())
+        _nutritionStore = State(initialValue: NutritionStore(service: nutritionService))
+        _memberAdvisorStore = State(initialValue: MemberAdvisorStore(service: advisorService))
+        _advisorHubStore = State(initialValue: AdvisorHubStore(service: advisorService, nutrition: nutritionService))
     }
 
     /// Signed out: the next account must not see the last one's personal data.
@@ -128,6 +149,9 @@ import SwiftUI
         aiStore.close()
         accountSettingsStore = makeAccountSettingsStore()
         notificationStore = NotificationStore()
+        nutritionStore = NutritionStore(service: nutritionService)
+        memberAdvisorStore = MemberAdvisorStore(service: advisorService)
+        advisorHubStore = AdvisorHubStore(service: advisorService, nutrition: nutritionService)
     }
 
     var body: some Scene {
@@ -146,6 +170,9 @@ import SwiftUI
                 .environment(notificationStore)
                 .environment(wellnessStore)
                 .environment(aiStore)
+                .environment(nutritionStore)
+                .environment(memberAdvisorStore)
+                .environment(advisorHubStore)
                 .onChange(of: appState.currentUser?.id) { _, id in
                     if let id { aiStore.open(memberID: id) } else { clearPersonalData() }
                 }
