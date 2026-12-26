@@ -164,6 +164,53 @@ final class HarakaUITests: XCTestCase {
         field.typeText(text)
     }
 
+    // MARK: - Haraka AI (Feature 2)
+
+    /// Accepting the AI Weekly Plan puts today's part of it on Home.
+    @MainActor
+    func testAcceptTheWeeklyPlanShowsItOnHome() throws {
+        signIn(as: "member")
+        scrolledTo("home.askAI").tap()
+        element("ai.weeklyPlan").tap()
+
+        XCTAssertTrue(element("plan.day.7").exists, "The plan has seven days")
+        element("plan.day.2").tap()
+        element("plan.accept").tap()
+        XCTAssertTrue(element("plan.accepted").exists)
+
+        // Back to the chat, then Home.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(element("ai.input").exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(scrolledTo("aiPlan.today").exists)
+    }
+
+    /// Meals switched off in AI Coach Settings: the coach no longer answers from them.
+    @MainActor
+    func testTurnedOffDataIsNotUsedInTheChat() throws {
+        signIn(as: "member")
+        scrolledTo("home.askAI").tap()
+        element("ai.settings").tap()
+        // Every switch starts on, so this turns Meals off.
+        turnOn("aiSettings.data.meals")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let field = element("ai.input")
+        field.tap()
+        field.typeText("How much water is left?")
+        element("ai.send").tap()
+        let answer = element("ai.message.1")
+        XCTAssertTrue(answer.label.contains("turned off"), "The answer says \(answer.label)")
+    }
+
+    /// The element, scrolled up until it can be tapped (Home is longer than the screen).
+    @MainActor
+    private func scrolledTo(_ identifier: String) -> XCUIElement {
+        let target = element(identifier)
+        for _ in 0..<4 where !target.isHittable { app.swipeUp() }
+        return target
+    }
+
     // MARK: - Home, Wellness Score & Quick Log (Feature 3)
 
     /// Quick Log → Water: a toast confirms the glass, and Undo takes it back.
