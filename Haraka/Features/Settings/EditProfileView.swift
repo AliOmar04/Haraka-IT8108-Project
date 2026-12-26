@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Edit Profile · Owner: Tariq. Change the name and the health profile from sign-up: goals,
-/// age, height, weight, activity level, accessibility needs, Ramadan Mode and Apple Health. The
+/// age, height, weight, activity level, accessibility needs and Ramadan Mode. The
 /// Save button spins, turns green with "Saved" and the screen closes.
 struct EditProfileView: View {
     @Environment(AccountSettingsStore.self) private var store
@@ -104,14 +104,9 @@ struct EditProfileView: View {
             }
 
             HarakaCard {
-                VStack(spacing: Spacing.small) {
-                    Toggle("Ramadan Mode", isOn: $details.health.ramadanMode)
-                        .accessibilityIdentifier("editProfile.ramadan")
-                    Divider()
-                    Toggle("Connect Apple Health", isOn: $details.health.connectsAppleHealth)
-                        .accessibilityIdentifier("editProfile.appleHealth")
-                }
-                .tint(.primaryAction)
+                Toggle("Ramadan Mode", isOn: $details.health.ramadanMode)
+                    .accessibilityIdentifier("editProfile.ramadan")
+                    .tint(.primaryAction)
             }
         }
     }

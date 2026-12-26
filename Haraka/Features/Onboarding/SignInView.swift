@@ -3,7 +3,7 @@ import SwiftUI
 /// Screen 1.1 Welcome & Sign In · Feature F1 · Owner: Naser.
 ///
 /// The first screen every user sees: the logo and name at the top, the sign-in form in the
-/// middle, other ways in below it, and one primary action (Sign In). A wrong email or password
+/// middle, a link to create an account below it, and one primary action (Sign In). A wrong email or password
 /// shows an inline message instead of an alert.
 struct SignInView: View {
     @Environment(AppState.self) private var appState
@@ -13,7 +13,6 @@ struct SignInView: View {
     @State private var password = ""
     @State private var error: SessionError?
     @State private var isSigningIn = false
-    @State private var isShowingAppleNote = false
     @State private var resetMessage: LocalizedStringResource?
     #if DEBUG
     @State private var isShowingDeveloperLauncher = false
@@ -69,13 +68,6 @@ struct SignInView: View {
                     .disabled(!canSignIn && !isSigningIn)
                     .accessibilityIdentifier("signIn.submit")
 
-                orDivider
-
-                SecondaryButton("Sign in with Apple", symbol: .apple) {
-                    isShowingAppleNote = true
-                }
-                .accessibilityIdentifier("signIn.apple")
-
                 HStack(spacing: Spacing.xSmall) {
                     Text("New to Haraka?")
                         .foregroundStyle(.textSecondary)
@@ -105,11 +97,6 @@ struct SignInView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: email) { error = nil }
         .onChange(of: password) { error = nil }
-        .alert("Sign in with Apple is coming soon", isPresented: $isShowingAppleNote) {
-            Button("OK") {}
-        } message: {
-            Text("It needs the team's Apple Developer membership. Sign in with your email for now.")
-        }
         .alert(
             Text("Check your email"),
             isPresented: Binding(get: { resetMessage != nil }, set: { if !$0 { resetMessage = nil } })
@@ -143,17 +130,6 @@ struct SignInView: View {
         .multilineTextAlignment(.center)
         .padding(.top, Spacing.cardGap * 3)
         .padding(.bottom, Spacing.cardGap)
-    }
-
-    private var orDivider: some View {
-        HStack(spacing: Spacing.small) {
-            Rectangle().fill(.border).frame(height: 1)
-            Text("or")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
-            Rectangle().fill(.border).frame(height: 1)
-        }
-        .accessibilityHidden(true)
     }
 
     #if DEBUG
