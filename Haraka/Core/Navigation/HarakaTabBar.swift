@@ -156,8 +156,10 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
     @State private var bottomSafeArea: CGFloat = 0
     /// Measured height of the bar (it can grow a little with Dynamic Type).
     @State private var barHeight: CGFloat = Size.tabBarHeight
-    /// A pushed screen can hide the bar while it shows (see `hidesFloatingTabBar()`), e.g. a chat.
-    @State private var isBarHidden = false
+    /// The screens showing now that hide the bar (see `hidesFloatingTabBar()`), e.g. a chat.
+    @State private var screensHidingBar: Set<UUID> = []
+
+    private var isBarHidden: Bool { !screensHidingBar.isEmpty }
 
     /// How far the bar reaches above the bottom safe area (home indicator).
     private var heightAboveSafeArea: CGFloat {
@@ -176,7 +178,7 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
             }
         }
         .environment(\.floatingTabBarHeight, isBarHidden ? 0 : heightAboveSafeArea)
-        .environment(\.tabBarIsHidden, $isBarHidden)
+        .environment(\.screensHidingTabBar, $screensHidingBar)
         .safeAreaBar(edge: .bottom) {
             if !isBarHidden {
                 HarakaBottomBar(selection: $selection) {
@@ -210,7 +212,7 @@ extension EnvironmentValues {
 
     /// Set by a tab scaffold so a pushed screen can hide the floating tab bar (`hidesFloatingTabBar()`).
     /// `nil` outside a tab scaffold.
-    @Entry var tabBarIsHidden: Binding<Bool>? = nil
+    @Entry var screensHidingTabBar: Binding<Set<UUID>>? = nil
 }
 
 extension View {
@@ -228,12 +230,15 @@ extension View {
 }
 
 private struct HidesFloatingTabBarModifier: ViewModifier {
-    @Environment(\.tabBarIsHidden) private var isHidden
+    @Environment(\.screensHidingTabBar) private var screensHidingTabBar
+    /// Each screen adds and removes only itself. When one of these screens opens another (the AI chat
+    /// opens the week plan), the first one disappears last, and must not bring the bar back.
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onAppear { isHidden?.wrappedValue = true }
-            .onDisappear { isHidden?.wrappedValue = false }
+            .onAppear { _ = screensHidingTabBar?.wrappedValue.insert(id) }
+            .onDisappear { _ = screensHidingTabBar?.wrappedValue.remove(id) }
     }
 }
 

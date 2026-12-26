@@ -174,6 +174,10 @@ final class HarakaUITests: XCTestCase {
         element("ai.weeklyPlan").tap()
 
         XCTAssertTrue(element("plan.day.7").exists, "The plan has seven days")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["tab.member.home"].waitForNonExistence(timeout: 5),
+            "The tab bar must not cover the plan's buttons"
+        )
         element("plan.day.2").tap()
         element("plan.accept").tap()
         XCTAssertTrue(element("plan.accepted").exists)
