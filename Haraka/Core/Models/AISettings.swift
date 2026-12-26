@@ -84,7 +84,10 @@ enum AICoachLanguage: String, CaseIterable, Identifiable, Hashable, Sendable, Co
     var instruction: String {
         switch self {
         case .english: "Answer in English, unless the member writes in another language; then use theirs."
-        case .arabic: "Always answer in simple Arabic, even when the member writes in English."
+        case .arabic:
+            // Without the second part, the model sometimes got a number wrong in Arabic answers.
+            "Always answer in simple Arabic, even when the member writes in English. "
+                + "Write only in Arabic, with no English words, and copy every number exactly as it is in the data."
         }
     }
 }

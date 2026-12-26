@@ -44,11 +44,13 @@ final class FirebaseGemini {
     }
 
     /// Asks for a JSON answer (the AI Weekly Plan) and returns the JSON as text.
-    func json(prompt: String, system: String) async throws -> String {
+    func planJSON(prompt: String, system: String) async throws -> String {
         try await send(
             Self.turns(prompt: prompt, history: []),
             system: system,
-            configuration: GenerationConfig(maxOutputTokens: 1_500, responseMIMEType: "application/json")
+            configuration: GenerationConfig(
+                maxOutputTokens: 1_500, responseMIMEType: "application/json", responseSchema: Self.planSchema
+            )
         )
     }
 
@@ -91,6 +93,26 @@ final class FirebaseGemini {
                 : Turn(role: "model", text: message.text)
         }
         return earlier + [Turn(role: "user", text: prompt)]
+    }
+
+    /// The exact shape of the plan (`WeeklyPlanDraft`). Without it the model sometimes puts the
+    /// nutrition targets inside each day, and the plan can't be read.
+    private static var planSchema: Schema {
+        let day = Schema.object(properties: [
+            "activity": .enumeration(values: PlanActivity.allCases.map(\.rawValue)),
+            "name": .string(),
+            "minutes": .integer(),
+            "intensity": .enumeration(values: PlanIntensity.allCases.map(\.rawValue)),
+            "time": .enumeration(values: PlanTime.allCases.map(\.rawValue)),
+            "steps": .integer(),
+        ])
+        return .object(properties: [
+            "days": .array(items: day, minItems: WeeklyPlanRules.dayCount, maxItems: WeeklyPlanRules.dayCount),
+            "calories": .integer(),
+            "protein": .integer(),
+            "water": .integer(),
+            "why": .string(),
+        ])
     }
 
     private static var safetySettings: [SafetySetting] {

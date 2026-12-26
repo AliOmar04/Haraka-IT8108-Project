@@ -161,7 +161,7 @@ final class HarakaAI: HarakaAIService {
         let system = AIGuard.planSystemPrompt + "\n\n" + input.settings.styleInstructions
         let prompt = AIGuard.planPrompt(facts: WeeklyPlanMaker.facts(for: input))
 
-        if let gemini, let text = try? await gemini.json(prompt: prompt, system: system),
+        if let gemini, let text = try? await gemini.planJSON(prompt: prompt, system: system),
            let plan = Self.checkedPlan(text, input: input, source: .cloud) {
             return plan
         }
