@@ -14,7 +14,8 @@ final class WellnessStore {
     /// The latest Quick Log entry, until its toast is dismissed. Undo reverses it.
     private(set) var lastLogged: QuickLogEntry?
 
-    let targets: WellnessTargets
+    /// The daily targets the scores use. An accepted AI Weekly Plan (Feature 2) changes the nutrition ones.
+    private(set) var targets: WellnessTargets
 
     @ObservationIgnored private let service: any WellnessService
     @ObservationIgnored private let clock: () -> Date
@@ -46,6 +47,11 @@ final class WellnessStore {
             didFailToLoad = true
         }
         hasLoaded = true
+    }
+
+    /// Uses the accepted AI plan's targets, or the standard ones when there is no plan.
+    func use(_ targets: WellnessTargets) {
+        self.targets = targets
     }
 
     // MARK: Today
