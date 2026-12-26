@@ -132,6 +132,17 @@ struct CommunityFeedTests {
 @MainActor
 struct CreatePostTests {
 
+    @Test func aNewPostIsForEveryoneUnlessTheMemberChangesIt() async throws {
+        let store = await Fixture.store()
+        var draft = PostDraft()
+        draft.text = "Morning run done"
+
+        let post = try await store.publish(draft)
+
+        #expect(post.audience == .everyone)
+        #expect(SampleCommunity.isVisible(post, to: "anotherAccount"), "Other members see it")
+    }
+
     @Test func draftNeedsContentAndAGroupWhenPostingToOne() {
         var draft = PostDraft()
         #expect(!draft.isValid)

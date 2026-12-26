@@ -93,7 +93,8 @@ struct PostDraft: Equatable, Sendable {
     var text = ""
     var attachment: WorkoutAttachment?
     var photos: [Data] = []
-    var audience: PostAudience = .friends
+    /// Everyone, because the app has no friend list yet: nobody else would see a "Friends" post.
+    var audience: PostAudience = .everyone
     var groupID: CommunityGroup.ID?
 
     static let maxLength = 500
