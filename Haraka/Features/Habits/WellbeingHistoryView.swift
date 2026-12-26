@@ -29,7 +29,7 @@ struct WellbeingHistoryView: View {
         .navigationTitle("Mood & Weight")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isLoggingWeight) {
-            LogWeightSheet(startingAt: store.weights.last?.kilograms ?? 70)
+            LogWeightSheet()
         }
         .alert("Couldn't save", isPresented: $didFail) {
             Button("OK", role: .cancel) {}
@@ -160,8 +160,9 @@ private struct LogWeightSheet: View {
     @State private var kilograms: Double?
     @State private var errorMessage: LocalizedStringKey?
 
-    init(startingAt kilograms: Double) {
-        _kilograms = State(initialValue: kilograms)
+    /// The last weight, as a hint in the empty field.
+    private var hint: String {
+        (store.weights.last?.kilograms ?? 70).formatted(.number.precision(.fractionLength(0...1)))
     }
 
     var body: some View {
@@ -169,7 +170,7 @@ private struct LogWeightSheet: View {
             Form {
                 Section {
                     LabeledContent("Kilograms") {
-                        TextField("Kilograms", value: $kilograms, format: .number.precision(.fractionLength(0...1)))
+                        TextField("Kilograms", value: $kilograms, format: .number.precision(.fractionLength(0...1)), prompt: Text(verbatim: hint))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("weight.field")

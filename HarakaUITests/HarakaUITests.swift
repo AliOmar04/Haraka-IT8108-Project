@@ -173,7 +173,7 @@ final class HarakaUITests: XCTestCase {
         let field = element("weight.field")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "9")
+        field.typeText("9")
         element("weight.save").tap()
         XCTAssertTrue(element("weight.error").waitForExistence(timeout: 5))
         field.typeText("0")
