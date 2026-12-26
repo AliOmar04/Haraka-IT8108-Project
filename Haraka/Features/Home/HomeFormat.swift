@@ -60,6 +60,8 @@ enum HomeFormat {
             return Text("Sleep logged · \(sleep(minutes))")
         case .mood(let mood):
             return Text("Mood logged · \(Text(mood.title))")
+        case .mindful(let minutes):
+            return Text("\(minutes) mindful minutes logged")
         case .steps(let steps):
             return Text("\(count(steps)) steps logged · \(count(today.steps)) today")
         case .food(let name, let calories, _):

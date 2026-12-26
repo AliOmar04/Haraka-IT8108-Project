@@ -192,7 +192,7 @@ enum HomeDestination: Hashable {
         case .wellnessScore:
             WellnessScoreView()
         case .habits:
-            PlaceholderScreen(title: "Habits", screen: "6.1 Habits & Goals", feature: "F6", owner: "Mohammed")
+            HabitsView()
         case .aiCoach:
             AICoachChatView()
         case .notifications:
