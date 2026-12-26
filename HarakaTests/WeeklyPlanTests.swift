@@ -188,18 +188,19 @@ private final class TestReminder: CheckInReminding {
 @MainActor
 struct HarakaAIStoreTests {
     private func makeStore(
-        _ storage: MockSnapshotService = MockSnapshotService(), reminder: TestReminder = TestReminder(), day: Int = 0
+        _ storage: MockSnapshotService? = nil, reminder: TestReminder? = nil, day: Int = 0
     ) -> HarakaAIStore {
         let now = Calendar.current.date(byAdding: .day, value: day, to: PlanFixture.start) ?? PlanFixture.start
         return HarakaAIStore(
-            service: OfflineAIService(), engine: .offline, storage: storage, reminder: reminder, now: { now }
+            service: OfflineAIService(), engine: .offline, storage: storage ?? MockSnapshotService(),
+            reminder: reminder ?? TestReminder(), now: { now }
         )
     }
 
-    private func context(_ settings: AISettings = AISettings()) -> CoachContext {
+    private func context(_ settings: AISettings? = nil) -> CoachContext {
         CoachContext(
             day: WellnessDay(date: PlanFixture.start, steps: 5_000, waterGlasses: 3, sleepMinutes: 360, mood: .low),
-            settings: settings
+            settings: settings ?? AISettings()
         )
     }
 
