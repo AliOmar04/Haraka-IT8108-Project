@@ -10,11 +10,19 @@ struct AICoachChatView: View {
     @Environment(WorkoutStore.self) private var workouts
     @Environment(AppState.self) private var appState
 
-    @State private var store: AICoachStore
+    @Environment(HarakaAIStore.self) private var ai
 
-    init(store: AICoachStore = AICoachStore()) {
-        _store = State(initialValue: store)
+    /// The screen opened from the chat. State instead of a link value, because the chat is opened
+    /// from several navigation stacks (Home, Wellness Score and the Quick Log sheet).
+    @State private var destination: Destination?
+
+    private enum Destination: Hashable, Identifiable {
+        case weeklyPlan
+        case settings
+        var id: Self { self }
     }
+
+    private var store: AICoachStore { ai.chat }
 
     private static let bottomID = "ai.bottom"
 
@@ -24,8 +32,14 @@ struct AICoachChatView: View {
             day: wellness.today(including: workouts.history),
             targets: wellness.targets,
             firstName: appState.currentUser?.name.split(separator: " ").first.map(String.init),
-            feelsLikeCelsius: wellness.context.feelsLikeCelsius
+            feelsLikeCelsius: wellness.context.feelsLikeCelsius,
+            settings: ai.settings
         )
+    }
+
+    /// The data in the answers: what the member allows, and the weather only when it is known.
+    private var usedSources: [AIDataSource] {
+        ai.settings.sourcesInOrder.filter { $0 != .weather || wellness.context.feelsLikeCelsius != nil }
     }
 
     var body: some View {
@@ -33,6 +47,22 @@ struct AICoachChatView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.cardGap) {
                     AIIntroCard(engine: store.engine)
+
+                    DataChips(sources: usedSources) { destination = .settings }
+
+                    Button {
+                        destination = .weeklyPlan
+                    } label: {
+                        IconRowCard(
+                            symbol: .schedule,
+                            tint: .ai,
+                            title: Text("Your Week Plan"),
+                            subtitle: ai.acceptedToday.map { Text("Today: \($0.name)") }
+                                ?? Text("Workouts, steps and nutrition for 7 days")
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ai.weeklyPlan")
 
                     Text("Haraka AI isn't a doctor. For medical advice, see a professional.")
                         .font(.haraka.caption)
@@ -62,6 +92,10 @@ struct AICoachChatView: View {
                 .padding(.vertical, Spacing.small)
             }
             .scrollDismissesKeyboard(.interactively)
+            // A saved conversation opens at its latest message.
+            .task {
+                if store.hasStarted { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+            }
             .onChange(of: store.messages.count) {
                 withAnimation { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
             }
@@ -85,7 +119,22 @@ struct AICoachChatView: View {
         .navigationTitle("Haraka AI")
         .navigationBarTitleDisplayMode(.inline)
         .hidesFloatingTabBar()
+        .navigationDestination(item: $destination) { destination in
+            switch destination {
+            case .weeklyPlan: AIWeeklyPlanView()
+            case .settings: AISettingsView()
+            }
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    destination = .settings
+                } label: {
+                    Image(symbol: .settings)
+                }
+                .accessibilityLabel("AI Coach Settings")
+                .accessibilityIdentifier("ai.settings")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     store.clear()
@@ -156,6 +205,49 @@ private struct AIIntroCard: View {
         case .onDevice: "Your wellness coach · Runs on your iPhone"
         case .offline, .guarded, .safety: "Your wellness coach · Works offline"
         }
+    }
+}
+
+/// Which data Haraka AI uses in its answers. Tapping opens the settings to change it.
+private struct DataChips: View {
+    let sources: [AIDataSource]
+    let openSettings: () -> Void
+
+    var body: some View {
+        // The button is inside the scroll view: a scroll view inside a button would take its taps.
+        ScrollView(.horizontal, showsIndicators: false) {
+            Button(action: openSettings) {
+                HStack(spacing: Spacing.small) {
+                    if sources.isEmpty {
+                        Text("Not using your data")
+                            .font(.haraka.caption)
+                            .foregroundStyle(.textSecondary)
+                    }
+                    ForEach(sources) { source in
+                        Label {
+                            Text(source.chipTitle)
+                        } icon: {
+                            Image(symbol: source.symbol)
+                        }
+                        .font(.haraka.caption)
+                        .foregroundStyle(.textSecondary)
+                        .padding(.horizontal, Spacing.small)
+                        .padding(.vertical, Spacing.xSmall)
+                        .background(.surface, in: .capsule)
+                        .overlay { Capsule().strokeBorder(.border) }
+                    }
+                }
+                .frame(minHeight: Size.minTouchTarget)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Data Haraka AI uses"))
+        .accessibilityValue(Text(verbatim: sources.map { String(localized: $0.chipTitle) }.joined(separator: ", ")))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { openSettings() }
+        .accessibilityIdentifier("ai.dataChips")
     }
 }
 
@@ -266,9 +358,10 @@ private struct AIMessageBar: View {
 
 #Preview {
     NavigationStack {
-        AICoachChatView(store: AICoachStore(service: OfflineAIService(), engine: .offline))
+        AICoachChatView()
     }
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
     .environment(WorkoutStore())
     .environment(AppState())
 }

@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// One message in the AI Coach Chat.
-struct AIChatMessage: Identifiable, Equatable, Sendable {
-    let id = UUID()
+struct AIChatMessage: Identifiable, Equatable, Sendable, Codable {
+    var id = UUID()
     var isFromMember: Bool
     var text: String
     /// Where Haraka AI's answer came from (nil for the member's own messages).
@@ -25,16 +25,16 @@ final class AICoachStore {
     private(set) var engine: AIReplySource
 
     @ObservationIgnored private let service: any HarakaAIService
+    /// Called when the conversation changes, so `HarakaAIStore` can save it.
+    @ObservationIgnored var onChange: ([AIChatMessage]) -> Void = { _ in }
+    /// Messages before this one stay on the screen but are no longer sent to the model.
+    @ObservationIgnored private var firstMessageForModel = 0
+    /// Goes up when another conversation is opened, so an answer to the old one is thrown away.
+    @ObservationIgnored private var conversation = 0
 
     init(service: any HarakaAIService, engine: AIReplySource) {
         self.service = service
         self.engine = engine
-    }
-
-    /// The app's Haraka AI: Gemini if a key is set, else the on-device model, else the offline coach.
-    convenience init() {
-        let ai = HarakaAI()
-        self.init(service: ai, engine: ai.engine)
     }
 
     /// The draft without spaces at the ends, cut to the longest question allowed.
@@ -59,15 +59,18 @@ final class AICoachStore {
     func ask(_ question: String, context: CoachContext) async {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isThinking else { return }
-        let history = Self.historyForModel(messages)
+        let history = Self.historyForModel(Array(messages.dropFirst(firstMessageForModel)))
+        let askedIn = self.conversation
         messages.append(AIChatMessage(isFromMember: true, text: question))
         isThinking = true
         let reply = await service.reply(to: question, context: context, history: history)
+        guard askedIn == self.conversation else { return }
         messages.append(AIChatMessage(isFromMember: false, text: reply.text, source: reply.source))
         if reply.source != .guarded && reply.source != .safety {
             engine = reply.source
         }
         isThinking = false
+        onChange(messages)
     }
 
     /// The conversation as the model may see it: questions that were refused on the phone (prompt
@@ -98,8 +101,24 @@ final class AICoachStore {
     /// Starts a new chat.
     func clear() {
         guard !isThinking else { return }
-        messages = []
+        open([])
+        onChange(messages)
+    }
+
+    /// Shows a saved conversation, or an empty one, e.g. after signing in or out.
+    func open(_ saved: [AIChatMessage]) {
+        conversation += 1
+        messages = saved
         draft = ""
+        isThinking = false
+        firstMessageForModel = 0
+        service.startNewChat()
+    }
+
+    /// The member changed what Haraka AI may use. Earlier answers can contain data that is now
+    /// switched off, so they are not sent to the model again.
+    func forgetEarlierMessages() {
+        firstMessageForModel = messages.count
         service.startNewChat()
     }
 }
