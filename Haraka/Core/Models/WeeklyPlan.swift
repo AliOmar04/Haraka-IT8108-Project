@@ -216,7 +216,7 @@ enum WeeklyPlanRules {
             ))
         }
 
-        let reason = draft.why.flatMap(AIGuard.checkedReply).map { String($0.prefix(maximumReasonLength)) }
+        let reason = draft.why.flatMap { AIGuard.checkedReply($0) }.map { String($0.prefix(maximumReasonLength)) }
         return WeeklyPlan(
             days: withEnoughRest(days.map { safe($0, input: input) }),
             calories: clamp(draft.calories ?? fallback.calories, calories(for: input)),
