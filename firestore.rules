@@ -4,12 +4,14 @@ rules_version = '2';
 // when you change one, change the other and tell the team.
 //
 // Everything needs a signed-in account (Feature 1). On top of that:
-//   - `users`: nobody can make themselves an admin or approve themselves.
+//   - `users`: nobody can make themselves an admin, approve themselves or lift their own ban.
 //   - workouts, joined activities and live positions: only the member they belong to writes them.
+//   - habits, weigh-ins and badges: only their member; the buddy they chose sees today's shared count.
 //   - live messages: a member can only write as themselves.
 //   - the nutrition diary: only its member writes it, and only the advisor they chose reads it.
 //   - meal plans and advisor feedback: the advisor who wrote them, and the client they are for.
 //   - `reports`: only an admin reads them.
+//   - a suspended or banned member can read, but not post, comment or send messages. An SOS still works.
 // Community, challenges and chat only check that someone is signed in. All three use the account id
 // now, so stricter rules are possible (posts and challenges saved earlier have a phone id).
 service cloud.firestore {
@@ -40,6 +42,23 @@ service cloud.firestore {
         .get(['privacy', 'sharesProgressWithExperts'], true);
     }
 
+    // True while an admin's suspension or ban (Feature 15) is running. The same check as
+    // `FirebaseAdminService.isSanctioned` in the app.
+    function isSanctioned() {
+      let user = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(user) && 'sanction' in get(user).data && isRunning(get(user).data.sanction);
+    }
+
+    function isRunning(sanction) {
+      return sanction.get('isLifted', false) != true
+        && (!('endsAt' in sanction) || sanction.endsAt > request.time);
+    }
+
+    // The fields this update changes.
+    function changedFields() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
     // Feature 1. Any member can read the list: New Chat searches it by name.
     match /users/{uid} {
       allow read: if signedIn();
@@ -47,8 +66,9 @@ service cloud.firestore {
         && (request.resource.data.role == 'member' && !('verification' in request.resource.data)
           || request.resource.data.role in ['coach', 'advisor'] && request.resource.data.verification == 'pending');
       allow update: if isAdmin()
-        || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'verification']));
-      allow delete: if isOwner(uid) || isAdmin();
+        || (isOwner(uid) && !changedFields().hasAny(['role', 'verification', 'sanction', 'warnings']));
+      // Not while banned: deleting the document and making it again would remove the ban.
+      allow delete: if isAdmin() || (isOwner(uid) && !isSanctioned());
     }
 
     // What belongs to one member.
@@ -57,7 +77,13 @@ service cloud.firestore {
 
       match /{collection}/{document=**} {
         allow read, write: if isOwner(memberID)
-          || (signedIn() && !(collection in ['workouts', 'joinedActivities', 'nutrition', 'nutritionEntries']));
+          || (signedIn() && !(collection in ['workouts', 'joinedActivities', 'nutrition', 'nutritionEntries',
+            'wellnessDays', 'habits', 'weights', 'buddy', 'buddyShare', 'achievements']));
+      }
+
+      // Habits. Only the accountability buddy the member chose sees today's shared progress.
+      match /buddyShare/{document} {
+        allow read: if signedIn() && resource.data.buddyID == request.auth.uid;
       }
 
       // Feature 7. The advisor the member chose can read the diary, unless Privacy says no.
@@ -105,7 +131,7 @@ service cloud.firestore {
       allow read, create: if signedIn();
       // Joining and leaving change the number of people by one, and never past the capacity.
       allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount'])
+        && changedFields().hasOnly(['participantCount'])
         && request.resource.data.participantCount - resource.data.participantCount in [1, -1]
         && request.resource.data.participantCount >= 0
         && request.resource.data.participantCount <= resource.data.capacity;
@@ -117,11 +143,16 @@ service cloud.firestore {
 
       match /liveMessages/{messageID} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.authorID == request.auth.uid;
+        // An SOS is never blocked, because someone may be hurt.
+        function canSend() {
+          return request.resource.data.kind == 'sos' || !isSanctioned();
+        }
+        allow create: if signedIn() && request.resource.data.authorID == request.auth.uid && canSend();
         // Sending a failed message again writes the same document.
         allow update: if signedIn()
           && resource.data.authorID == request.auth.uid
-          && request.resource.data.authorID == request.auth.uid;
+          && request.resource.data.authorID == request.auth.uid
+          && canSend();
       }
     }
 
@@ -131,10 +162,31 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
-    // Features 11 and 12, and the connection check.
-    match /communityPosts/{document=**} { allow read, write: if signedIn(); }
+    // Feature 11. Comments are saved inside the post. A banned member can still like a post.
+    match /communityPosts/{postID} {
+      allow read, delete: if signedIn();
+      allow create: if signedIn() && !isSanctioned();
+      allow update: if signedIn() && (changedFields().hasOnly(['likeCount']) || !isSanctioned());
+    }
     match /communityGroups/{document=**} { allow read, write: if signedIn(); }
-    match /chats/{document=**} { allow read, write: if signedIn(); }
+
+    // Feature 12. A banned member can still open a chat, vote, and leave.
+    match /chats/{chatID} {
+      allow read, delete: if signedIn();
+      allow create: if signedIn() && !isSanctioned();
+      allow update: if signedIn()
+        && (!changedFields().hasAny(['title', 'pinned', 'lastText']) || !isSanctioned());
+
+      match /messages/{messageID} {
+        allow read, delete: if signedIn();
+        allow create: if signedIn() && !isSanctioned();
+        allow update: if signedIn() && (changedFields().hasOnly(['votes', 'isRemoved']) || !isSanctioned());
+      }
+
+      match /presence/{memberID} { allow read, write: if signedIn(); }
+    }
+
+    // The connection check.
     match /_health/{document=**} { allow read, write: if signedIn(); }
   }
 }

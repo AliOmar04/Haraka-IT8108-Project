@@ -33,6 +33,8 @@ enum AppSymbol: String, CaseIterable, Sendable {
     // MARK: Actions (icon-only; always give the control a VoiceOver label)
 
     case add = "plus"
+    /// The − of a stepper.
+    case less = "minus"
     case delete = "trash"
     case addUser = "person.badge.plus"
     /// Close / Cancel a sheet. Not used yet: Quick Log keeps the "Cancel" word until the

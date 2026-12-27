@@ -51,6 +51,7 @@ struct MemberTabView: View {
         .sheet(isPresented: $router.isQuickLogPresented) {
             QuickLogSheet()
         }
+        .tracksProgress()
         .environment(router)
     }
 
@@ -84,7 +85,7 @@ final class MemberTabRouter {
 }
 
 /// Orange Liquid Glass circle with a white `+`, floating above the tab bar (Member only).
-/// It sits in the same `GlassEffectContainer` as the tab bar (see `HarakaBottomBar`).
+/// `HarakaTabScaffold` floats it above the trailing end of the system tab bar.
 private struct QuickLogButton: View {
     let action: () -> Void
 
@@ -120,6 +121,8 @@ private struct QuickLogButton: View {
         .environment(HarakaAIStore())
         .environment(CommunityStore())
         .environment(ChatStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
         .environment(ExpertStore())
         .environment(NutritionStore())
         .environment(MemberAdvisorStore())
@@ -135,6 +138,8 @@ private struct QuickLogButton: View {
         .environment(HarakaAIStore())
         .environment(CommunityStore())
         .environment(ChatStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
         .environment(ExpertStore())
         .environment(NutritionStore())
         .environment(MemberAdvisorStore())

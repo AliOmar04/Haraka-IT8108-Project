@@ -471,7 +471,9 @@ struct LiveChatSheet: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     if didFailToSend {
-                        Text("Message not sent. Check your internet connection and try again.")
+                        Text(session.isSuspended
+                            ? "Your account is suspended, so you can't send messages."
+                            : "Message not sent. Check your internet connection and try again.")
                             .font(.haraka.caption)
                             .foregroundStyle(.alert)
                             .accessibilityIdentifier("live.chat.failed")

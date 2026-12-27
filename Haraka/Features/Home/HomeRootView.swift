@@ -9,6 +9,7 @@ import SwiftUI
 struct HomeRootView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(HabitStore.self) private var habitStore
     @Environment(AppState.self) private var appState
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
 
@@ -133,7 +134,9 @@ struct HomeRootView: View {
         let day = today
         return HStack(spacing: Spacing.tileGap) {
             StatTile(symbol: .outdoorRun, tint: Pillar.move.strong, label: "Steps", value: HomeFormat.count(day.steps))
-            StatTile(symbol: .move, tint: Pillar.move.strong, label: "kcal burned", value: HomeFormat.count(day.caloriesBurned))
+            // "kcal" with the flame, as on the workout screens: "kcal burned" wrapped to two lines on
+            // narrower phones (iPhone 18 Pro) and threw the row out of line.
+            StatTile(symbol: .move, tint: Pillar.move.strong, label: "kcal", value: HomeFormat.count(day.caloriesBurned))
             StatTile(
                 symbol: .water,
                 tint: Pillar.mind.strong,
@@ -180,20 +183,26 @@ struct HomeRootView: View {
 
     // MARK: Habits and Haraka AI
 
-    @ViewBuilder
     private var habitsCard: some View {
-        if let habits = store.context.habits {
-            NavigationLink(value: HomeDestination.habits) {
+        NavigationLink(value: HomeDestination.habits) {
+            if let habits = habitStore.summary {
                 IconRowCard(
                     symbol: .habits,
                     tint: .reward,
                     title: Text("Today's habits · \(habits.done) of \(habits.total) done"),
                     subtitle: habitsSubtitle(habits)
                 )
+            } else {
+                IconRowCard(
+                    symbol: .habits,
+                    tint: .reward,
+                    title: Text("Habits & goals"),
+                    subtitle: Text("Set a daily goal and build a streak")
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home.habits")
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.habits")
     }
 
     private func habitsSubtitle(_ habits: HabitSummary) -> Text {
@@ -225,6 +234,7 @@ struct HomeRootView: View {
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
     .environment(HarakaAIStore())
+    .environment(HabitStore())
     .environment(WorkoutStore())
 }
 
@@ -235,6 +245,7 @@ struct HomeRootView: View {
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
     .environment(HarakaAIStore())
+    .environment(HabitStore())
     .environment(WorkoutStore())
     .preferredColorScheme(.dark)
 }
@@ -246,6 +257,7 @@ struct HomeRootView: View {
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
     .environment(HarakaAIStore())
+    .environment(HabitStore())
     .environment(WorkoutStore())
     .environment(\.horizontalSizeClass, .regular)
 }

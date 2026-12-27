@@ -40,6 +40,8 @@ struct QuickLogEntry: Identifiable, Hashable, Sendable {
         case water(glasses: Int)
         case sleep(minutes: Int)
         case mood(Mood)
+        /// Minutes of breathing or meditation, from the Mindful goal (Screen 6.1).
+        case mindful(minutes: Int)
         case steps(Int)
         /// A food eaten, e.g. "Laban · 1 cup".
         case food(name: String, calories: Int, proteinGrams: Int)
@@ -55,7 +57,7 @@ struct QuickLogEntry: Identifiable, Hashable, Sendable {
         switch kind {
         case .water, .food: .eat
         case .sleep: .rest
-        case .mood: .mind
+        case .mood, .mindful: .mind
         case .steps, .walk: .move
         }
     }
@@ -71,6 +73,8 @@ struct QuickLogEntry: Identifiable, Hashable, Sendable {
             day.sleepMinutes = max(minutes, 0)
         case .mood(let mood):
             day.mood = mood
+        case .mindful(let minutes):
+            day.mindfulMinutes = max(day.mindfulMinutes + minutes, 0)
         case .steps(let steps):
             day.steps = max(day.steps + steps, 0)
         case .food(_, let calories, let protein):

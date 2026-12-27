@@ -28,7 +28,7 @@ struct GymHoursView: View {
                 } header: {
                     Text(verbatim: gym.name)
                 } footer: {
-                    Text("Coaches at this gym can only be booked while it is open. Their own working hours apply as well.")
+                    Text("Coaches can only be booked while the gym is open.")
                 }
             }
         }

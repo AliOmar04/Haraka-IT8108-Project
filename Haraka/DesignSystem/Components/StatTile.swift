@@ -35,6 +35,10 @@ struct StatTile: View {
             .font(.haraka.subheadline)
             .lineLimit(2)
 
+            // Keeps the values of a row on one line even when one label wraps to two lines
+            // (narrow phones, larger text sizes). Takes no space when the labels match.
+            Spacer(minLength: 0)
+
             Text(value)
                 .font(.haraka.statValue)
                 .foregroundStyle(.textPrimary)
