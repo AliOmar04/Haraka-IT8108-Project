@@ -168,7 +168,7 @@ struct ReviewReportView: View {
     /// Remove is the big action on its own row. Warn, Suspend and Dismiss sit together in one row of
     /// equal buttons. The one chosen shows what happened to it in the button itself; the others fade.
     private func actions(for report: ModerationReport) -> some View {
-        VStack(spacing: Spacing.small) {
+        VStack(spacing: Spacing.cardGap) {
             Button {
                 isConfirmingRemoval = true
             } label: {
@@ -188,7 +188,8 @@ struct ReviewReportView: View {
             .opacity(fades(.removeContent))
             .accessibilityIdentifier("report.remove")
 
-            HStack(spacing: Spacing.small) {
+            // A clear gap between the three, so each is easy to hit with a finger.
+            HStack(spacing: Spacing.cardGap) {
                 SecondaryButton("Warn", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
                     isConfirmingWarning = true
                 }
@@ -224,6 +225,9 @@ struct ReviewReportView: View {
                 .opacity(fades(.dismiss))
                 .accessibilityIdentifier("report.dismiss")
             }
+            // Three buttons share one row: keep each label on one line instead of wrapping.
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
         .harakaAnimation(Motion.celebrate, value: resolved)
         .allowsHitTesting(resolved == nil)
