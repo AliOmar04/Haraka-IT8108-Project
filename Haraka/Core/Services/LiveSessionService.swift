@@ -21,8 +21,14 @@ protocol LiveSessionService {
     /// Takes the member off everyone's map (they paused or ended).
     func stopSharing(in activity: GroupActivity) async throws
 
-    /// Sends a chat message or an SOS to the group.
+    /// Sends a chat message or an SOS to the group. A chat message from a suspended or banned
+    /// member throws `LiveSessionError.suspended`. An SOS is always allowed.
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws
+}
+
+enum LiveSessionError: Error {
+    /// An admin suspended or banned the member (Feature 15).
+    case suspended
 }
 
 /// What the phone says about where the member is.
