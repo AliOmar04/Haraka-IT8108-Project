@@ -133,7 +133,9 @@ struct HomeRootView: View {
         let day = today
         return HStack(spacing: Spacing.tileGap) {
             StatTile(symbol: .outdoorRun, tint: Pillar.move.strong, label: "Steps", value: HomeFormat.count(day.steps))
-            StatTile(symbol: .move, tint: Pillar.move.strong, label: "kcal burned", value: HomeFormat.count(day.caloriesBurned))
+            // "kcal" with the flame, as on the workout screens: "kcal burned" wrapped to two lines on
+            // narrower phones (iPhone 18 Pro) and threw the row out of line.
+            StatTile(symbol: .move, tint: Pillar.move.strong, label: "kcal", value: HomeFormat.count(day.caloriesBurned))
             StatTile(
                 symbol: .water,
                 tint: Pillar.mind.strong,

@@ -40,7 +40,7 @@ struct ExpertAvailabilityCard: View {
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text("Choose a day, then set when you work. Members can only book you inside these hours.")
+                Text("Members can only book you inside these hours.")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
 
@@ -81,7 +81,7 @@ struct ExpertAvailabilityCard: View {
                     let gymHours = gym.openingHours[weekday]
                     Label {
                         if let gymHours {
-                            Text("\(gym.name) is open \(hourLabel(gymHours.open)) – \(hourLabel(gymHours.close)). You can only be booked while the gym is open.")
+                            Text("\(gym.name) is open \(hourLabel(gymHours.open)) – \(hourLabel(gymHours.close)).")
                         } else {
                             Text("\(gym.name) is closed on \(symbols[weekday - 1]), so you can't be booked.")
                         }
@@ -131,9 +131,6 @@ struct ExpertAvailabilityCard: View {
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text("Members can book the hours that are on. Tap an hour to turn it off or on every day. An hour with a session is marked Booked and opens again if the session is cancelled.")
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
                 hourGrid { hour in
                     let isBooked = booked.contains(hour)
                     let isOn = open.contains(hour) && !isBooked
@@ -173,9 +170,6 @@ struct ExpertAvailabilityCard: View {
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text("Make one time on one date unavailable, for example for an appointment. Your usual hours stay the same.")
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
 
                 ScrollView(.horizontal) {
                     HStack(spacing: Spacing.small) {
