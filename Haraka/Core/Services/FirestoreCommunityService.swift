@@ -73,7 +73,8 @@ final class FirestoreCommunityService: CommunityService {
         try await withDeadline(timeout) { [self] in
             var all = try await fetchPosts()
             if SampleCommunity.needsSamplePosts(existing: all, now: now()) {
-                try await seedSamplePosts()
+                // The rules refuse this for a banned member, who can still read the other posts.
+                try? await seedSamplePosts()
                 all = try await fetchPosts()
             }
             let liked = try await ids(in: memberCollection("likedPosts"))

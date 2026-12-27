@@ -362,6 +362,21 @@ struct LiveSessionStoreTests {
         #expect(store.isOffline)
     }
 
+    @Test func aSuspendedMemberCannotChatButCanSendAnSOS() async {
+        let service = MockLiveSessionService(startedAt: start, isSuspended: true)
+        let store = LiveSessionStore(
+            activity: SampleGroupActivities.activities(around: start)[0], memberName: "Naser",
+            service: service, positionSource: NoPositions()
+        )
+        #expect(await store.send("Hi") == false)
+        #expect(store.isSuspended)
+        #expect(!store.isOffline, "The connection is fine, so the screen must not blame it")
+
+        await store.sendSOS()
+        #expect(store.sosResult == .sentWithoutLocation)
+        #expect(service.currentMessages().last?.kind == .sos)
+    }
+
     @Test func sendingAFailedMessageAgainKeepsItsID() async {
         let service = FlakyLiveSessionService()
         let store = LiveSessionStore(

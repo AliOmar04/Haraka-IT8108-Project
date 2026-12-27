@@ -48,6 +48,8 @@ final class LiveSessionStore: Identifiable {
     private(set) var sosResult: SOSResult?
     /// Set when sharing with the group fails (e.g. no internet), so the screen can say so.
     private(set) var isOffline = false
+    /// The last chat message was refused because the member is suspended or banned.
+    private(set) var isSuspended = false
     /// The member refused location access, so the group can't see them and no distance is counted.
     private(set) var isLocationOff = false
 
@@ -294,8 +296,14 @@ final class LiveSessionStore: Identifiable {
             try await service.send(message, in: activity)
             unsentMessage = nil
             isOffline = false
+            isSuspended = false
             return true
+        } catch LiveSessionError.suspended {
+            // The group was reached, so this isn't a connection problem.
+            isSuspended = true
+            return false
         } catch {
+            isSuspended = false
             unsentMessage = message
             isOffline = true
             return false
