@@ -80,6 +80,22 @@ struct ProfileFactsCard: View {
     }
 }
 
+/// Signs out and goes back to the sign-in screen. On every role's Profile.
+/// (Kept the old accessibility identifier so the UI tests that switch role still work.)
+struct SwitchRoleButton: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        SecondaryButton("Sign out", symbol: .signOut) {
+            Task {
+                try? await appState.signOut()
+            }
+        }
+        .frame(maxWidth: Size.controlMaxWidth)
+        .accessibilityIdentifier("devLauncher.switchRole")
+    }
+}
+
 /// Every role's Profile screen: the content, then Account settings and Sign out. All of it sits
 /// in one scroll view, so nothing stays fixed while the rest moves.
 struct ProfileScaffold<Content: View>: View {
