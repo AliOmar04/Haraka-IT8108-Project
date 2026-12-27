@@ -389,5 +389,6 @@ enum QuickLogDestination: Hashable, Identifiable {
             QuickLogSheet()
         }
         .environment(WellnessStore())
+        .environment(HarakaAIStore())
         .environment(WorkoutStore())
 }

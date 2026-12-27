@@ -29,6 +29,8 @@ struct CoachContext: Sendable {
     /// The member's first name, for the greeting.
     var firstName: String?
     var feelsLikeCelsius: Double?
+    /// What the member lets Haraka AI use, and how it speaks (Screen 2.3).
+    var settings = AISettings()
 
     var scores: PillarScores { WellnessMath.scores(for: day, targets: targets) }
 }
@@ -102,15 +104,23 @@ enum HarakaAICoach {
         let day = context.day
         let targets = context.targets
         let scores = context.scores
+        let topic = Self.topic(for: question)
 
-        switch topic(for: question) {
+        // Data the member switched off isn't used, not even on the phone.
+        if let source = Self.source(for: topic), !context.settings.allows(source) {
+            return "You've turned off \(String(localized: source.title).lowercased()) for Haraka AI, "
+                + "so I can't use it. You can turn it back on in AI Coach Settings."
+        }
+
+        switch topic {
         case .safety:
             return "I'm not a doctor, so please stop the activity and rest. If the pain is strong, "
                 + "you feel faint or it's hard to breathe, call 999 or see a doctor straight away."
 
         case .greeting:
             let name = context.firstName.map { " \($0)" } ?? ""
-            return "Hi\(name)! I'm Haraka AI. Your Wellness Score today is \(scores.overall). "
+            let score = sharesWholeScore(context) ? "Your Wellness Score today is \(scores.overall). " : ""
+            return "Hi\(name)! I'm Haraka AI. \(score)"
                 + "Ask me about your steps, water, meals, sleep or mood."
 
         case .help:
@@ -118,6 +128,10 @@ enum HarakaAICoach {
                 + "sleep, mood and training in the heat. Try \"How is my score today?\""
 
         case .score:
+            guard sharesWholeScore(context) else {
+                return "Your Wellness Score uses your activity, meals, sleep and mood, and some of them are "
+                    + "turned off for Haraka AI. You can still see your score on Home."
+            }
             let weakest = scores.weakest
             let tip = String(localized: WellnessMath.tip(for: day, targets: targets).message)
             return "Your Wellness Score today is \(scores.overall): Move \(scores.move), Eat \(scores.eat), "
@@ -215,13 +229,19 @@ enum HarakaAICoach {
 
     /// Short questions shown as chips above the message bar, starting with the weakest pillar.
     static func suggestions(for context: CoachContext) -> [String] {
-        let first: String = switch context.scores.weakest {
+        let allowed = Pillar.allCases.filter { context.settings.allows(source(for: $0)) }
+        let weakest = allowed.min { context.scores[$0] < context.scores[$1] }
+        let first: String = switch weakest {
+        case nil: "What can you help me with?"
         case .move: "How can I reach my steps?"
         case .eat: "What should I eat today?"
         case .rest: "How can I sleep better?"
         case .mind: "Help me feel calmer"
         }
-        return [first, "How is my score today?", "How much water is left?"]
+        var questions = [first]
+        if sharesWholeScore(context) { questions.append("How is my score today?") }
+        if context.settings.allows(.meals) { questions.append("How much water is left?") }
+        return questions
     }
 
     // MARK: Model facts
@@ -232,19 +252,69 @@ enum HarakaAICoach {
         let day = context.day
         let targets = context.targets
         let scores = context.scores
-        var lines = [
-            "Wellness Score \(scores.overall) of 100 (Move \(scores.move), Eat \(scores.eat), Rest \(scores.rest), Mind \(scores.mind)).",
-            "Steps \(day.steps) of \(targets.steps). Active minutes \(day.activeMinutes) of \(targets.activeMinutes).",
-            "Calories eaten \(day.caloriesEaten) of \(targets.calories). Protein \(day.proteinGrams) of \(targets.proteinGrams) g.",
-            "Water \(day.waterGlasses) of \(targets.waterGlasses) glasses.",
-            "Sleep \(day.sleepMinutes) of \(targets.sleepMinutes) minutes.",
-            "Mindful minutes \(day.mindfulMinutes) of \(targets.mindfulMinutes).",
-            "Mood: \(day.mood.map { String(localized: $0.title) } ?? "not checked in").",
-        ]
-        if let feelsLike = context.feelsLikeCelsius {
+        let settings = context.settings
+        var lines: [String] = []
+
+        if sharesWholeScore(context) {
+            lines.append("Wellness Score \(scores.overall) of 100 (Move \(scores.move), Eat \(scores.eat), "
+                + "Rest \(scores.rest), Mind \(scores.mind)).")
+        }
+        if settings.allows(.activity) {
+            lines.append("Steps \(progress(day.steps, targets.steps)). "
+                + "Active minutes \(progress(day.activeMinutes, targets.activeMinutes)).")
+        }
+        if settings.allows(.meals) {
+            lines.append("Calories eaten \(progress(day.caloriesEaten, targets.calories)). "
+                + "Grams of protein \(progress(day.proteinGrams, targets.proteinGrams)).")
+            lines.append("Water \(progress(day.waterGlasses, targets.waterGlasses)) (glasses).")
+        }
+        if settings.allows(.sleepAndMood) {
+            lines.append("Sleep \(day.sleepMinutes) of \(targets.sleepMinutes) minutes last night "
+                + "(\(hoursAndMinutes(day.sleepMinutes)) of \(hoursAndMinutes(targets.sleepMinutes))).")
+            lines.append("Mindful minutes \(progress(day.mindfulMinutes, targets.mindfulMinutes)).")
+            lines.append("Mood: \(day.mood.map { String(localized: $0.title) } ?? "not checked in").")
+        }
+        if settings.allows(.weather), let feelsLike = context.feelsLikeCelsius {
             lines.append("Feels like \(Int(feelsLike.rounded())) °C outside.")
         }
+
+        let blocked = AIDataSource.allCases.filter { !settings.allows($0) }
+        if !blocked.isEmpty {
+            let names = blocked.map { String(localized: $0.title).lowercased() }.joined(separator: ", ")
+            lines.append("Not shared by the member: \(names). If they ask about it, say it is turned off in AI Coach Settings.")
+        }
         return lines.joined(separator: "\n")
+    }
+
+    /// "3 of 8, 5 left". What is left is written out, because small models mix up what is done and the goal.
+    private static func progress(_ done: Int, _ goal: Int) -> String {
+        done >= goal ? "\(done) of \(goal), goal reached" : "\(done) of \(goal), \(goal - done) left"
+    }
+
+    // MARK: Privacy (Screen 2.3)
+
+    /// The data a topic needs, or nil when it needs none (or handles it itself, like the score).
+    static func source(for topic: CoachTopic) -> AIDataSource? {
+        switch topic {
+        case .move: .activity
+        case .water, .eat: .meals
+        case .rest, .mind: .sleepAndMood
+        case .heat: .weather
+        case .safety, .greeting, .score, .help: nil
+        }
+    }
+
+    static func source(for pillar: Pillar) -> AIDataSource {
+        switch pillar {
+        case .move: .activity
+        case .eat: .meals
+        case .rest, .mind: .sleepAndMood
+        }
+    }
+
+    /// The Wellness Score mixes activity, meals, sleep and mood, so it is only used when all of them are allowed.
+    static func sharesWholeScore(_ context: CoachContext) -> Bool {
+        Pillar.allCases.allSatisfy { context.settings.allows(source(for: $0)) }
     }
 
     // MARK: Helpers
@@ -267,6 +337,6 @@ enum HarakaAICoach {
     }
 
     private static func isHot(_ context: CoachContext) -> Bool {
-        (context.feelsLikeCelsius ?? 0) >= WellnessMath.heatWarningCelsius
+        context.settings.allows(.weather) && (context.feelsLikeCelsius ?? 0) >= WellnessMath.heatWarningCelsius
     }
 }

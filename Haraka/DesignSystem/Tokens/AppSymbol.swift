@@ -138,8 +138,6 @@ enum AppSymbol: String, CaseIterable, Sendable {
 
     case showPassword = "eye"
     case hidePassword = "eye.slash"
-    /// Sign in with Apple.
-    case apple = "apple.logo"
     /// A form error, e.g. under an email field.
     case warning = "exclamationmark.triangle"
 

@@ -70,8 +70,6 @@ struct HealthProfile: Hashable, Sendable, Codable {
     var heightCm: Int?
     var weightKg: Double?
     var activityLevel: MemberActivityLevel = .low
-    /// The member's choice to import steps, workouts and sleep from Apple Health.
-    var connectsAppleHealth = false
     var ramadanMode = false
     var accessibilityNeed: AccessibilityNeed = .none
 }

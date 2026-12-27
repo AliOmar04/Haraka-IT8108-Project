@@ -90,6 +90,7 @@ struct HomeRootView: View {
                 stats
             } trailing: {
                 todayCard
+                AIPlanTodayCard()
                 habitsCard
                 askAICard
             }
@@ -232,6 +233,7 @@ struct HomeRootView: View {
     }
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
 }
@@ -242,6 +244,7 @@ struct HomeRootView: View {
     }
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
     .preferredColorScheme(.dark)
@@ -253,6 +256,7 @@ struct HomeRootView: View {
     }
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
     .environment(\.horizontalSizeClass, .regular)

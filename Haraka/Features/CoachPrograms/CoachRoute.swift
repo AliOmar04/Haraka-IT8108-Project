@@ -36,7 +36,7 @@ enum CoachRoute: Hashable {
         case .enrolledClients(let programID):
             EnrolledClientsView(programID: programID)
         case .aiPlan(let clientName):
-            PlaceholderScreen(title: "\(clientName)", screen: "2.2 AI Weekly Plan", feature: "F2", owner: "Naser")
+            ClientAIPlanView(clientName: clientName)
         case .chat(let target):
             ChatRoomView(target: target)
         }

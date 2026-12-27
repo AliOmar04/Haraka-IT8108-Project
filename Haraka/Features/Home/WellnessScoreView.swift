@@ -316,6 +316,7 @@ private struct ScoreExplanationSheet: View {
         WellnessScoreView()
     }
     .environment(WellnessStore.preview())
+    .environment(HarakaAIStore())
     .environment(WorkoutStore())
 }
 
@@ -324,6 +325,7 @@ private struct ScoreExplanationSheet: View {
         WellnessScoreView()
     }
     .environment(WellnessStore.preview())
+    .environment(HarakaAIStore())
     .environment(WorkoutStore())
     .preferredColorScheme(.dark)
 }

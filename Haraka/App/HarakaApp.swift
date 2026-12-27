@@ -39,11 +39,16 @@ import SwiftUI
     /// Clients, meal plans and feedback (Feature 8), shared by the advisor's tabs.
     @State private var advisorHubStore: AdvisorHubStore
 
+    /// Haraka AI's chat, weekly plan and settings (Feature 2), shared by Home, Train and its own screens.
+    @State private var aiStore = HarakaAIStore()
+
     /// Make a new, empty feed and challenge list (at launch, and after someone signs out).
     private let makeCommunityStore: () -> CommunityStore
     private let makeChallengeStore: () -> ChallengeStore
     /// Account settings read and save the signed-in account (Firebase), or the sample member in sample-data runs.
     private let makeAccountSettingsStore: () -> AccountSettingsStore
+    /// Daily wellness data: Firestore for real accounts, the sample month in sample-data runs.
+    private let makeWellnessStore: () -> WellnessStore
     /// Habits and badges belong to the signed-in account (Firebase), or the sample member in sample-data runs.
     private let makeHabitStore: () -> HabitStore
     private let makeAchievementStore: () -> AchievementStore
@@ -67,6 +72,7 @@ import SwiftUI
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
+            makeWellnessStore = { WellnessStore() }
             makeHabitStore = { HabitStore() }
             makeAchievementStore = { AchievementStore() }
             // The failure cases can be shown without a real phone: `-locationOff` acts as if location
@@ -116,6 +122,13 @@ import SwiftUI
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
             }
+            // Quick Log entries and the Wellness Score belong to the signed-in account.
+            makeWellnessStore = { WellnessStore(service: FirestoreWellnessService(memberID: accountID)) }
+            // Haraka AI: Gemini, the on-device model or the offline coach, saved on this phone.
+            let ai = HarakaAI()
+            _aiStore = State(initialValue: HarakaAIStore(
+                service: ai, engine: ai.engine, storage: DefaultsSnapshotService(), reminder: LocalCheckInReminder()
+            ))
             // Habits, weigh-ins, the buddy and badges belong to the signed-in account.
             makeHabitStore = {
                 HabitStore(service: FirestoreHabitService(memberID: accountID), reminders: LocalHabitReminders())
@@ -132,6 +145,7 @@ import SwiftUI
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
+        _wellnessStore = State(initialValue: makeWellnessStore())
         _habitStore = State(initialValue: makeHabitStore())
         _achievementStore = State(initialValue: makeAchievementStore())
         _nutritionStore = State(initialValue: NutritionStore(service: nutritionService))
@@ -149,7 +163,8 @@ import SwiftUI
         // New stores instead of a reset: their sample services keep what was saved, too.
         communityStore = makeCommunityStore()
         challengeStore = makeChallengeStore()
-        wellnessStore = WellnessStore()
+        wellnessStore = makeWellnessStore()
+        aiStore.close()
         Task { [habitStore] in await habitStore.cancelReminders() }
         habitStore = makeHabitStore()
         achievementStore = makeAchievementStore()
@@ -175,13 +190,18 @@ import SwiftUI
                 .environment(accountSettingsStore)
                 .environment(notificationStore)
                 .environment(wellnessStore)
+                .environment(aiStore)
                 .environment(habitStore)
                 .environment(achievementStore)
                 .environment(nutritionStore)
                 .environment(memberAdvisorStore)
                 .environment(advisorHubStore)
                 .onChange(of: appState.currentUser?.id) { _, id in
-                    if id == nil { clearPersonalData() }
+                    if let id { aiStore.open(memberID: id) } else { clearPersonalData() }
+                }
+                // Accepting an AI plan changes the nutrition targets of the Wellness Score.
+                .onChange(of: aiStore.targets) { _, targets in
+                    wellnessStore.use(targets)
                 }
         }
     }

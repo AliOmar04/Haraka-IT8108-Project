@@ -30,12 +30,14 @@ struct ForYouSection: View {
         if sizeClass == .regular {
             AdaptiveColumns {
                 programCard
+                AIPlanTodayCard()
             } trailing: {
                 links
             }
             quickStart
         } else {
             programCard
+            AIPlanTodayCard()
             quickStart
             links
         }

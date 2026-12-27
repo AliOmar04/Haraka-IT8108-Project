@@ -36,8 +36,10 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Height of the home-indicator area at the bottom of the screen (0 on devices without one).
     @State private var bottomSafeArea: CGFloat = 0
-    /// A pushed screen can hide the bar while it shows (see `hidesFloatingTabBar()`), e.g. a chat.
-    @State private var isBarHidden = false
+    /// The screens showing now that hide the bar (see `hidesFloatingTabBar()`), e.g. a chat.
+    @State private var screensHidingBar: Set<UUID> = []
+
+    private var isBarHidden: Bool { !screensHidingBar.isEmpty }
 
     private var hasTrailing: Bool { Trailing.self != EmptyView.self }
 
@@ -73,7 +75,7 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
         }
         .tint(Color.selectedItem)
         .environment(\.floatingTabBarHeight, trailingClearance)
-        .environment(\.tabBarIsHidden, $isBarHidden)
+        .environment(\.screensHidingTabBar, $screensHidingBar)
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.safeAreaInsets.bottom
         } action: { inset in
@@ -99,7 +101,7 @@ extension EnvironmentValues {
 
     /// Set by a tab scaffold so a pushed screen can hide the floating tab bar (`hidesFloatingTabBar()`).
     /// `nil` outside a tab scaffold.
-    @Entry var tabBarIsHidden: Binding<Bool>? = nil
+    @Entry var screensHidingTabBar: Binding<Set<UUID>>? = nil
 }
 
 extension View {
@@ -117,12 +119,15 @@ extension View {
 }
 
 private struct HidesFloatingTabBarModifier: ViewModifier {
-    @Environment(\.tabBarIsHidden) private var isHidden
+    @Environment(\.screensHidingTabBar) private var screensHidingTabBar
+    /// Each screen adds and removes only itself. When one of these screens opens another (the AI chat
+    /// opens the week plan), the first one disappears last, and must not bring the bar back.
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onAppear { isHidden?.wrappedValue = true }
-            .onDisappear { isHidden?.wrappedValue = false }
+            .onAppear { _ = screensHidingTabBar?.wrappedValue.insert(id) }
+            .onDisappear { _ = screensHidingTabBar?.wrappedValue.remove(id) }
     }
 }
 

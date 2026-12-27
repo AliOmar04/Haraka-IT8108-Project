@@ -3,7 +3,7 @@ import SwiftUI
 /// Screen 1.3 Goals & Health Profile · Feature F1 · Owner: Naser. Members only, after Create Account.
 ///
 /// Collects what Haraka needs to personalise the app: goals (multi-select chips), age, height and
-/// weight, activity level, and preferences grouped in one card (Apple Health, Ramadan Mode,
+/// weight, activity level, and preferences grouped in one card (Ramadan Mode,
 /// accessibility). Everything is optional: "Skip for now" goes straight to Home.
 struct HealthProfileView: View {
     @Environment(AppState.self) private var appState
@@ -147,14 +147,6 @@ struct HealthProfileView: View {
 
     private var preferences: some View {
         VStack(spacing: 0) {
-            Toggle(isOn: $profile.connectsAppleHealth) {
-                preferenceLabel("Connect Apple Health", "Import steps, workouts & sleep", symbol: .mind, pillar: .mind)
-            }
-            .padding(Spacing.cardGap)
-            .accessibilityIdentifier("health.appleHealth")
-
-            Divider().padding(.leading, Spacing.cardGap)
-
             Toggle(isOn: $profile.ramadanMode) {
                 preferenceLabel("Ramadan Mode", "Adjust meals & workouts while fasting", symbol: .rest, pillar: .rest)
             }
