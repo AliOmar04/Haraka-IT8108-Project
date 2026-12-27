@@ -67,6 +67,8 @@ final class MockLiveSessionService: LiveSessionService {
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws {
         if isOffline { throw DeadlineError() }
         if isSuspended, message.kind == .chat { throw LiveSessionError.suspended }
+        // The same id replaces the message, as in the database.
+        sent.removeAll { $0.id == message.id }
         sent.append(message)
     }
 

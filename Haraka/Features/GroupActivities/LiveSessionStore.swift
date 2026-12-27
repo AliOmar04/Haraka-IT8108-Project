@@ -62,6 +62,10 @@ final class LiveSessionStore: Identifiable {
     /// The last message that failed. Sending it again reuses its id, so if the first try reaches
     /// the database late, the group still sees it once.
     private var unsentMessage: LiveMessage?
+    /// The member's SOS, if it went out before the phone knew where they are (the first position
+    /// takes a few seconds). The location is added to it as soon as there is one.
+    private var sosWaitingForLocation: LiveMessage?
+    private var isAddingLocation = false
     /// How often the member's position is written to the database.
     private let shareInterval: TimeInterval = 3
     /// How often the member is shared even when they stand still. It must stay well under
@@ -150,6 +154,7 @@ final class LiveSessionStore: Identifiable {
                     // Not awaited: with no internet a write takes seconds to give up, and the
                     // distance must keep counting meanwhile.
                     Task { await self.shareIfDue() }
+                    Task { await self.addLocationToSOS() }
                 }
             }
             group.addTask { @MainActor [self] in
@@ -176,6 +181,7 @@ final class LiveSessionStore: Identifiable {
     func receive(_ point: GeoPoint) async {
         handle(.position(point))
         await shareIfDue()
+        await addLocationToSOS()
     }
 
     /// Takes in what the phone says about the member's location.
@@ -260,7 +266,7 @@ final class LiveSessionStore: Identifiable {
     func send(_ text: String) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return true }
-        return await deliver(message(text, kind: .chat))
+        return await deliver(message(text, kind: .chat)) != nil
     }
 
     /// Tells the group, including the host, that the member needs help, and where they are if the
@@ -268,28 +274,48 @@ final class LiveSessionStore: Identifiable {
     func sendSOS() async {
         let text = position == nil
             ? String(localized: "\(memberName) needs help. Location unknown.")
-            : String(localized: "\(memberName) needs help")
-        guard await deliver(message(text, kind: .sos, location: position)) else {
+            : sosText
+        guard let sent = await deliver(message(text, kind: .sos, location: position)) else {
             sosResult = .failed
             return
         }
-        if position == nil {
+        guard sent.location != nil else {
             sosResult = .sentWithoutLocation
-        } else if isLocationOff || phase != .live {
-            sosResult = .sentWithLastLocation
-        } else {
-            sosResult = .sentWithLocation
+            sosWaitingForLocation = sent
+            // It may have arrived while the SOS was being sent.
+            await addLocationToSOS()
+            return
         }
+        sosWaitingForLocation = nil
+        sosResult = isLocationOff || phase != .live ? .sentWithLastLocation : .sentWithLocation
+    }
+
+    private var sosText: String { String(localized: "\(memberName) needs help") }
+
+    /// Writes the location into the SOS that went out without one. It keeps the same id, so the
+    /// group sees one SOS. If it fails, the next position tries again.
+    private func addLocationToSOS() async {
+        guard let position, var sos = sosWaitingForLocation, !isAddingLocation else { return }
+        isAddingLocation = true
+        defer { isAddingLocation = false }
+        sos.text = sosText
+        sos.location = position
+        guard (try? await service.send(sos, in: activity)) != nil else { return }
+        sosWaitingForLocation = nil
+        // Only if the alert is still open: it must not come back after the member closed it.
+        if sosResult == .sentWithoutLocation { sosResult = .sentWithLocation }
     }
 
     func dismissSOSResult() {
         sosResult = nil
     }
 
-    /// Sends a message and records whether the group can be reached.
-    private func deliver(_ new: LiveMessage) async -> Bool {
+    /// Sends a message and records whether the group can be reached. Returns what was sent, or
+    /// `nil` if it failed.
+    private func deliver(_ new: LiveMessage) async -> LiveMessage? {
         var message = new
-        if let unsentMessage, unsentMessage.kind == new.kind, unsentMessage.text == new.text {
+        // An SOS is the same SOS even if its text changed because the location is known now.
+        if let unsentMessage, unsentMessage.kind == new.kind, new.kind == .sos || unsentMessage.text == new.text {
             message.id = unsentMessage.id
         }
         do {
@@ -297,16 +323,16 @@ final class LiveSessionStore: Identifiable {
             unsentMessage = nil
             isOffline = false
             isSuspended = false
-            return true
+            return message
         } catch LiveSessionError.suspended {
             // The group was reached, so this isn't a connection problem.
             isSuspended = true
-            return false
+            return nil
         } catch {
             isSuspended = false
             unsentMessage = message
             isOffline = true
-            return false
+            return nil
         }
     }
 

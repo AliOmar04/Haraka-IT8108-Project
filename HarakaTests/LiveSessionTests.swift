@@ -331,6 +331,50 @@ struct LiveSessionStoreTests {
         #expect(sos.text.contains("Location unknown"))
     }
 
+    @Test func theLocationIsAddedToAnSOSSentBeforeThePhoneKnewIt() async throws {
+        let (store, service, _) = makeStore(clock: TestClock(start))
+        await store.sendSOS()
+        #expect(store.sosResult == .sentWithoutLocation)
+        let first = try #require(service.currentMessages().last)
+
+        await store.receive(point(metresNorth: 40))
+
+        #expect(store.sosResult == .sentWithLocation, "The open alert now says so")
+        let sos = service.currentMessages().filter { $0.kind == .sos }
+        #expect(sos.count == 1, "The group must not get two SOS")
+        #expect(sos.first?.id == first.id)
+        #expect(sos.first?.location == store.position)
+        #expect(sos.first?.text.contains("Location unknown") == false)
+    }
+
+    @Test func addingTheLocationLaterDoesNotBringTheAlertBack() async {
+        let (store, service, _) = makeStore(clock: TestClock(start))
+        await store.sendSOS()
+        store.dismissSOSResult()
+
+        await store.receive(point(metresNorth: 40))
+
+        #expect(store.sosResult == nil)
+        #expect(service.currentMessages().last?.location != nil)
+    }
+
+    @Test func tryingAFailedSOSAgainOnceTheLocationIsKnownIsStillOneSOS() async {
+        let service = FlakyLiveSessionService()
+        let store = LiveSessionStore(
+            activity: SampleGroupActivities.activities(around: start)[0], memberName: "Naser",
+            service: service, positionSource: NoPositions()
+        )
+        await store.sendSOS()
+        #expect(store.sosResult == .failed)
+        await store.receive(point(metresNorth: 40))
+        await store.sendSOS()
+
+        #expect(store.sosResult == .sentWithLocation)
+        #expect(service.attempts.count == 2)
+        #expect(Set(service.attempts.map(\.id)).count == 1, "The group must not get two SOS")
+        #expect(service.attempts.last?.location != nil)
+    }
+
     @Test func anSOSAfterLocationWasTurnedOffSendsTheLastPlaceKnown() async {
         let (store, _, _) = makeStore(clock: TestClock(start))
         await store.receive(point(metresNorth: 40))
