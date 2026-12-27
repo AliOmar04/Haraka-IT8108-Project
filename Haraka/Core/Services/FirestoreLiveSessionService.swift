@@ -102,6 +102,10 @@ final class FirestoreLiveSessionService: LiveSessionService {
     }
 
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws {
+        // An SOS isn't checked: a suspended member who is hurt still needs help.
+        if message.kind == .chat, await FirebaseAdminService.isSanctioned(message.authorID) {
+            throw LiveSessionError.suspended
+        }
         var data: [String: Any] = [
             "authorID": message.authorID,
             "authorName": message.authorName,

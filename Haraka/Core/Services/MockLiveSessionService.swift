@@ -12,6 +12,7 @@ final class MockLiveSessionService: LiveSessionService {
     private let startedAt: Date
     private let now: () -> Date
     private let isOffline: Bool
+    private let isSuspended: Bool
     private var me: LiveParticipant?
     private var sent: [LiveMessage] = []
 
@@ -38,9 +39,11 @@ final class MockLiveSessionService: LiveSessionService {
     ///   - startedAt: when the sample session began.
     ///   - now: the current date (injectable for tests).
     ///   - isOffline: every write fails, as with no internet.
-    init(startedAt: Date = .now, isOffline: Bool = false, now: @escaping () -> Date = { .now }) {
+    ///   - isSuspended: the member is suspended, so only an SOS can be sent.
+    init(startedAt: Date = .now, isOffline: Bool = false, isSuspended: Bool = false, now: @escaping () -> Date = { .now }) {
         self.startedAt = startedAt
         self.isOffline = isOffline
+        self.isSuspended = isSuspended
         self.now = now
     }
 
@@ -63,6 +66,9 @@ final class MockLiveSessionService: LiveSessionService {
 
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws {
         if isOffline { throw DeadlineError() }
+        if isSuspended, message.kind == .chat { throw LiveSessionError.suspended }
+        // The same id replaces the message, as in the database.
+        sent.removeAll { $0.id == message.id }
         sent.append(message)
     }
 
