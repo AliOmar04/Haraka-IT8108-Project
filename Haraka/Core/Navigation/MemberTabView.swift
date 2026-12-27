@@ -51,6 +51,7 @@ struct MemberTabView: View {
         .sheet(isPresented: $router.isQuickLogPresented) {
             QuickLogSheet()
         }
+        .tracksProgress()
         .environment(router)
     }
 
@@ -119,6 +120,8 @@ private struct QuickLogButton: View {
         .environment(WellnessStore())
         .environment(CommunityStore())
         .environment(ChatStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
         .environment(ExpertStore())
         .environment(NutritionStore())
         .environment(MemberAdvisorStore())
@@ -133,6 +136,8 @@ private struct QuickLogButton: View {
         .environment(WellnessStore())
         .environment(CommunityStore())
         .environment(ChatStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
         .environment(ExpertStore())
         .environment(NutritionStore())
         .environment(MemberAdvisorStore())

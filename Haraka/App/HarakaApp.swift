@@ -28,6 +28,10 @@ import SwiftUI
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
+    /// Goals, habits and the accountability buddy, shared by Home, Habits and Achievements.
+    @State private var habitStore: HabitStore
+    /// XP, level and badges, shared by Profile, Achievements and the Badge Unlocked celebration.
+    @State private var achievementStore: AchievementStore
     /// The member's nutrition diary (Feature 7), shared by the diary and the Log Meal sheet.
     @State private var nutritionStore: NutritionStore
     /// The member's nutrition advisor and what they sent (Feature 8, member side).
@@ -40,6 +44,9 @@ import SwiftUI
     private let makeChallengeStore: () -> ChallengeStore
     /// Account settings read and save the signed-in account (Firebase), or the sample member in sample-data runs.
     private let makeAccountSettingsStore: () -> AccountSettingsStore
+    /// Habits and badges belong to the signed-in account (Firebase), or the sample member in sample-data runs.
+    private let makeHabitStore: () -> HabitStore
+    private let makeAchievementStore: () -> AchievementStore
     /// Diaries, advisors and meal plans. The services stay for the whole app run: in sample-data runs they
     /// hold the data in memory, so what the member logs is there after switching to the advisor.
     private let nutritionService: any NutritionService
@@ -60,6 +67,8 @@ import SwiftUI
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
+            makeHabitStore = { HabitStore() }
+            makeAchievementStore = { AchievementStore() }
             // The failure cases can be shown without a real phone: `-locationOff` acts as if location
             // was refused, and `-liveSessionOffline` as if the group can't be reached.
             _groupActivityStore = State(initialValue: GroupActivityStore(
@@ -107,6 +116,13 @@ import SwiftUI
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
             }
+            // Habits, weigh-ins, the buddy and badges belong to the signed-in account.
+            makeHabitStore = {
+                HabitStore(service: FirestoreHabitService(memberID: accountID), reminders: LocalHabitReminders())
+            }
+            makeAchievementStore = {
+                AchievementStore(service: FirestoreAchievementService(memberID: accountID))
+            }
             // The diary belongs to the signed-in member. Their advisor reads it from the same place.
             nutritionService = FirestoreNutritionService(memberID: accountID)
             advisorService = FirestoreAdvisorService(userID: accountID, userName: accountName)
@@ -116,6 +132,8 @@ import SwiftUI
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
+        _habitStore = State(initialValue: makeHabitStore())
+        _achievementStore = State(initialValue: makeAchievementStore())
         _nutritionStore = State(initialValue: NutritionStore(service: nutritionService))
         _memberAdvisorStore = State(initialValue: MemberAdvisorStore(service: advisorService))
         _advisorHubStore = State(initialValue: AdvisorHubStore(service: advisorService, nutrition: nutritionService))
@@ -132,6 +150,9 @@ import SwiftUI
         communityStore = makeCommunityStore()
         challengeStore = makeChallengeStore()
         wellnessStore = WellnessStore()
+        Task { [habitStore] in await habitStore.cancelReminders() }
+        habitStore = makeHabitStore()
+        achievementStore = makeAchievementStore()
         accountSettingsStore = makeAccountSettingsStore()
         notificationStore = NotificationStore()
         nutritionStore = NutritionStore(service: nutritionService)
@@ -154,6 +175,8 @@ import SwiftUI
                 .environment(accountSettingsStore)
                 .environment(notificationStore)
                 .environment(wellnessStore)
+                .environment(habitStore)
+                .environment(achievementStore)
                 .environment(nutritionStore)
                 .environment(memberAdvisorStore)
                 .environment(advisorHubStore)

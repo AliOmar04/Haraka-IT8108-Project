@@ -77,6 +77,12 @@ final class ChatStore {
         return ChatTarget(chat, viewer: memberID)
     }
 
+    /// Sends one message to a person without opening the chat, e.g. a habit nudge (Screen 6.1).
+    func send(_ text: String, to person: ChatPerson) async throws {
+        let chat = try await service.startDirectChat(with: person)
+        try await service.send(.text(text), in: chat.id)
+    }
+
     /// The member left a community group, so they leave its chat too.
     func leaveGroupChat(groupID: String) async {
         await service.leaveMembership(of: ChatTarget.group(id: groupID, name: "").id)

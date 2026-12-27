@@ -264,6 +264,8 @@ struct QuickLogSheet: View {
             Text("Sleep · \(HomeFormat.sleep(minutes))")
         case .mood(let mood):
             Text("Mood · \(Text(mood.title))")
+        case .mindful(let minutes):
+            Text("Mindful · \(minutes) min")
         case .steps(let steps):
             Text("\(HomeFormat.count(steps)) steps")
         }

@@ -69,6 +69,146 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("wellness.range").waitForExistence(timeout: 5), "Home kept Wellness Score pushed")
     }
 
+    // MARK: - Habits, goals and achievements
+
+    /// Water logged on Habits reaches the target, which unlocks the Hydrated badge; it is shared and
+    /// then shown as earned on Achievements.
+    @MainActor
+    func testReachingTheWaterGoalUnlocksABadge() throws {
+        signIn(as: "member")
+        element("home.habits").tap()
+        XCTAssertTrue(element("habits.streak").waitForExistence(timeout: 5))
+
+        let addWater = element("habits.log.water")
+        for glass in 6...8 {
+            XCTAssertTrue(addWater.waitForExistence(timeout: 5))
+            addWater.tap()
+            if glass < 8 {
+                let row = element("habits.row.water")
+                expectation(for: NSPredicate(format: "label CONTAINS %@", "\(glass) of 8"), evaluatedWith: row)
+                waitForExpectations(timeout: 5)
+            }
+        }
+
+        XCTAssertTrue(element("badgeUnlocked.heading").waitForExistence(timeout: 5))
+        XCTAssertEqual(element("badgeUnlocked.badge").label, "Hydrated")
+        element("badgeUnlocked.share").tap()
+        XCTAssertTrue(app.staticTexts["Shared"].waitForExistence(timeout: 5))
+        element("badgeUnlocked.done").tap()
+        XCTAssertTrue(isGone("badgeUnlocked.heading"))
+        XCTAssertTrue(element("habits.done.water").exists)
+
+        element("tab.member.profile").tap()
+        element("profile.achievements").tap()
+        let badge = element("achievements.badge.hydrated")
+        XCTAssertTrue(badge.waitForExistence(timeout: 5))
+        XCTAssertEqual(badge.value as? String, "Earned")
+    }
+
+    @MainActor
+    func testAddingEditingPausingAndDeletingAGoal() throws {
+        signIn(as: "member")
+        element("home.habits").tap()
+        element("habits.add").tap()
+
+        // A second water goal is refused with a reason.
+        element("newGoal.save").tap()
+        XCTAssertTrue(element("newGoal.error").waitForExistence(timeout: 5))
+
+        element("newGoal.type.custom").tap()
+        element("newGoal.name").tap()
+        element("newGoal.name").typeText("Read a book\n")
+        element("newGoal.more").tap()
+        XCTAssertEqual(element("newGoal.target").label, "2 times")
+        element("newGoal.save").tap()
+
+        let row = element("habits.row.custom")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Read a book"))
+        row.tap()
+
+        element("habit.edit").tap()
+        element("newGoal.less").tap()
+        element("newGoal.save").tap()
+        XCTAssertTrue(isGone("newGoal.save"))
+
+        let pause = element("habit.pause")
+        scroll(to: pause)
+        pause.tap()
+        XCTAssertTrue(app.buttons["Start Again"].waitForExistence(timeout: 5))
+        app.buttons["Start Again"].tap()
+        XCTAssertTrue(app.buttons["Pause Goal"].waitForExistence(timeout: 5))
+
+        let delete = element("habit.delete")
+        scroll(to: delete)
+        delete.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(element("habits.streak").waitForExistence(timeout: 5))
+        XCTAssertTrue(isGone("habits.row.custom"))
+    }
+
+    @MainActor
+    func testMoodCheckInUndoNudgeAndWeightLog() throws {
+        signIn(as: "member")
+        element("home.habits").tap()
+
+        let great = element("habits.mood.5")
+        scroll(to: great)
+        great.tap()
+        XCTAssertTrue(element("habits.undo").waitForExistence(timeout: 5))
+        XCTAssertTrue(great.isSelected)
+        element("habits.undo").tap()
+        XCTAssertTrue(isGone("habits.undo"))
+        XCTAssertFalse(great.isSelected)
+
+        let nudge = element("habits.nudge")
+        scroll(to: nudge)
+        nudge.tap()
+        XCTAssertTrue(app.buttons["Sent"].waitForExistence(timeout: 5))
+
+        element("habits.history").tap()
+        let log = element("wellbeing.logWeight")
+        scroll(to: log)
+        log.tap()
+        let field = element("weight.field")
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("9")
+        element("weight.save").tap()
+        XCTAssertTrue(element("weight.error").waitForExistence(timeout: 5))
+        field.typeText("0")
+        element("weight.save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("wellbeing.weightSummary").label.contains("90"))
+    }
+
+    @MainActor
+    func testAchievementsSections() throws {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+        XCTAssertTrue(element("profile.level").waitForExistence(timeout: 5))
+        element("profile.achievements").tap()
+        XCTAssertTrue(element("achievements.next").waitForExistence(timeout: 5))
+
+        element("achievements.badge.zenMonth").tap()
+        XCTAssertTrue(element("badge.requirement").waitForExistence(timeout: 5))
+        element("badge.done").tap()
+        XCTAssertTrue(isGone("badge.requirement"))
+
+        app.buttons["Milestones"].tap()
+        XCTAssertTrue(element("achievements.milestone.habits").waitForExistence(timeout: 5))
+        app.buttons["Records"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH 'achievements.record.'")
+        ).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// `element(_:)` fails when nothing is there, so something that should have closed is checked here.
+    @MainActor
+    private func isGone(_ identifier: String) -> Bool {
+        app.descendants(matching: .any)[identifier].firstMatch.waitForNonExistence(timeout: 5)
+    }
+
     // MARK: - Sign in and onboarding (Feature 1)
 
     /// Sign In with the in-memory sample account opens the member's Home.
