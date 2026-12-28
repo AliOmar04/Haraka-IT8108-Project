@@ -6,6 +6,12 @@ protocol NotificationService {
     func notifications() async throws -> [AppNotification]
     func markRead(_ ids: Set<AppNotification.ID>) async throws
     func delete(_ id: AppNotification.ID) async throws
+    /// The list each time it changes in the database, or nil when nothing is live (sample data).
+    func updates() -> AsyncStream<[AppNotification]>?
+}
+
+extension NotificationService {
+    func updates() -> AsyncStream<[AppNotification]>? { nil }
 }
 
 /// In-memory notifications with a few samples that match what other features send.

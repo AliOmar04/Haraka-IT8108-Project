@@ -343,6 +343,13 @@ final class FirestoreCommunityService: CommunityService {
             try await reportReference.setData(fields)
             try await reportedRef?.setData(["reportedAt": Timestamp(date: Date())])
         }
+        // Admins are told straight away (Feature 15).
+        await FirestoreNotificationSender().send(AppNotification(
+            kind: .moderation,
+            title: String(localized: "New report"),
+            message: { if case .post = target { String(localized: "A member reported a post: \(reason)") } else { String(localized: "A member reported a group: \(reason)") } }(),
+            date: now()
+        ), to: .admins)
     }
 
     // MARK: Helpers
