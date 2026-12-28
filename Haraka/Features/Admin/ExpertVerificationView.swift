@@ -102,6 +102,13 @@ struct ExpertVerificationView: View {
             FieldLabel("Submitted documents")
             HarakaCard {
                 VStack(spacing: Spacing.cardGap) {
+                    // Accounts made in the app don't upload documents at sign-up.
+                    if application.documents.isEmpty {
+                        Text("No documents uploaded yet. Ask the applicant for their certificates before approving.")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     ForEach(Array(application.documents.enumerated()), id: \.element.id) { index, document in
                         if index > 0 { Divider() }
                         DocumentRow(document: document) { viewing = document }

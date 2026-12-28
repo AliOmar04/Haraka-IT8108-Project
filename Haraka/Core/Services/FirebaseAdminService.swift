@@ -25,6 +25,8 @@ final class FirebaseAdminService: AdminService {
     private var reportAuthors: [ModerationReport.ID: String] = [:]
     private var userIDs: [String: String] = [:]
     private var sanctionOwners: [UserSanction.ID: String] = [:]
+    /// Applications that are real accounts (their id is the user id), not sample applicants.
+    private var applicantIDs: Set<ExpertApplication.ID> = []
 
     private var database: Firestore { Firestore.firestore() }
     private static var timeout: Duration { FirebaseSessionService.timeout }
@@ -38,13 +40,51 @@ final class FirebaseAdminService: AdminService {
     // MARK: Sample data kept for now
 
     func platformStats() async throws -> PlatformStats { try await sample.platformStats() }
-    func applications() async throws -> [ExpertApplication] { try await sample.applications() }
+    /// The sample applicants, then real coach and advisor accounts waiting for approval
+    /// (`users/{uid}.verification` is "pending" from sign-up until an admin decides).
+    func applications() async throws -> [ExpertApplication] {
+        let samples = try await sample.applications()
+        guard isSignedIn else { return samples }
+        let snapshot = try await withDeadline(Self.timeout) {
+            try await self.database.collection("users").whereField("verification", isEqualTo: "pending").getDocuments()
+        }
+        let real: [ExpertApplication] = snapshot.documents.compactMap { document in
+            let data = document.data()
+            guard let name = data["name"] as? String, let role = data["role"] as? String,
+                  role == "coach" || role == "advisor" else { return nil }
+            return ExpertApplication(
+                id: document.documentID,
+                name: name,
+                kind: role == "coach" ? .fitnessCoach : .nutritionAdvisor,
+                appliedAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? now(),
+                documents: []
+            )
+        }
+        applicantIDs = Set(real.map(\.id))
+        return real.sorted { $0.appliedAt > $1.appliedAt } + samples
+    }
     func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
     func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {
         try await sample.resolveGroup(groupID, with: action)
     }
+    /// A real applicant's decision is saved on their account, and they are told; a sample one stays in memory.
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {
-        try await sample.decide(applicationID, approved: approved, note: note)
+        guard isSignedIn, applicantIDs.contains(applicationID) else {
+            return try await sample.decide(applicationID, approved: approved, note: note)
+        }
+        var fields: [String: Any] = ["verification": approved ? "approved" : "rejected"]
+        if !note.isEmpty { fields["verificationNote"] = note }
+        try await withDeadline(Self.timeout) {
+            try await self.database.collection("users").document(applicationID).updateData(fields)
+        }
+        await FirestoreNotificationSender().send(AppNotification(
+            kind: .moderation,
+            title: approved ? String(localized: "You're verified") : String(localized: "Application not approved"),
+            message: approved
+                ? String(localized: "An admin approved your expert account.")
+                : (note.isEmpty ? String(localized: "An admin didn't approve your expert account.") : note),
+            date: now()
+        ), to: .account(applicationID))
     }
 
     // MARK: Reports
