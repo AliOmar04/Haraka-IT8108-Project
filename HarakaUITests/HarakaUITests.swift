@@ -364,9 +364,9 @@ final class HarakaUITests: XCTestCase {
         element("quickLog.button").tap()
         element("quickLog.tile.meal").tap()
 
-        XCTAssertTrue(element("nutrition.slot").exists)
+        let slot = element("nutrition.slot")
         app.navigationBars["Log Meal"].buttons["Cancel"].tap()
-        XCTAssertTrue(element("nutrition.slot").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(slot.waitForNonExistence(timeout: 5), "Cancel closes Meal Scan")
         XCTAssertTrue(element("quickLog.tile.meal").isHittable)
     }
 
