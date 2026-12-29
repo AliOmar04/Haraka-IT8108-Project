@@ -87,15 +87,10 @@ private struct AdvisorClientReviewView: View {
     @State private var messageID = UUID()
     @State private var isSending = false
     @State private var sendFailed = false
-    @State private var selectedCues: Set<String> = []
     /// True for a moment after feedback is sent, so the button itself says "Sent".
     @State private var didSendFeedback = false
 
-    private let cues = [
-        String(localized: "Good progress"),
-        String(localized: "Plan meals ahead"),
-        String(localized: "Review portion sizes"),
-    ]
+    private var note: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         List {
@@ -116,17 +111,9 @@ private struct AdvisorClientReviewView: View {
                 Section("Meals") { ProgressView().frame(maxWidth: .infinity) }
             }
             Section("Feedback") {
-                ForEach(cues, id: \.self) { cue in
-                    Toggle(cue, isOn: Binding(
-                        get: { selectedCues.contains(cue) },
-                        set: { selected in
-                            if selected { selectedCues.insert(cue) } else { selectedCues.remove(cue) }
-                        }
-                    ))
-                }
                 TextField("Write feedback", text: $message, axis: .vertical)
                 PrimaryButton("Send Feedback", isLoading: isSending, isSuccess: didSendFeedback, successTitle: "Sent") { send() }
-                .disabled(selectedCues.isEmpty && message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(note.isEmpty)
                 if let latest = store.feedback(for: client.id).first {
                     LabeledContent("Latest feedback", value: latest.text)
                 }
@@ -204,12 +191,11 @@ private struct AdvisorClientReviewView: View {
     }
 
     private func send() {
-        let note = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = cues.filter { selectedCues.contains($0) } + (note.isEmpty ? [] : [note])
+        let note = note
         isSending = true
         Task {
             do {
-                try await store.sendFeedback(parts.joined(separator: "\n"), to: client, id: messageID)
+                try await store.sendFeedback(note, to: client, id: messageID)
             } catch {
                 isSending = false
                 sendFailed = true
@@ -217,7 +203,6 @@ private struct AdvisorClientReviewView: View {
             }
             isSending = false
             messageID = UUID()
-            selectedCues.removeAll()
             message = ""
             // The button shows "Sent" for a moment, then goes back.
             didSendFeedback = true
