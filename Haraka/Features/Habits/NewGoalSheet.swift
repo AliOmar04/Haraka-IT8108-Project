@@ -7,6 +7,7 @@ import SwiftUI
 struct NewGoalSheet: View {
     @Environment(HabitStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let habit: Habit?
     private let original: HabitDraft
@@ -106,7 +107,8 @@ struct NewGoalSheet: View {
 
     private var typeTiles: some View {
         LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.tileGap), count: 3),
+            // Two wider tiles per row at accessibility sizes, so names like "Custom" fit.
+            columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.tileGap), count: typeSize.isAccessibilitySize ? 2 : 3),
             spacing: Spacing.tileGap
         ) {
             ForEach(HabitKind.allCases) { kind in
@@ -160,21 +162,24 @@ struct NewGoalSheet: View {
 
     private var targetCard: some View {
         HarakaCard {
-            HStack(spacing: Spacing.small) {
+            // The title sits above the stepper at accessibility sizes, so neither is split mid-word.
+            AccessibleRow(spacing: Spacing.small) {
                 Text("Target")
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
-                Spacer(minLength: Spacing.small)
-                stepButton("Less", .less, change: -draft.kind.targetStep)
-                Text(verbatim: HabitFormat.amount(draft.target, draft.kind))
-                    .font(.haraka.headline)
-                    .foregroundStyle(.textPrimary)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .harakaAnimation(Motion.quick, value: draft.target)
-                    .frame(minWidth: 96)
-                    .accessibilityIdentifier("newGoal.target")
-                stepButton("More", .add, change: draft.kind.targetStep)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: Spacing.small) {
+                    stepButton("Less", .less, change: -draft.kind.targetStep)
+                    Text(verbatim: HabitFormat.amount(draft.target, draft.kind))
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .harakaAnimation(Motion.quick, value: draft.target)
+                        .frame(minWidth: 96)
+                        .accessibilityIdentifier("newGoal.target")
+                    stepButton("More", .add, change: draft.kind.targetStep)
+                }
             }
         }
     }
