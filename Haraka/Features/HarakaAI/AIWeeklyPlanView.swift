@@ -160,7 +160,8 @@ struct AIWeeklyPlanView: View {
 
     private func actions(_ plan: WeeklyPlan) -> some View {
         VStack(spacing: Spacing.xSmall) {
-            HStack(spacing: Spacing.cardGap) {
+            // Stacks at accessibility sizes so the button titles aren't split.
+            AccessibleRow(spacing: Spacing.cardGap) {
                 SecondaryButton("Regenerate", symbol: .aiPlan) {
                     if plan.isAccepted {
                         isConfirmingRegenerate = true
