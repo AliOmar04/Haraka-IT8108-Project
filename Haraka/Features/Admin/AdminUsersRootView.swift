@@ -63,11 +63,12 @@ struct AdminUsersRootView: View {
     private func row(for sanction: UserSanction) -> some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.small) {
-                HStack {
+                // Stacks at accessibility sizes so the handle and the pill are not cut off.
+                AccessibleRow {
                     Text(verbatim: sanction.userHandle)
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     ReportPill(
                         text: sanction.kind == .ban ? Text("Banned") : Text("Suspended"),
                         style: sanction.kind == .ban ? .dark : .caution
