@@ -15,6 +15,7 @@ struct StatTile: View {
     private let tint: Color
     private let label: LocalizedStringKey
     private let value: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(symbol: AppSymbol, tint: Color, label: LocalizedStringKey, value: String) {
         self.symbol = symbol
@@ -34,6 +35,9 @@ struct StatTile: View {
             }
             .font(.haraka.subheadline)
             .lineLimit(2)
+            // From XXX Large the icon sits above the label, so a word like "Clients" gets the whole
+            // tile width instead of splitting mid-word next to a wide icon.
+            .labelStyle(StatTileLabelStyle(stacksIcon: typeSize >= .xxxLarge))
 
             // Keeps the values of a row on one line even when one label wraps to two lines
             // (narrow phones, larger text sizes). Takes no space when the labels match.
@@ -57,6 +61,22 @@ struct StatTile: View {
                 .strokeBorder(.border)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Icon beside the label, or above it at large text sizes.
+private struct StatTileLabelStyle: LabelStyle {
+    let stacksIcon: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if stacksIcon {
+            VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            Label(configuration)
+        }
     }
 }
 
