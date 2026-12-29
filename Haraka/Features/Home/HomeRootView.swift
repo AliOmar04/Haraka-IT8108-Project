@@ -107,7 +107,7 @@ struct HomeRootView: View {
         let scores = store.scores(for: today)
         return NavigationLink(value: HomeDestination.wellnessScore) {
             HarakaCard {
-                HStack(spacing: Spacing.cardPadding) {
+                AccessibleRow(spacing: Spacing.cardPadding) {
                     WellnessRings(scores: scores)
                     VStack(spacing: Spacing.small) {
                         ForEach(Pillar.allCases) { pillar in
@@ -132,7 +132,7 @@ struct HomeRootView: View {
 
     private var stats: some View {
         let day = today
-        return HStack(spacing: Spacing.tileGap) {
+        return AccessibleRow(spacing: Spacing.tileGap) {
             StatTile(symbol: .outdoorRun, tint: Pillar.move.strong, label: "Steps", value: HomeFormat.count(day.steps))
             // "kcal" with the flame, as on the workout screens: "kcal burned" wrapped to two lines on
             // narrower phones (iPhone 18 Pro) and threw the row out of line.

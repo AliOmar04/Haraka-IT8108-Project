@@ -39,7 +39,7 @@ struct ProfileRootView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("profile.level")
-            HStack(spacing: Spacing.tileGap) {
+            AccessibleRow(spacing: Spacing.tileGap) {
                 StatTile(symbol: .move, tint: .igniteStrong, label: "Day streak", value: "\(habits.streak.current)")
                 StatTile(symbol: .record, tint: .reward, label: "Badges", value: "\(achievements.earned.count)")
             }
