@@ -203,6 +203,22 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
     }
 
+    // Feature 13. A coach's programs, read and written by coach accounts only.
+    match /coachPrograms/{programID} {
+      allow read, write: if isExpertAccount();
+    }
+
+    // Feature 13. A workout a member shared with their coach by sending a form video. The member
+    // creates and updates it as themselves but never writes the feedback; the coach only adds feedback.
+    match /clientWorkouts/{workoutID} {
+      allow read: if signedIn() && (resource.data.clientID == request.auth.uid || isExpertAccount());
+      allow create: if signedIn() && request.resource.data.clientID == request.auth.uid
+        && !('feedback' in request.resource.data);
+      allow update: if (signedIn() && resource.data.clientID == request.auth.uid
+          && request.resource.data.clientID == request.auth.uid && !('feedback' in changedFields()))
+        || (isExpertAccount() && changedFields().hasOnly(['feedback']));
+    }
+
     // Feature 14. One document per held expert hour, with no personal details, so every member can
     // see which times are taken. It can't be overwritten, so two members can never hold one hour.
     match /bookingSlots/{slotID} {

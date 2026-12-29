@@ -7,7 +7,7 @@ import SwiftUI
 struct MemberCoachFeedbackView: View {
     @Environment(CoachStore.self) private var store
 
-    private let memberID = CoachStore.demoMemberClientID
+    private var memberID: Client.ID { store.memberClientID }
 
     @State private var workoutID: ClientWorkout.ID?
     @State private var exerciseName: String?
@@ -56,12 +56,13 @@ struct MemberCoachFeedbackView: View {
             .padding(.vertical, Spacing.small)
         }
         .clearsFloatingTabBar()
+        // Pull down for new feedback and newly finished workouts.
+        .refreshable { await store.load() }
         .background(.appBackground)
         .navigationTitle("Coach Feedback")
         .navigationBarTitleDisplayMode(.large)
-        .task {
-            if !store.hasLoaded { await store.load() }
-        }
+        // Every time: a workout finished since the last visit should be here to send.
+        .task { await store.load() }
         .alert("Couldn't send the video", isPresented: Binding(
             get: { failureMessage != nil },
             set: { if !$0 { failureMessage = nil } }

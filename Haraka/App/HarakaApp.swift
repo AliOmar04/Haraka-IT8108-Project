@@ -16,7 +16,7 @@ import UserNotifications
     /// Chats (Feature 12), shared by Messages and every chat screen.
     @State private var chatStore = ChatStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
-    @State private var coachStore = CoachStore()
+    @State private var coachStore: CoachStore
     /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
     @State private var expertStore = ExpertStore(
         // Two finished sample sessions let the demo show "Review"; reminders are real notifications
@@ -61,6 +61,8 @@ import UserNotifications
     /// hold the data in memory, so what the member logs is there after switching to the advisor.
     private let nutritionService: any NutritionService
     private let advisorService: any AdvisorService
+    /// The coach's clients, programs and feedback: Firestore for real accounts, the sample coach otherwise.
+    private let coachService: any CoachService
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -74,6 +76,7 @@ import UserNotifications
             let userID = { appState.currentUser?.id ?? "" }
             nutritionService = MockNutritionService(memberID: userID)
             advisorService = MockAdvisorService(userID: userID)
+            coachService = MockCoachService()
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
@@ -174,9 +177,16 @@ import UserNotifications
             // The diary belongs to the signed-in member. Their advisor reads it from the same place.
             nutritionService = FirestoreNutritionService(memberID: accountID)
             advisorService = FirestoreAdvisorService(userID: accountID, userName: accountName)
+            // A member's form video reaches their coach, and the coach's feedback comes back (Feature 13).
+            coachService = FirestoreCoachService(
+                accountID: accountID,
+                accountName: accountName,
+                coachID: { appState.currentUser?.role == .coach ? ExpertStore.demoCoachID : nil }
+            )
             // Reports members send, and suspensions and bans, are in Firestore.
             _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))
         }
+        _coachStore = State(initialValue: CoachStore(service: coachService))
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
@@ -191,8 +201,9 @@ import UserNotifications
 
     /// Signed out: the next account must not see the last one's personal data.
     ///
-    /// Bookings, coach and admin data stay on purpose. A member's booking has to be there when the
+    /// Bookings and admin data stay on purpose. A member's booking has to be there when the
     /// expert signs in on the same phone, and until those features use the database it is only in memory.
+    /// Coach data stays in sample-data runs for the same reason; real accounts load their own.
     private func clearPersonalData() {
         workoutStore.reset()
         groupActivityStore.reset()
@@ -210,6 +221,7 @@ import UserNotifications
         nutritionStore = NutritionStore(service: nutritionService)
         memberAdvisorStore = MemberAdvisorStore(service: advisorService)
         advisorHubStore = AdvisorHubStore(service: advisorService, nutrition: nutritionService)
+        if !FirebaseSetup.usesSampleData { coachStore = CoachStore(service: coachService) }
     }
 
     var body: some Scene {

@@ -24,6 +24,8 @@ struct CoachDashboardRootView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .clearsFloatingTabBar()
+        // Pull down for clients' new form videos and bookings.
+        .refreshable { await store.load() }
         .background(.appBackground)
         .navigationTitle("Clients")
         .navigationSubtitle(subtitle)
