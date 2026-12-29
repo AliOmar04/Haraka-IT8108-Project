@@ -73,6 +73,10 @@ struct ExpertProfileView: View {
                     Text(verbatim: initials(of: expert.name))
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
+                        // Shrinks to fit the fixed circle at large text sizes instead of showing "…".
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.3)
+                        .padding(Spacing.xSmall)
                         .frame(width: 56, height: 56)
                         .background(.border, in: .circle)
                         .accessibilityHidden(true)
@@ -139,7 +143,7 @@ struct ExpertProfileView: View {
     }
 
     private func stats(for expert: Expert) -> some View {
-        HStack(spacing: Spacing.cardGap) {
+        AccessibleRow(spacing: Spacing.cardGap) {
             StatTile(symbol: .schedule, tint: .indigoStrong, label: "Years", value: "\(expert.yearsExperience)")
             StatTile(symbol: .people, tint: .igniteStrong, label: "Clients", value: "\(expert.clientCount)")
             StatTile(symbol: .price, tint: .success, label: "Price", value: "\(expert.pricePerSession) BD")
@@ -204,7 +208,8 @@ struct ExpertProfileView: View {
 
     /// Message (opens chat, Feature 12) and Book Session (opens the booking sheet, Screen 14.3).
     private func actions(for expert: Expert) -> some View {
-        HStack(spacing: Spacing.cardGap) {
+        // Stacks at accessibility sizes so the button titles aren't split.
+        AccessibleRow(spacing: Spacing.cardGap) {
             NavigationLink {
                 ChatRoomView(target: .contact(id: expert.id, name: expert.name))
             } label: {
