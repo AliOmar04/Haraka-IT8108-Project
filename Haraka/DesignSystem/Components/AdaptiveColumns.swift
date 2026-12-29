@@ -5,7 +5,8 @@ import SwiftUI
 /// It follows the horizontal size class rather than the device: an iPad in full screen is
 /// `.regular` (two columns), while an iPhone, or an iPad app shown narrow in Split View, is
 /// `.compact` (one column, leading content first). So a screen built with it adapts to
-/// whatever space it gets.
+/// whatever space it gets. At accessibility text sizes it always uses one column: two columns of
+/// very large text leave too little width and cut words off.
 ///
 ///     AdaptiveColumns {
 ///         SummaryHeader()
@@ -16,6 +17,7 @@ import SwiftUI
 ///     }
 struct AdaptiveColumns<Leading: View, Trailing: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let leading: Leading
     private let trailing: Trailing
@@ -26,7 +28,7 @@ struct AdaptiveColumns<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        if sizeClass == .regular {
+        if sizeClass == .regular && !typeSize.isAccessibilitySize {
             HStack(alignment: .top, spacing: Spacing.columnGap) {
                 column { leading }
                 column { trailing }
