@@ -93,6 +93,7 @@ struct MemberCoachFeedbackView: View {
                     }
                 }
                 .accessibilityIdentifier("memberFeedback.workout")
+                .modifier(AccessiblePickerStyle())
 
                 Picker("Exercise", selection: Binding(
                     get: { chosenExercise },
@@ -103,6 +104,7 @@ struct MemberCoachFeedbackView: View {
                     }
                 }
                 .accessibilityIdentifier("memberFeedback.exercise")
+                .modifier(AccessiblePickerStyle())
 
                 PhotosPicker(selection: $pickedVideo, matching: .videos) {
                     Label(pickedVideo == nil ? "Choose a video" : "Video chosen · tap to change", symbol: .video)
@@ -190,6 +192,20 @@ struct MemberCoachFeedbackView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("memberFeedback.item.\(item.workout.id)")
             }
+        }
+    }
+}
+
+/// A menu picker normally; at accessibility text sizes a row that opens a list, because the menu
+/// button doesn't grow with its wrapped title and overlaps the next control.
+private struct AccessiblePickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.pickerStyle(.navigationLink)
+        } else {
+            content.pickerStyle(.menu)
         }
     }
 }
