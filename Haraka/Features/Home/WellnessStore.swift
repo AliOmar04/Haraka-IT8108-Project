@@ -64,9 +64,11 @@ final class WellnessStore {
         return WellnessDay(date: calendar.startOfDay(for: now))
     }
 
-    /// Today including the workouts the member saved today (Feature 4).
-    func today(including workouts: [CompletedWorkout]) -> WellnessDay {
-        WellnessMath.including(workouts, in: today, calendar: calendar)
+    /// Today including the workouts the member saved today (Feature 4) and the foods in their
+    /// Nutrition Diary (Feature 7).
+    func today(including workouts: [CompletedWorkout], meals: [NutritionEntry]) -> WellnessDay {
+        let day = WellnessMath.including(workouts, in: today, calendar: calendar)
+        return WellnessMath.including(meals: meals, in: day, calendar: calendar)
     }
 
     func scores(for day: WellnessDay) -> PillarScores {
@@ -88,11 +90,15 @@ final class WellnessStore {
 
     // MARK: Trend
 
-    /// The Wellness Score of each day in the range, oldest first. Today includes saved workouts.
-    func trend(_ range: ScoreRange, including workouts: [CompletedWorkout]) -> [ScorePoint] {
+    /// The Wellness Score of each day in the range, oldest first. Today includes saved
+    /// workouts, and every day includes the foods in the Nutrition Diary.
+    func trend(
+        _ range: ScoreRange, including workouts: [CompletedWorkout], meals: [NutritionEntry]
+    ) -> [ScorePoint] {
         days.suffix(range.dayCount).map { day in
             let isToday = calendar.isDate(day.date, inSameDayAs: now)
-            let counted = isToday ? WellnessMath.including(workouts, in: day, calendar: calendar) : day
+            let active = isToday ? WellnessMath.including(workouts, in: day, calendar: calendar) : day
+            let counted = WellnessMath.including(meals: meals, in: active, calendar: calendar)
             return ScorePoint(date: day.date, score: scores(for: counted).overall)
         }
     }

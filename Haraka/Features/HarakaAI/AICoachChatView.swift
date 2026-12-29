@@ -8,6 +8,7 @@ import SwiftUI
 struct AICoachChatView: View {
     @Environment(WellnessStore.self) private var wellness
     @Environment(WorkoutStore.self) private var workouts
+    @Environment(NutritionStore.self) private var nutrition
     @Environment(AppState.self) private var appState
 
     @Environment(HarakaAIStore.self) private var ai
@@ -29,7 +30,7 @@ struct AICoachChatView: View {
     /// Today's data, read again for every question so new Quick Log entries count straight away.
     private var context: CoachContext {
         CoachContext(
-            day: wellness.today(including: workouts.history),
+            day: wellness.today(including: workouts.history, meals: nutrition.entries),
             targets: wellness.targets,
             firstName: appState.currentUser?.name.split(separator: " ").first.map(String.init),
             feelsLikeCelsius: wellness.context.feelsLikeCelsius,
@@ -363,5 +364,6 @@ private struct AIMessageBar: View {
     .environment(WellnessStore())
     .environment(HarakaAIStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .environment(AppState())
 }

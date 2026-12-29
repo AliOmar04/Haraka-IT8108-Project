@@ -449,6 +449,29 @@ final class HarakaUITests: XCTestCase {
             .firstMatch.waitForExistence(timeout: 5), "520 × 1.25")
     }
 
+    /// A food logged in the Nutrition Diary (Feature 7) changes the Eat score on Home (Feature 3).
+    @MainActor
+    func testLoggedFoodCountsInTheEatScore() {
+        signIn(as: "member")
+        let score = element("home.wellnessScore")
+        XCTAssertTrue((score.value as? String ?? "").contains("Eat 78"), "Before the meal: \(score.value ?? "")")
+
+        element("tab.member.nutrition").tap()
+        let search = element("nutrition.search")
+        if !search.isHittable { app.swipeUp() }
+        search.tap()
+        let foodSearch = app.textFields["nutrition.foodSearch"]
+        XCTAssertTrue(foodSearch.waitForExistence(timeout: 5))
+        foodSearch.tap()
+        foodSearch.typeText("Machboos")
+        element("nutrition.food.machboos").tap()
+        element("nutrition.log").tap()
+        XCTAssertTrue(app.staticTexts["nutrition.calories"].waitForExistence(timeout: 5))
+
+        element("tab.member.home").tap()
+        XCTAssertTrue((score.value as? String ?? "").contains("Eat 80"), "After the meal: \(score.value ?? "")")
+    }
+
     /// Nutrition → Edit Targets → type a new calorie target → the diary counts down from it.
     @MainActor
     func testEditDailyTargets() {
