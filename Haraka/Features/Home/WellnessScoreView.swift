@@ -9,6 +9,7 @@ import SwiftUI
 struct WellnessScoreView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(NutritionStore.self) private var nutritionStore
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
 
     @State private var range: ScoreRange = .week
@@ -51,14 +52,14 @@ struct WellnessScoreView: View {
     }
 
     private var today: WellnessDay {
-        store.today(including: workoutStore.history)
+        store.today(including: workoutStore.history, meals: nutritionStore.entries)
     }
 
     // MARK: Chart
 
     private var chartCard: some View {
         let scores = store.scores(for: today)
-        let points = store.trend(range, including: workoutStore.history)
+        let points = store.trend(range, including: workoutStore.history, meals: nutritionStore.entries)
         let average = points.isEmpty ? 0 : points.reduce(0) { $0 + $1.score } / points.count
 
         return HarakaCard {
@@ -302,7 +303,7 @@ private struct ScoreExplanationSheet: View {
         case .move:
             Text("Steps (target \(HomeFormat.count(targets.steps))) and active minutes (target \(targets.activeMinutes)), half each. Saved workouts count as active minutes.")
         case .eat:
-            Text("Calories close to \(HomeFormat.count(targets.calories)) kcal, protein (target \(targets.proteinGrams) g) and water (target \(targets.waterGlasses) glasses), a third each.")
+            Text("Calories close to \(HomeFormat.count(targets.calories)) kcal, protein (target \(targets.proteinGrams) g) and water (target \(targets.waterGlasses) glasses), a third each. Foods in your Nutrition Diary count.")
         case .rest:
             Text("Last night's sleep against a target of \(HomeFormat.sleep(targets.sleepMinutes)).")
         case .mind:
@@ -318,6 +319,7 @@ private struct ScoreExplanationSheet: View {
     .environment(WellnessStore.preview())
     .environment(HarakaAIStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
 }
 
 #Preview("Wellness Score — Dark") {
@@ -327,6 +329,7 @@ private struct ScoreExplanationSheet: View {
     .environment(WellnessStore.preview())
     .environment(HarakaAIStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .preferredColorScheme(.dark)
 }
 

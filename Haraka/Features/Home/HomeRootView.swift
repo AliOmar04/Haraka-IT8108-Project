@@ -9,6 +9,7 @@ import SwiftUI
 struct HomeRootView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(NutritionStore.self) private var nutritionStore
     @Environment(HabitStore.self) private var habitStore
     @Environment(AppState.self) private var appState
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
@@ -47,6 +48,8 @@ struct HomeRootView: View {
         .task {
             if !store.hasLoaded { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
+            // The Eat score counts the diary's foods.
+            if !nutritionStore.hasLoaded { await nutritionStore.load() }
         }
         .navigationDestination(for: HomeDestination.self) { destination in
             destination.screen
@@ -98,7 +101,7 @@ struct HomeRootView: View {
     }
 
     private var today: WellnessDay {
-        store.today(including: workoutStore.history)
+        store.today(including: workoutStore.history, meals: nutritionStore.entries)
     }
 
     // MARK: Wellness Score
@@ -236,6 +239,7 @@ struct HomeRootView: View {
     .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
 }
 
 #Preview("Home — Dark") {
@@ -247,6 +251,7 @@ struct HomeRootView: View {
     .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .preferredColorScheme(.dark)
 }
 
@@ -259,6 +264,7 @@ struct HomeRootView: View {
     .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .environment(\.horizontalSizeClass, .regular)
 }
 

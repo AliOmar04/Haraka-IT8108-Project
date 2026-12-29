@@ -67,6 +67,24 @@ enum WellnessMath {
         return day
     }
 
+    /// Adds the calories and protein of the foods in the member's Nutrition Diary (Feature 7) from the
+    /// same day, so logging a meal changes the Eat score straight away.
+    ///
+    /// They are added when the score is shown, never saved in the `WellnessDay`. The diary stays the only
+    /// place a meal is stored, so editing or deleting a food can't leave old calories behind.
+    static func including(
+        meals: [NutritionEntry], in day: WellnessDay, calendar: Calendar = .current
+    ) -> WellnessDay {
+        let eaten = meals
+            .filter { calendar.isDate($0.date, inSameDayAs: day.date) }
+            .reduce(NutritionValues()) { $0 + $1.serving.values }
+        var day = day
+        // Rounded after adding up, so small foods aren't lost one by one.
+        day.caloriesEaten += Int(eaten.calories.rounded())
+        day.proteinGrams += Int(eaten.protein.rounded())
+        return day
+    }
+
     /// One suggestion for the weakest pillar: what to do and roughly how many points it is worth.
     static func tip(for day: WellnessDay, targets: WellnessTargets = .standard) -> WellnessTip {
         let scores = scores(for: day, targets: targets)
