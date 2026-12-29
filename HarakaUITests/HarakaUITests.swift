@@ -397,6 +397,46 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(toast.label.contains("6 of 8"), "The count starts again, but the toast says \(toast.label)")
     }
 
+    /// Quick Log → Sleep: the wheel moves with a swipe, goes from 0 to 24 hours and logs what it shows.
+    @MainActor
+    func testQuickLogSleepWheel() throws {
+        signIn(as: "member")
+        element("quickLog.button").tap()
+
+        element("quickLog.tile.sleep").tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        XCTAssertEqual(wheel.value as? String, "6.5 hours", "Opens on the sample 6h 40m, to the closest half hour")
+
+        wheel.swipeUp()
+        XCTAssertNotEqual(wheel.value as? String, "6.5 hours", "A swipe moves the wheel")
+        XCTAssertTrue(element("sleep.save").isHittable, "The swipe moved the wheel, not the sheet")
+
+        wheel.adjust(toPickerWheelValue: "24 hours")
+        // The wheel has no value while it spins, so wait for it to stop.
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", "24 hours"), evaluatedWith: wheel)], timeout: 5)
+        wheel.adjust(toPickerWheelValue: "0 hours")
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", "0 hours"), evaluatedWith: wheel)], timeout: 5)
+        app.navigationBars["Log Sleep"].buttons["Cancel"].tap()
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["quickLog.toast"].exists, "Cancel logs nothing")
+
+        for (choice, logged) in [("3 hours", "3h"), ("8 hours", "8h"), ("10 hours", "10h"), ("12.5 hours", "12h 30m")] {
+            element("quickLog.tile.sleep").tap()
+            XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+            wheel.adjust(toPickerWheelValue: choice)
+            element("sleep.save").tap()
+            XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+            let toast = element("quickLog.toast")
+            XCTAssertTrue(toast.label.hasSuffix(logged), "Chose \(choice), but the toast says \(toast.label)")
+        }
+
+        // The wheel opens on what was saved.
+        element("quickLog.tile.sleep").tap()
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        XCTAssertEqual(wheel.value as? String, "12.5 hours")
+    }
+
     /// Home's Start opens the Active Workout of today's program workout (Feature 4).
     @MainActor
     func testHomeStartsTodaysWorkout() throws {
