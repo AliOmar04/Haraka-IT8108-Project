@@ -112,10 +112,19 @@ struct ForYouSection: View {
 private struct ProgramCard: View {
     let program: Program
     let start: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Side by side normally; stacked at accessibility text sizes, where side by side breaks words apart.
+    private func row(spacing: CGFloat, alignment: VerticalAlignment = .center) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.cardGap) {
-            HStack(spacing: Spacing.xSmall) {
+            let captionRow = row(spacing: Spacing.xSmall)
+            captionRow {
                 Text("Continue program")
                     .textCase(.uppercase)
                 Text(verbatim: "· \(program.coachName)")
@@ -123,7 +132,8 @@ private struct ProgramCard: View {
             .font(.haraka.caption)
             .foregroundStyle(.textSecondary)
 
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+            let titleRow = row(spacing: Spacing.small, alignment: .firstTextBaseline)
+            titleRow {
                 Text(program.name)
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
