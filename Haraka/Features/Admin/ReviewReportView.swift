@@ -9,6 +9,8 @@ struct ReviewReportView: View {
     @Environment(AdminStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    /// The More button is a circle as tall as the other buttons, which grow with the text size.
+    @ScaledMetric(relativeTo: .body) private var moreButtonWidth = Size.primaryButtonHeight
 
     let reportID: ModerationReport.ID
 
@@ -50,8 +52,9 @@ struct ReviewReportView: View {
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.top, Spacing.small)
-                // Sits above the floating tab bar, which this screen is pushed under.
-                .padding(.bottom, tabBarHeight + Spacing.small)
+                // Sits above the floating tab bar, which this screen is pushed under, with the same
+                // gap as between the buttons so the last row doesn't crowd the bar.
+                .padding(.bottom, tabBarHeight + Spacing.cardGap)
         }
         .sheet(isPresented: $isConfirmingRemoval) {
             RemovalReasonSheet(contentKind: report.contentKind) { reason in
@@ -165,74 +168,123 @@ struct ReviewReportView: View {
         .accessibilityIdentifier("report.details")
     }
 
-    /// Remove is the big action on its own row. Warn, Suspend and Dismiss sit together in one row of
-    /// equal buttons. The one chosen shows what happened to it in the button itself; the others fade.
+    /// One row, one button high: Dismiss, then Remove (the main decision for a reported post, the
+    /// widest button and the only tinted one), then "More" with the actions on the author, Warn and
+    /// Suspend, which are rarer and each ask again before anything happens. Every button has the same
+    /// height, shape and type; colour shows severity (`ReportActionStyle`). The one chosen shows what
+    /// happened in the button itself; the others fade. If the row doesn't fit (large text), Remove
+    /// goes on top and Dismiss and More share the row below.
     private func actions(for report: ModerationReport) -> some View {
-        VStack(spacing: Spacing.cardGap) {
-            Button {
-                isConfirmingRemoval = true
-            } label: {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.small) {
+                dismissButton(fillsRow: false)
+                removeButton(for: report)
+                moreMenu(for: report)
+            }
+            VStack(spacing: Spacing.small) {
+                removeButton(for: report)
                 HStack(spacing: Spacing.small) {
-                    if resolved == .removeContent {
-                        SuccessCheckmark(tint: .alert, size: 22)
-                        Text("Removed")
-                    } else {
-                        Label(report.contentKind == .post ? "Remove Post" : "Remove Message", symbol: .delete)
-                    }
+                    dismissButton(fillsRow: true)
+                    moreMenu(for: report)
                 }
-                .contentTransition(.interpolate)
             }
-            .buttonStyle(DestructiveOutlineStyle())
-            .harakaSuccessPulse(trigger: resolved == .removeContent)
-            .sensoryFeedback(.success, trigger: resolved) { _, new in new == .removeContent }
-            .opacity(fades(.removeContent))
-            .accessibilityIdentifier("report.remove")
-
-            // A clear gap between the three, so each is easy to hit with a finger.
-            HStack(spacing: Spacing.cardGap) {
-                SecondaryButton("Warn", isSuccess: resolved == .warnAuthor, successTitle: "Warned") {
-                    isConfirmingWarning = true
-                }
-                .opacity(fades(.warnAuthor))
-                .accessibilityLabel(Text("Warn \(report.authorHandle)"))
-                .accessibilityIdentifier("report.warn")
-
-                // Locks the author out of the app, separately from what happens to this content.
-                Button {
-                    isSanctioning = true
-                } label: {
-                    Text("Suspend")
-                }
-                .buttonStyle(OutlineButtonStyle())
-                .opacity(resolved == nil ? 1 : 0.35)
-                .accessibilityLabel(Text("Suspend or ban \(report.authorHandle)"))
-                .accessibilityIdentifier("report.sanction")
-
-                Button { perform(.dismiss) } label: {
-                    HStack(spacing: Spacing.small) {
-                        if resolved == .dismiss {
-                            SuccessCheckmark(tint: .textPrimary, size: 22)
-                            Text("Dismissed")
-                        } else {
-                            Text("Dismiss")
-                        }
-                    }
-                    .contentTransition(.interpolate)
-                }
-                .buttonStyle(OutlineButtonStyle())
-                .harakaSuccessPulse(trigger: resolved == .dismiss)
-                .sensoryFeedback(.success, trigger: resolved) { _, new in new == .dismiss }
-                .opacity(fades(.dismiss))
-                .accessibilityIdentifier("report.dismiss")
-            }
-            // Three buttons share one row: keep each label on one line instead of wrapping.
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
         }
+        .lineLimit(1)
+        // Pinned above the content: past AX2 the buttons would cover the report itself.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .harakaAnimation(Motion.celebrate, value: resolved)
         .allowsHitTesting(resolved == nil)
         // Once resolved the report is no longer open, but the chosen button must not look disabled.
         .disabled(isSaving || (report.status != .open && resolved == nil))
+    }
+
+    private func removeButton(for report: ModerationReport) -> some View {
+        Button {
+            isConfirmingRemoval = true
+        } label: {
+            HStack(spacing: Spacing.small) {
+                if resolved == .removeContent {
+                    SuccessCheckmark(tint: .mintStrong, size: 22)
+                    Text("Removed")
+                } else {
+                    Label {
+                        Text(report.contentKind == .post ? "Remove Post" : "Remove Message")
+                    } icon: {
+                        Image(symbol: .delete)
+                            .foregroundStyle(ReportActionStyle.hue(of: .severe))
+                    }
+                }
+            }
+            .contentTransition(.interpolate)
+        }
+        .buttonStyle(ReportActionStyle(tone: .severe, isProminent: true, isSuccess: resolved == .removeContent))
+        .harakaSuccessPulse(trigger: resolved == .removeContent)
+        .sensoryFeedback(.success, trigger: resolved) { _, new in new == .removeContent }
+        .opacity(fades(.removeContent))
+        .accessibilityIdentifier("report.remove")
+    }
+
+    /// - Parameter fillsRow: true on the second row at large text sizes, so the row lines up with
+    ///   Remove above it; otherwise only as wide as its label, so Remove gets the rest of the row.
+    private func dismissButton(fillsRow: Bool) -> some View {
+        Button { perform(.dismiss) } label: {
+            HStack(spacing: Spacing.small) {
+                if resolved == .dismiss {
+                    SuccessCheckmark(tint: .mintStrong, size: 22)
+                    Text("Dismissed")
+                } else {
+                    Text("Dismiss")
+                }
+            }
+            // Room either side, as the button is only as wide as its label.
+            .padding(.horizontal, Spacing.small)
+            .contentTransition(.interpolate)
+        }
+        .buttonStyle(ReportActionStyle(tone: .neutral, isSuccess: resolved == .dismiss))
+        .fixedSize(horizontal: !fillsRow, vertical: false)
+        .harakaSuccessPulse(trigger: resolved == .dismiss)
+        .sensoryFeedback(.success, trigger: resolved) { _, new in new == .dismiss }
+        .opacity(fades(.dismiss))
+        .accessibilityIdentifier("report.dismiss")
+    }
+
+    /// Actions on the author rather than this content. Each one asks again before it happens.
+    private func moreMenu(for report: ModerationReport) -> some View {
+        Menu {
+            // Short titles so each item stays on one line; the author is named on the screen above.
+            Button {
+                isConfirmingWarning = true
+            } label: {
+                Label("Warn Author", symbol: .warning)
+            }
+            .accessibilityIdentifier("report.warn")
+
+            // Locks the author out of the app, separately from what happens to this content.
+            Button(role: .destructive) {
+                isSanctioning = true
+            } label: {
+                Label("Suspend or Ban", symbol: .suspendAccount)
+            }
+            .accessibilityIdentifier("report.sanction")
+        } label: {
+            Group {
+                if resolved == .warnAuthor {
+                    SuccessCheckmark(tint: .mintStrong, size: 22)
+                } else {
+                    Image(symbol: .more)
+                }
+            }
+            .contentTransition(.interpolate)
+        }
+        .menuStyle(.button)
+        .buttonStyle(ReportActionStyle(tone: .neutral, isSuccess: resolved == .warnAuthor))
+        // A square that grows with the text, so it stays the same height as the others.
+        .frame(width: moreButtonWidth)
+        .harakaSuccessPulse(trigger: resolved == .warnAuthor)
+        .sensoryFeedback(.success, trigger: resolved) { _, new in new == .warnAuthor }
+        .opacity(fades(.warnAuthor))
+        .accessibilityLabel(resolved == .warnAuthor ? Text("Warned \(report.authorHandle)") : Text("More actions"))
+        .accessibilityIdentifier("report.more")
     }
 
     /// Fades the buttons that were not chosen once an action is saved.

@@ -140,6 +140,8 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case hidePassword = "eye.slash"
     /// A form error, e.g. under an email field.
     case warning = "exclamationmark.triangle"
+    /// Suspend or ban an account (Feature 15).
+    case suspendAccount = "person.crop.circle.badge.xmark"
 
     // MARK: Community (Feature 11). The heart already means Mind, so a like is a thumbs-up.
 
