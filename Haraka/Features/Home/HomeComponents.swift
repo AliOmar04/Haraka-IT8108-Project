@@ -158,10 +158,16 @@ struct HeatBanner: View {
             Image(symbol: .heat)
                 .foregroundStyle(.alert)
                 .accessibilityHidden(true)
-            Text("Feels like \(HomeFormat.temperature(feelsLikeCelsius)) now. Walk after 7 PM or try an indoor session.")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Feels like \(HomeFormat.temperature(feelsLikeCelsius)) now. Walk after 7 PM or try an indoor session.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textPrimary)
+                // The weather service asks apps to name it.
+                Text("Weather: Open-Meteo")
+                    .font(.haraka.caption)
+                    .foregroundStyle(.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Spacing.cardGap)
         .background(.coralTint, in: .rect(cornerRadius: Radius.card, style: .continuous))

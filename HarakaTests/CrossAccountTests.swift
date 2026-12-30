@@ -31,6 +31,90 @@ private final class RecordingReminders: SessionReminderScheduling {
     func cancel(_ bookingID: Booking.ID) async { cancelled.append(bookingID) }
 }
 
+/// A database where an admin approves a coach while the member's app is open.
+private final class ApprovingExpertService: ExpertService {
+    var accounts: [Expert] = []
+    private(set) var saved: [Expert] = []
+    func experts() async throws -> [Expert] { accounts }
+    func book(_ booking: Booking) async throws {}
+    func cancel(_ id: Booking.ID) async throws {}
+    func saveDetails(of expert: Expert) async throws { saved.append(expert) }
+    func liveBookings() -> AsyncStream<BookingFeed>? { AsyncStream { $0.finish() } }
+}
+
+@MainActor
+struct RealExpertTests {
+    @Test func aCoachOrAdvisorAccountIsItsOwnExpert() {
+        #expect(ExpertStore.expertID(for: User(id: "uid-1", name: "Reem", role: .coach)) == "uid-1")
+        #expect(ExpertStore.expertID(for: User(id: "uid-2", name: "Dr. Ali", role: .advisor)) == "uid-2")
+        #expect(ExpertStore.expertID(for: User(id: "uid-3", name: "Sara", role: .member)) == nil)
+        #expect(ExpertStore.expertID(for: User(id: "uid-4", name: "Admin", role: .admin)) == nil)
+        #expect(ExpertStore.expertID(for: nil) == nil)
+        // The role picker and sample accounts stay the sample experts.
+        #expect(ExpertStore.expertID(for: User(id: "mock-coach", name: "Sara M.", role: .coach)) == ExpertStore.demoCoachID)
+        #expect(ExpertStore.expertID(for: User(id: "mock-advisor", name: "Dr. M", role: .advisor)) == ExpertStore.demoAdvisorID)
+    }
+
+    @Test func onlyAnApprovedAccountIsVerified() throws {
+        let pending = try #require(FirestoreExpertService.expert(
+            id: "uid-1", user: ["name": "Reem", "role": "coach", "verification": "pending"]))
+        #expect(pending.id == "uid-1")
+        #expect(pending.kind == .fitnessCoach)
+        #expect(!pending.isVerified)
+
+        let approved = try #require(FirestoreExpertService.expert(
+            id: "uid-2", user: ["name": "Dr. Ali", "role": "advisor", "verification": "approved"]))
+        #expect(approved.kind == .nutritionAdvisor)
+        #expect(approved.isVerified)
+        #expect(FirestoreExpertService.expert(id: "uid-3", user: ["name": "Sara", "role": "member"]) == nil)
+        #expect(FirestoreExpertService.expert(id: "uid-4", user: ["role": "coach"]) == nil)
+    }
+
+    @Test func whatTheExpertWroteShowsOnTheirProfile() throws {
+        let account = try #require(FirestoreExpertService.expert(id: "uid-1", user: ["name": "Reem", "role": "coach"]))
+        #expect(account.ratingText == "New")
+        #expect(account.priceText == "Free")
+        let expert = FirestoreExpertService.apply([
+            "specialties": ["Strength"], "languages": ["Arabic"], "price": 8, "years": 5,
+            "modes": ["online", "inPerson"], "isFemale": true, "bio": "Hello",
+        ], to: account)
+        #expect(expert.specialties == ["Strength"])
+        #expect(expert.priceText == "8 BD")
+        #expect(expert.yearsExperience == 5)
+        #expect(expert.modes == [.online, .inPerson])
+        #expect(ExpertFilter.allCases.allSatisfy { $0.matches(expert) })
+    }
+
+    @Test func aCoachApprovedWhileTheAppIsOpenAppearsInFindAnExpert() async throws {
+        let service = ApprovingExpertService()
+        var coach = try #require(FirestoreExpertService.expert(
+            id: "uid-1", user: ["name": "Reem", "role": "coach", "verification": "pending"]))
+        service.accounts = [coach]
+        let store = ExpertStore(service: service)
+        await store.listen()
+        await store.refresh()
+        #expect(store.experts.isEmpty, "Not approved yet")
+        #expect(store.allExperts.map(\.id) == ["uid-1"], "Their own Schedule still works")
+
+        coach.isVerified = true
+        service.accounts = [coach]
+        await store.refresh()
+        #expect(store.expert(id: "uid-1")?.name == "Reem")
+
+        coach.pricePerSession = 9
+        try await store.saveDetails(of: coach)
+        #expect(service.saved.map(\.pricePerSession) == [9])
+        #expect(store.expert(id: "uid-1")?.pricePerSession == 9)
+    }
+
+    @Test func theExpertFormReadsListsAndNumbers() {
+        #expect(ExpertDetailsView.list(" Strength, Mobility ,, ") == ["Strength", "Mobility"])
+        #expect(ExpertDetailsView.number(" 12 ", in: 0...200) == 12)
+        #expect(ExpertDetailsView.number("500", in: 0...200) == nil)
+        #expect(ExpertDetailsView.number("ten", in: 0...200) == nil)
+    }
+}
+
 @MainActor
 struct CrossAccountBookingTests {
     private let calendar: Calendar = {

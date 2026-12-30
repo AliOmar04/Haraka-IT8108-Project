@@ -407,3 +407,46 @@ private struct FailingWellnessService: WellnessService {
     func context(at date: Date) async throws -> WellnessContext { throw Failure() }
     func save(_ day: WellnessDay) async throws { throw Failure() }
 }
+
+/// Gives the next temperature each time it is asked.
+private final class ChangingWeather: WellnessService {
+    var celsius: Double?
+    func days(endingAt date: Date, count: Int) async throws -> [WellnessDay] { [] }
+    func save(_ day: WellnessDay) async throws {}
+    func context(at date: Date) async throws -> WellnessContext {
+        WellnessContext(feelsLikeCelsius: celsius, habits: nil, logAgain: [])
+    }
+}
+
+@MainActor
+struct WeatherTests {
+    @Test func readsTheFeelsLikeTemperature() {
+        let answer = #"{"latitude":26.2,"current":{"time":"2026-12-30T16:30","interval":900,"apparent_temperature":19.5}}"#
+        #expect(OpenMeteoWeatherService.feelsLike(from: Data(answer.utf8)) == 19.5)
+    }
+
+    @Test(arguments: ["", "{}", #"{"error":true}"#, #"{"current":{}}"#, #"{"current":{"apparent_temperature":900}}"#])
+    func anAnswerWithoutAUsableTemperatureIsIgnored(answer: String) {
+        #expect(OpenMeteoWeatherService.feelsLike(from: Data(answer.utf8)) == nil)
+    }
+
+    @Test func theTemperatureIsKeptForHalfAnHour() {
+        let loaded = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(OpenMeteoWeatherService.isFresh(loaded, at: loaded.addingTimeInterval(60)))
+        #expect(!OpenMeteoWeatherService.isFresh(loaded, at: loaded.addingTimeInterval(31 * 60)))
+        #expect(!OpenMeteoWeatherService.isFresh(loaded, at: loaded.addingTimeInterval(-60)), "The clock was changed")
+    }
+
+    @Test func theHeatBannerFollowsTheWeather() async {
+        let service = ChangingWeather()
+        let store = WellnessStore(service: service)
+        await store.load()
+        #expect(!store.isHot, "No weather, no banner")
+        service.celsius = 41
+        await store.refreshContext()
+        #expect(store.isHot)
+        service.celsius = 19.5
+        await store.refreshContext()
+        #expect(!store.isHot)
+    }
+}

@@ -122,7 +122,7 @@ private struct AttentionRow: View {
                 .accessibilityLabel("Nudge \(item.client.name)")
                 .accessibilityIdentifier("coach.attention.\(item.client.id)")
         case .aiPlan:
-            NavigationLink(value: CoachRoute.aiPlan(clientName: item.client.name)) {
+            NavigationLink(value: CoachRoute.aiPlan(clientID: item.client.id)) {
                 Text("Review")
             }
             .buttonStyle(PillButtonStyle(style: .neutral))

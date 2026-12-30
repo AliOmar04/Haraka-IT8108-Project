@@ -15,6 +15,10 @@ final class CoachStore {
     private(set) var exerciseLibrary: [Exercise] = []
     /// Clients nudged this session; their "missed workouts" task is done.
     private(set) var nudgedClientIDs: Set<Client.ID> = []
+    /// Haraka AI plans clients sent for approval, newest first.
+    private(set) var planReviews: [PlanReview] = []
+    /// Clients whose sample plan was approved this session, so loading again doesn't bring it back.
+    @ObservationIgnored private var approvedSampleClientIDs: Set<Client.ID> = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
@@ -32,7 +36,10 @@ final class CoachStore {
     /// Loads everything from the service. Safe to call again, e.g. to retry after a failure.
     func load() async {
         do {
-            clients = try await service.clients()
+            let loaded = try await service.clients()
+            // The rest of the workspace still opens when the plans can't be read.
+            planReviews = (try? await service.planReviews()) ?? []
+            clients = withPlans(loaded)
             programs = try await service.programs()
             clientWorkouts = try await service.clientWorkouts()
             sessions = try await service.sessions()
@@ -44,7 +51,33 @@ final class CoachStore {
         hasLoaded = true
     }
 
+    /// Marks the clients whose newest plan waits for approval. Someone who sent a plan before their
+    /// session was accepted is listed too, so their plan is not lost.
+    private func withPlans(_ loaded: [Client]) -> [Client] {
+        var result = loaded
+        for index in result.indices where approvedSampleClientIDs.contains(result[index].id) {
+            result[index].hasAIPlanToReview = false
+        }
+        var seen: Set<Client.ID> = []
+        for review in planReviews where seen.insert(review.memberID).inserted && review.status == .sent {
+            if let index = result.firstIndex(where: { $0.id == review.memberID }) {
+                result[index].hasAIPlanToReview = true
+            } else {
+                result.append(Client(
+                    id: review.memberID, name: review.memberName,
+                    goal: String(localized: "Sent you a plan"), hasAIPlanToReview: true
+                ))
+            }
+        }
+        return result
+    }
+
     // MARK: Lookups
+
+    /// The newest plan a client sent, or nil when they haven't sent one.
+    func planReview(for clientID: Client.ID) -> PlanReview? {
+        planReviews.first { $0.memberID == clientID }
+    }
 
     func client(id: Client.ID) -> Client? {
         clients.first { $0.id == id }
@@ -90,6 +123,16 @@ final class CoachStore {
         try await service.attachFormVideo(url, exercise: exercise, to: workoutID)
         clientWorkouts[index].formVideoURL = url
         clientWorkouts[index].formVideoExercise = exercise
+    }
+
+    /// The member sends their Haraka AI plan to a coach to approve (Screen 2.2).
+    func sendPlan(_ plan: WeeklyPlan, to coachID: Expert.ID) async throws {
+        try await service.sendPlan(plan, to: coachID)
+    }
+
+    /// Whether the coach approved a plan the member sent. False when it can't be checked.
+    func isPlanApproved(_ planID: UUID) async -> Bool {
+        (try? await service.isPlanApproved(planID)) ?? false
     }
 
     // MARK: Dashboard (Screen 13.1)
@@ -142,7 +185,13 @@ final class CoachStore {
     // MARK: Actions
 
     /// Approves a client's AI Weekly Plan (Feature 2), which takes it off the "Needs attention" list.
-    func approveAIPlan(for clientID: Client.ID) {
+    func approveAIPlan(for clientID: Client.ID) async throws {
+        if let review = planReview(for: clientID) {
+            try await service.approve(review)
+            if let index = planReviews.firstIndex(where: { $0.id == review.id }) { planReviews[index].status = .approved }
+        } else {
+            approvedSampleClientIDs.insert(clientID)
+        }
         guard let index = clients.firstIndex(where: { $0.id == clientID }) else { return }
         clients[index].hasAIPlanToReview = false
     }

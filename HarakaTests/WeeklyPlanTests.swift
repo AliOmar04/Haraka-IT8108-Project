@@ -58,6 +58,7 @@ struct WeeklyPlanMakerTests {
             #expect(training >= 3)
             #expect(plan.calories >= 1_500)
             #expect(!plan.reason.isEmpty)
+            #expect(plan.reason.count <= WeeklyPlanRules.maximumReasonLength)
         }
     }
 
@@ -125,6 +126,22 @@ struct WeeklyPlanRulesTests {
         #expect(plan.days[0].name == "Upper Body")
         #expect(plan.reason == "You want to move more.")
         #expect(!plan.isAccepted)
+    }
+
+    @Test func theReasonIsAtMostTwoSentences() throws {
+        let json = PlanFixture.json(why: "You slept 6.5 hours, so this week is easier. Workouts are in the evening. Your steps were great!")
+        let plan = try #require(PlanFixture.checked(json, PlanFixture.input()))
+        #expect(plan.reason == "You slept 6.5 hours, so this week is easier. Workouts are in the evening.")
+    }
+
+    @Test func aReasonThatIsTooLongIsShortened() throws {
+        let long = String(repeating: "very ", count: 40) + "long."
+        let first = try #require(PlanFixture.checked(PlanFixture.json(why: "Your week is easier. " + long), PlanFixture.input()))
+        #expect(first.reason == "Your week is easier.")
+
+        let input = PlanFixture.input(goals: [.buildMuscle], feelsLike: 41)
+        let replaced = try #require(PlanFixture.checked(PlanFixture.json(why: long), input))
+        #expect(replaced.reason == "This week is made to help you build muscle. Workouts are in the evening because of the heat.")
     }
 
     @Test func sevenTrainingDaysBecomeAtMostFive() throws {
@@ -366,8 +383,29 @@ struct ClientAIPlanTests {
         let store = CoachStore()
         await store.load()
         let item = try #require(store.attentionItems.first { $0.kind == .aiPlan })
-        store.approveAIPlan(for: item.client.id)
+        try await store.approveAIPlan(for: item.client.id)
         #expect(!store.attentionItems.contains { $0.kind == .aiPlan })
+        // Opening the dashboard again doesn't bring it back.
+        await store.load()
+        #expect(!store.attentionItems.contains { $0.kind == .aiPlan })
+    }
+
+    @Test func aPlanTheMemberSendsReachesTheCoachAndTheApprovalComesBack() async throws {
+        let store = CoachStore()
+        await store.load()
+        let member = store.memberClientID
+        let plan = WeeklyPlanMaker.plan(for: PlanFixture.input(goals: [.buildMuscle]))
+        #expect(store.planReview(for: member) == nil)
+
+        try await store.sendPlan(plan, to: ExpertStore.demoCoachID)
+        #expect(await !store.isPlanApproved(plan.id))
+        await store.load()
+        #expect(store.planReview(for: member)?.plan == plan, "The coach sees the plan the member sent")
+        #expect(store.attentionItems.contains { $0.kind == .aiPlan && $0.client.id == member })
+
+        try await store.approveAIPlan(for: member)
+        #expect(!store.attentionItems.contains { $0.kind == .aiPlan && $0.client.id == member })
+        #expect(await store.isPlanApproved(plan.id))
     }
 
     @Test func theClientsGoalDecidesThePlan() {

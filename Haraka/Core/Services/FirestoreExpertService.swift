@@ -13,11 +13,13 @@ import Foundation
 ///   transaction as the booking and can't be overwritten, so two members, even on two phones booking
 ///   at the same moment, can never hold the same hour.
 /// - `expertProfiles/{expertID}`: what the expert changed on their Schedule tab: `workingHours`
-///   (weekday → `open`/`close`), `busyHours`, `unavailableSlots`, and members' `reviews`.
+///   (weekday → `open`/`close`), `busyHours`, `unavailableSlots`, what they wrote about themselves
+///   (`specialties`, `languages`, `price`, `years`, `modes`, `isFemale`, `bio`), and members' `reviews`.
 /// - `gyms/{gymID}`: a gym's opening hours, when an admin changed them.
 ///
-/// The expert profiles themselves (name, price, rating) are still the sample marketplace, and a coach
-/// account acts as the sample coach (`ExpertStore.demoCoachID`), an advisor as the sample advisor.
+/// The experts are the coach and advisor accounts in `users`. The expert id is the account id, and an
+/// expert is listed once an admin approved them (`verification` is "approved", Feature 15). The sample
+/// experts are not listed for a real account, because nobody would answer a booking with them.
 /// When nobody is signed in with Firebase (the Debug role picker), everything stays on this phone,
 /// as before.
 ///
@@ -64,11 +66,52 @@ final class FirestoreExpertService: ExpertService {
     // MARK: Experts and gyms
 
     func experts() async throws -> [Expert] {
-        let experts = try await sample.experts()
-        guard isSignedIn else { return experts }
-        let snapshot = try await withDeadline(timeout) { try await self.profilesCollection.getDocuments() }
-        let saved = Dictionary(snapshot.documents.map { ($0.documentID, $0.data()) }) { first, _ in first }
-        return experts.map { expert in saved[expert.id].map { Self.apply($0, to: expert) } ?? expert }
+        guard isSignedIn else { return try await sample.experts() }
+        let accounts = database.collection("users")
+            .whereField("role", in: [UserRole.coach.rawValue, UserRole.advisor.rawValue]).limit(to: 100)
+        let details = profilesCollection
+        let (users, profiles) = try await withDeadline(timeout) {
+            async let users = accounts.getDocuments()
+            async let profiles = details.getDocuments()
+            return try await (users, profiles)
+        }
+        let saved = Dictionary(profiles.documents.map { ($0.documentID, $0.data()) }) { first, _ in first }
+        return users.documents
+            .compactMap { Self.expert(id: $0.documentID, user: $0.data()) }
+            .map { expert in saved[expert.id].map { Self.apply($0, to: expert) } ?? expert }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// A coach or advisor account as an expert, before what they saved on their profile. Nil for
+    /// anyone else.
+    static func expert(id: String, user: [String: Any]) -> Expert? {
+        guard let name = user["name"] as? String, !name.isEmpty else { return nil }
+        let kind: ExpertKind
+        switch (user["role"] as? String).flatMap(UserRole.init(rawValue:)) {
+        case .coach: kind = .fitnessCoach
+        case .advisor: kind = .nutritionAdvisor
+        default: return nil
+        }
+        return Expert(
+            id: id, name: name, kind: kind, isVerified: user["verification"] as? String == "approved",
+            isFemale: false, specialties: [], languages: [], levels: Set(ProgramLevel.allCases), modes: [.online],
+            pricePerSession: 0, rating: 0, reviewCount: 0, yearsExperience: 0, clientCount: 0,
+            credentials: [], bio: "", reviews: [], busyHours: []
+        )
+    }
+
+    func saveDetails(of expert: Expert) async throws {
+        guard isSignedIn else { return try await sample.saveDetails(of: expert) }
+        let fields: [String: Any] = [
+            "specialties": expert.specialties,
+            "languages": expert.languages,
+            "price": expert.pricePerSession,
+            "years": expert.yearsExperience,
+            "modes": expert.modes.map(\.rawValue).sorted(),
+            "isFemale": expert.isFemale,
+            "bio": expert.bio,
+        ]
+        try await withDeadline(timeout) { try await self.profilesCollection.document(expert.id).setData(fields, merge: true) }
     }
 
     func gyms() async throws -> [Gym] {
@@ -222,7 +265,8 @@ final class FirestoreExpertService: ExpertService {
         }
         try await withDeadline(timeout) { try await batch.commit() }
 
-        let expert = Self.expertName(booking.expertID)
+        // Only the expert answers a request, so the signed-in account is the expert.
+        let expert = accountName()
         let notification = status == .confirmed
             ? AppNotification(
                 kind: .booking,
@@ -267,7 +311,7 @@ final class FirestoreExpertService: ExpertService {
             await notifier.send(AppNotification(
                 kind: .booking,
                 title: String(localized: "Session cancelled"),
-                message: String(localized: "\(Self.expertName(booking.expertID)) cancelled your session on \(Self.when(booking))."),
+                message: String(localized: "\(accountName()) cancelled your session on \(Self.when(booking))."),
                 date: now()
             ), to: .account(booking.memberID))
         }
@@ -312,10 +356,6 @@ final class FirestoreExpertService: ExpertService {
         return SlotHold(expertID: expertID, start: start, minutes: data["minutes"] as? Int ?? 60, bookingID: bookingID)
     }
 
-    private static func expertName(_ id: Expert.ID) -> String {
-        SampleExperts.all.first { $0.id == id }?.name ?? String(localized: "Your expert")
-    }
-
     private static func when(_ booking: Booking) -> String {
         booking.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
     }
@@ -335,9 +375,16 @@ final class FirestoreExpertService: ExpertService {
         return result
     }
 
-    /// The sample expert with what was saved for them in `expertProfiles`.
-    private static func apply(_ data: [String: Any], to expert: Expert) -> Expert {
+    /// The expert with what was saved for them in `expertProfiles`.
+    static func apply(_ data: [String: Any], to expert: Expert) -> Expert {
         var expert = expert
+        if let specialties = data["specialties"] as? [String] { expert.specialties = specialties }
+        if let languages = data["languages"] as? [String] { expert.languages = languages }
+        if let price = data["price"] as? Int { expert.pricePerSession = price }
+        if let years = data["years"] as? Int { expert.yearsExperience = years }
+        if let modes = data["modes"] as? [String] { expert.modes = Set(modes.compactMap(CoachSession.Mode.init(rawValue:))) }
+        if let isFemale = data["isFemale"] as? Bool { expert.isFemale = isFemale }
+        if let bio = data["bio"] as? String { expert.bio = bio }
         if let working = data["workingHours"] as? [String: Any] { expert.workingHours = hours(from: working) }
         if let busy = data["busyHours"] as? [Int] { expert.busyHours = Set(busy) }
         if let slots = data["unavailableSlots"] as? [Timestamp] { expert.unavailableSlots = Set(slots.map { $0.dateValue() }) }

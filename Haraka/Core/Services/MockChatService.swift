@@ -88,6 +88,9 @@ final class MockChatService: ChatService {
     // MARK: Opening and starting chats
 
     func open(_ target: ChatTarget) async throws -> ChatConversation {
+        if let personID = target.personID {
+            return try await startDirectChat(with: ChatPerson(id: personID, name: target.title))
+        }
         if var chat = chats[target.id] {
             guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
             let needsAdmin = chat.adminIDs.isEmpty

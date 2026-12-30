@@ -49,6 +49,12 @@ final class WellnessStore {
         hasLoaded = true
     }
 
+    /// Asks for the weather again when Home opens, since it changes during the day.
+    func refreshContext() async {
+        guard let latest = try? await service.context(at: now) else { return }
+        context = latest
+    }
+
     /// Uses the accepted AI plan's targets, or the standard ones when there is no plan.
     func use(_ targets: WellnessTargets) {
         self.targets = targets

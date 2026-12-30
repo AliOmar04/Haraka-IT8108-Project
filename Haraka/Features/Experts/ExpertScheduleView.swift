@@ -33,6 +33,12 @@ struct ExpertScheduleView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, Spacing.cardGap * 3)
                 } else {
+                    if store.allExperts.contains(where: { $0.id == expertID && !$0.isVerified }) {
+                        Text("Members can find and book you once an admin approves your account.")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityIdentifier("schedule.pending")
+                    }
                     requestsCard
                     sessionsCard
                     ExpertAvailabilityCard(expertID: expertID)
@@ -46,7 +52,7 @@ struct ExpertScheduleView: View {
         .navigationTitle("Schedule")
         .navigationBarTitleDisplayMode(.large)
         .task {
-            if !store.hasLoaded { await store.load() }
+            await store.refresh()
         }
         .harakaAnimation(Motion.standard, value: requestRows.map(\.id))
         .confirmationDialog(

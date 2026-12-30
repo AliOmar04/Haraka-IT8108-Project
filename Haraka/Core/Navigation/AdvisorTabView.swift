@@ -33,6 +33,7 @@ enum AdvisorTab: HarakaTab {
 /// Advisor tab bar: Clients · Meal Plans · Messages · Schedule · Profile.
 /// Each tab owns its own NavigationStack, so its back stack survives tab switches.
 struct AdvisorTabView: View {
+    @Environment(AppState.self) private var appState
     @State private var selection: AdvisorTab = .clients
 
     var body: some View {
@@ -47,7 +48,7 @@ struct AdvisorTabView: View {
         case .clients: AdvisorClientsRootView()
         case .mealPlans: MealPlansRootView()
         case .messages: MessagesRootView()
-        case .schedule: ExpertScheduleView(expertID: ExpertStore.demoAdvisorID)
+        case .schedule: ExpertScheduleView(expertID: ExpertStore.expertID(for: appState.currentUser) ?? ExpertStore.demoAdvisorID)
         case .profile: StaffProfileView(role: .advisor)
         }
     }
