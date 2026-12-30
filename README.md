@@ -100,7 +100,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 **Done (F9):** Profile shows the level, streak and badges. Achievements has 12 badges (tap one to see how to earn it), milestones and personal records. Badge Unlocked appears when a badge is earned, and can post it to the Community feed.
 
-**How XP works (`XPMath`):** a completed habit is 10 XP, a personal record 25, a workout 50, a finished challenge 100, and a badge 50 to 500. Level *n* starts at 50 × *n* × (*n* − 1) XP.
+**How XP works (`XPMath`):** a completed habit is 10 XP, a personal record 25, a workout 50, a finished challenge 100 (the sample challenges don't count), and a badge 50 to 500. Level *n* starts at 50 × *n* × (*n* − 1) XP.
 
 **Habits demo:** with `-sampleData`, open Home → Today's habits and tap +1 on Drink water three times. The seventh day on target unlocks the Hydrated badge.
 

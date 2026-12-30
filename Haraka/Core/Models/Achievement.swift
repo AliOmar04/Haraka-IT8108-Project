@@ -43,8 +43,10 @@ extension ActivityStats {
         ramadanDays = habits.reduce(into: Set<String>()) { $0.formUnion($1.doneDays) }.count { Self.isInRamadan($0) }
 
         self.activitiesJoined = activitiesJoined
+        // Every new account gets the sample challenges, so their scores aren't something the member did.
         let finished = challenges.filter {
-            $0.phase(at: now, calendar: calendar) == .ended && $0.participant(id: memberID)?.hasAccepted == true
+            !SampleChallenges.ids.contains($0.id)
+                && $0.phase(at: now, calendar: calendar) == .ended && $0.participant(id: memberID)?.hasAccepted == true
         }
         challengesFinished = finished.count
         challengesWon = finished.count { challenge in

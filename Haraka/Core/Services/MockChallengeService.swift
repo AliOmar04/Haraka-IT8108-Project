@@ -151,6 +151,9 @@ enum SampleChallenges {
         ),
     ]
 
+    /// The ids of the sample challenges. They never earn XP or badges (`ActivityStats`).
+    static let ids = Set(challenges(around: .now, calendar: .current, member: friends[0]).map(\.id))
+
     /// Dates are relative to `now`, so the sample data never goes stale.
     static func challenges(around now: Date, calendar: Calendar, member: Friend) -> [Challenge] {
         let today = calendar.startOfDay(for: now)
