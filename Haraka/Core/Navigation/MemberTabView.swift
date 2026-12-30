@@ -31,7 +31,7 @@ enum MemberTab: HarakaTab {
 }
 
 /// Member tab bar: Home · Train · Nutrition · Community · Profile, plus the separate orange
-/// `+` (Quick Log) button. Each tab owns its own NavigationStack, so its back stack survives
+/// `+` (Quick Log) button on Home's main screen. Each tab owns its own NavigationStack, so its back stack survives
 /// tab switches. Quick Log opens as a sheet over whichever tab is showing.
 struct MemberTabView: View {
     /// The selected tab and the Quick Log sheet. Shared with the screens through the
@@ -58,7 +58,8 @@ struct MemberTabView: View {
     @ViewBuilder
     private func root(for tab: MemberTab) -> some View {
         switch tab {
-        case .home: HomeRootView()
+        // Quick Log records Home's wellness data, so the `+` shows on Home's main screen only.
+        case .home: HomeRootView().showsFloatingAction()
         case .train: TrainRootView()
         case .nutrition: NutritionRootView()
         case .community: CommunityRootView()
