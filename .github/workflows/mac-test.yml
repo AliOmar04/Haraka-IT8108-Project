@@ -1,0 +1,38 @@
+name: Mac test
+on:
+  push:
+    branches: [ci/small-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { part: [0] }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if k.endswith('iOS-27-2') for x in v if x['name']=='iPhone 17'][0])")
+          echo "ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" || true
+          for n in 1 2 3; do xcodebuild -resolvePackageDependencies -project Haraka.xcodeproj -scheme Haraka -derivedDataPath dd > pk.log 2>&1 && break; sleep 15; done
+          xcodebuild build-for-testing -project Haraka.xcodeproj -scheme Haraka -destination "platform=iOS Simulator,id=$id" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u; tail -30 build.log; exit 1; }
+          echo WARNINGS; grep -E "warning:" build.log | sort -u | cut -c1-300 | head -40 || true
+      - name: Unit tests
+        if: matrix.part == 0
+        run: |
+          xcodebuild test-without-building -project Haraka.xcodeproj -scheme Haraka -destination "platform=iOS Simulator,id=$ID" -derivedDataPath dd -parallel-testing-enabled NO -only-testing:HarakaTests > test.log 2>&1 && s=0 || s=$?
+          grep -E "✘|error:|Test run with|\*\* TEST" test.log | cut -c1-300 | tail -40
+          exit $s
+      - name: Screen tests
+        if: always()
+        run: |
+          tests=$(grep -oE "func test[A-Za-z0-9]*" HarakaUITests/HarakaUITests.swift | awk '{print "-only-testing:HarakaUITests/HarakaUITests/"$2}' | sort -u | awk '/Plan|Expert/')
+          xcodebuild test-without-building -project Haraka.xcodeproj -scheme Haraka -destination "platform=iOS Simulator,id=$ID" -derivedDataPath dd -parallel-testing-enabled NO $tests > ui.log 2>&1 && s=0 || s=$?
+          grep -E "error:|Test Case .*(passed|failed)|\*\* TEST" ui.log | cut -c1-300
+          exit $s
