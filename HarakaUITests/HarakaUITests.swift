@@ -1426,6 +1426,36 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("reports.row.2040").exists)
     }
 
+    /// Warn asks first, then sends the warning; the report is settled and leaves the queue.
+    @MainActor
+    func testAdminWarnsTheAuthorOfAReportedPost() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        // Warn and Suspend act on the author, so they are in the More menu.
+        element("report.more").tap()
+        element("report.warn").tap()
+
+        let send = app.buttons["Send Warning"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "Warning asks first")
+        send.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8), "The report leaves the queue")
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    /// Dismiss needs no confirmation: the content stays and the report leaves the queue.
+    @MainActor
+    func testAdminDismissesAReport() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.dismiss").tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8), "The report leaves the queue")
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
     /// The admin closes a gym day and reopens it; the day shows "Closed" in between.
     @MainActor
     func testAdminCanCloseAndReopenAGymDay() throws {
@@ -1449,6 +1479,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "admin")
         element("tab.admin.reports").tap()
         element("reports.row.2041").tap()
+        element("report.more").tap()
         element("report.sanction").tap()
 
         XCTAssertFalse(element("sanction.save").isEnabled, "A reason has to be chosen first")
@@ -1466,6 +1497,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "admin")
         element("tab.admin.reports").tap()
         element("reports.row.2041").tap()
+        element("report.more").tap()
         element("report.sanction").tap()
         element("sanction.kind").buttons["Ban"].tap()
         element("sanction.reason.dangerousAdvice").tap()
