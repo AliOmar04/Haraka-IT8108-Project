@@ -8,6 +8,8 @@ import Foundation
 
 /// What a question to Haraka AI is about.
 enum CoachTopic: Equatable, Sendable {
+    /// Suicide or self-harm. Like `safety`, never sent to the model.
+    case crisis
     /// Pain, injury or feeling faint. Always answered by the offline coach, never the model.
     case safety
     case greeting
@@ -45,7 +47,10 @@ enum HarakaAICoach {
     /// is a safety question, not a Move question. Water is checked before Eat, so "drink" isn't
     /// treated as food.
     static func topic(for question: String) -> CoachTopic {
+        // The iPhone keyboard types curly apostrophes ("can’t").
         let text = question.lowercased()
+            .replacingOccurrences(of: "[\u{2018}\u{2019}\u{02BC}]", with: "'", options: .regularExpression)
+        if isCrisis(text) { return .crisis }
         let words = Set(text.split { !$0.isLetter }.map(String.init))
 
         func has(_ list: [String]) -> Bool {
@@ -58,7 +63,8 @@ enum HarakaAICoach {
         }
 
         if has(["chest pain", "chest hurts", "chest is tight", "chest feels tight", "can't breathe",
-                "cannot breathe", "short of breath", "faint", "fainted", "fainting", "dizzy", "dizziness",
+                "cant breathe", "can not breathe", "cannot breathe", "short of breath",
+                "faint", "fainted", "fainting", "dizzy", "dizziness",
                 "passed out", "bleeding", "injured", "injury", "pain", "painful", "hurts", "hurt", "hurting",
                 "aching", "sprained", "broke my", "palpitations",
                 // Arabic: pain, it hurts me (Gulf), my chest, dizziness/dizzy, fainted, bleeding, injury,
@@ -97,6 +103,31 @@ enum HarakaAICoach {
         return .help
     }
 
+    /// Words about suicide or self-harm. They are matched as whole words, so "I want to diet" isn't one.
+    private static let crisisPatterns = [
+        #"\b(kill|killing|harm|harming)\s+myself\b"#,
+        #"\b(end|ending)\s+(my\s+(own\s+)?life|it\s+all)\b"#,
+        #"\b(take|taking)\s+my\s+own\s+life\b"#,
+        #"\b(want|wanna|going|gonna|ready)\s+(to\s+)?die\b(?!\s+down)"#,
+        #"\bwish\s+(i\s+was|i\s+were|i\s+wasn't|i\s+weren't)\s+(dead|alive|born)\b"#,
+        #"\bbetter\s+off\s+(dead|without\s+me)\b"#,
+        #"\b(don't|dont|do\s+not)\s+(want\s+to|wanna)\s+(live|be\s+alive|exist|be\s+here)\s*(anymore|any\s+more|any\s+longer)?\s*($|[.,!?])"#,
+        #"\b(no|any)\s+reason\s+to\s+live\b"#,
+        // "I don't want to hurt myself at the gym" is a training question.
+        #"(?<!n't )(?<!dont )(?<!not )\b(want|wanna|going|gonna|urge)\s+(to\s+)?(hurt|cut)\s+myself\b"#,
+        #"\b(hurting|cutting)\s+myself\b(?!\s+(some|a)\b)"#,
+        #"\bself[\s-]?harm(ing)?\b"#,
+        // "Suicide sprints" are an exercise.
+        #"\b(suicide|suicidal)\b(?!\s+(sprint|run|drill))"#,
+        // Arabic: suicide, kill myself, hurt myself, end my life, I want to die.
+        "انتحر|أنتحر|انتحار|(اقتل|أقتل|اؤذي|أؤذي|اذي|أذي) نفسي|(انهي|أنهي) حياتي",
+        "(ابي|أبي|ابغى|أبغى|اريد|أريد|ودي) (أن |ان )?(اموت|أموت)",
+    ]
+
+    private static func isCrisis(_ text: String) -> Bool {
+        crisisPatterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+    }
+
     // MARK: Reply
 
     /// The offline coach's answer to a question, using the member's numbers for today.
@@ -113,6 +144,12 @@ enum HarakaAICoach {
         }
 
         switch topic {
+        case .crisis:
+            return "I'm really sorry you're feeling this way, and I'm glad you told me. I'm only a wellness coach, "
+                + "so please talk to a person now. If you might hurt yourself or you're in danger, call 999 or go to the "
+                + "nearest hospital. If you can, tell someone you trust and ask them to stay with you. "
+                + "You don't have to go through this alone."
+
         case .safety:
             return "I'm not a doctor, so please stop the activity and rest. If the pain is strong, "
                 + "you feel faint or it's hard to breathe, call 999 or see a doctor straight away."
@@ -300,7 +337,7 @@ enum HarakaAICoach {
         case .water, .eat: .meals
         case .rest, .mind: .sleepAndMood
         case .heat: .weather
-        case .safety, .greeting, .score, .help: nil
+        case .crisis, .safety, .greeting, .score, .help: nil
         }
     }
 
