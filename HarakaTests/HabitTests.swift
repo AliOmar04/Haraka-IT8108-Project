@@ -285,3 +285,13 @@ private final class FailingHabitService: HabitService {
     func progress(of buddy: HabitBuddy) async throws -> BuddyProgress? { nil }
     func share(_ progress: BuddyProgress) async throws { throw URLError(.notConnectedToInternet) }
 }
+
+struct HabitFormatTests {
+    @Test func oneIsWrittenInTheSingular() {
+        #expect(HabitFormat.amount(1, .custom) == "1 time")
+        #expect(HabitFormat.amount(2, .custom) == "2 times")
+        #expect(HabitFormat.amount(1, .water) == "1 glass")
+        #expect(HabitFormat.amount(1, .eating) == "1 meal")
+        #expect(HabitFormat.progress(0, of: 1, .custom) == "0 of 1 time")
+    }
+}

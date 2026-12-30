@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 import Testing
 @testable import Haraka
 
@@ -29,6 +30,24 @@ struct GroupActivityFilterTests {
         #expect(ActivityFilter.allCases.count == ActivityType.allCases.count + 2)
         #expect(ActivityFilter.allCases.first == .all)
         #expect(ActivityFilter.allCases.last == .womenOnly)
+    }
+
+    @Test func theMapShowsEveryMatchingActivityWithoutZoomingInTooFar() {
+        for filter in ActivityFilter.allCases {
+            let shown = activities.filter(filter.matches)
+            let region = NearbyActivitiesView.region(showing: shown)
+
+            #expect(region.span.latitudeDelta >= 0.04)
+            #expect(region.span.longitudeDelta >= 0.04)
+            #expect(shown.allSatisfy {
+                abs($0.location.latitude - region.center.latitude) < region.span.latitudeDelta / 2
+                    && abs($0.location.longitude - region.center.longitude) < region.span.longitudeDelta / 2
+            })
+        }
+    }
+
+    @Test func withNoActivitiesTheMapShowsManama() {
+        #expect(NearbyActivitiesView.region(showing: []).center.latitude == NearbyActivitiesView.manama.center.latitude)
     }
 }
 
