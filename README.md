@@ -89,7 +89,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 | Feature | Screens | Status |
 |---|---|---|
-| 3 ★ Workouts (F4) | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the program, templates and exercises ship with the app) |
+| 3 ★ Workouts (F4) | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the coach program comes from Feature 9; the templates and exercises ship with the app) |
 | 3 ★ Live Group Activities (F5) | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session ✅ | ✅ 3 / 3 (activities, joins and live sessions are in Firestore; other members' movement is sample data in the demo) |
 | 4 Goals & Habits (F6) | 6.1 Habits ✅ · 6.2 New Goal ✅ | ✅ 2 / 2 (saved to the signed-in account in Firestore) |
 | 4 Achievements, Badges & Levels (F9) | 9.0 Profile ✅ · 9.1 Achievements ✅ · 9.2 Badge Unlocked ✅ | ✅ 3 / 3 (earned badges are in Firestore; XP is counted from the member's activity) |

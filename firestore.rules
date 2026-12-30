@@ -260,9 +260,11 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
     }
 
-    // Feature 13. A coach's programs, read and written by coach accounts only.
+    // Feature 13. A coach's programs. Only coach accounts write them; a member reads the ones assigned to them.
     match /coachPrograms/{programID} {
-      allow read, write: if isExpertAccount();
+      allow read: if isExpertAccount()
+        || (signedIn() && request.auth.uid in resource.data.get('assignedClientIDs', []));
+      allow write: if isExpertAccount();
     }
 
     // Feature 13. A workout a member shared with their coach by sending a form video. The member

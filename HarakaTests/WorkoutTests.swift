@@ -191,6 +191,108 @@ struct ActiveWorkoutViewModelTests {
     }
 }
 
+/// The program a coach assigned, shown on the "Continue program" card.
+@MainActor
+struct AssignedProgramTests {
+    private let press = SampleWorkouts.overheadPress
+
+    /// Two weeks with two days each.
+    private var assigned: CoachProgram {
+        let day = ProgramDay(name: "Push", exercises: [ProgramExercise(exercise: press, sets: 3, target: 8, restSeconds: 80)])
+        let week = ProgramWeek(days: [day, ProgramDay(exercises: day.exercises)])
+        return CoachProgram(name: "Strong Start", weeks: [week, week.duplicated()], assignedClientIDs: ["me"])
+    }
+
+    private func finished(_ planID: String?) -> CompletedWorkout {
+        CompletedWorkout(
+            name: "Push", kind: .strength, startedAt: .now, duration: 600, calories: 50, exercises: [], planID: planID
+        )
+    }
+
+    @Test func startsAtTheFirstDay() throws {
+        let program = try #require(Program(assigned, coachName: "Coach Tariq", completed: [finished(nil)]))
+        #expect(program.name == "Strong Start")
+        #expect(program.coachName == "Coach Tariq")
+        #expect(program.currentWeek == 1 && program.currentDay == 1)
+        #expect(program.progress == 0)
+        #expect(program.nextWorkout.name == "Push")
+        #expect(program.nextWorkout.exercises.first?.sets.map(\.reps) == [8, 8, 8])
+        #expect(program.nextWorkout.restSeconds == 80)
+        #expect(program.nextWorkout.estimatedMinutes == 6)
+    }
+
+    @Test func finishingEachDayMovesOnUntilNoneIsLeft() throws {
+        let coachProgram = assigned
+        var completed: [CompletedWorkout] = []
+        var seen: [String] = []
+        while let program = Program(coachProgram, coachName: "Coach", completed: completed), seen.count < 10 {
+            seen.append("\(program.currentWeek).\(program.currentDay)")
+            let session = ActiveWorkoutViewModel(plan: program.nextWorkout)
+            completed.append(session.finish(at: .now, previousBest: [:]))
+        }
+        #expect(seen == ["1.1", "1.2", "2.1", "2.2"])
+    }
+
+    @Test func aRepeatedOrHeldExerciseIsShownOnce() {
+        let day = ProgramDay(exercises: [
+            ProgramExercise(exercise: press, sets: 2, target: 10),
+            ProgramExercise(exercise: SampleCoaching.plank, sets: 3, target: 30, isTimed: true, restSeconds: 0),
+            ProgramExercise(exercise: press, sets: 1, target: 6),
+        ])
+        let plan = WorkoutPlan(day, id: "day", dayNumber: 2)
+        #expect(plan.name == "Day 2")
+        #expect(plan.exercises.map(\.exercise.name) == ["Overhead Press", "Plank (seconds)"])
+        #expect(plan.exercises.first?.sets.map(\.reps) == [10, 10, 6])
+    }
+
+    @Test func aWorkoutSavedBeforeProgramsStillLoads() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(finished("x"))) as? [String: Any])
+        json["planID"] = nil
+        let data = try JSONSerialization.data(withJSONObject: json)
+        #expect(try JSONDecoder().decode(CompletedWorkout.self, from: data).planID == nil)
+    }
+
+    @Test func theStoreMovesOnAfterSavingAndForgetsAnUnassignedProgram() async throws {
+        let service = AssignedProgramService(assigned: assigned)
+        let store = WorkoutStore(service: service)
+        await store.load()
+        let first = try #require(store.program)
+        #expect(first.currentDay == 1)
+
+        try await store.save(ActiveWorkoutViewModel(plan: first.nextWorkout).finish(at: .now, previousBest: [:]))
+        #expect(store.program?.currentDay == 2)
+
+        service.isOffline = true
+        await store.loadProgram()
+        #expect(store.program?.currentDay == 2)
+
+        service.isOffline = false
+        service.assigned = nil
+        await store.loadProgram()
+        #expect(store.program == nil)
+    }
+}
+
+/// Keeps workouts in memory and follows one coach program, which can be taken away.
+@MainActor
+private final class AssignedProgramService: WorkoutService {
+    var assigned: CoachProgram?
+    var isOffline = false
+    private var saved: [CompletedWorkout] = []
+
+    init(assigned: CoachProgram) { self.assigned = assigned }
+
+    func program(completed: [CompletedWorkout]) async throws -> Program? {
+        if isOffline { throw DeadlineError() }
+        return assigned.flatMap { Program($0, coachName: "Coach", completed: completed) }
+    }
+    func templates() async throws -> [WorkoutPlan] { [] }
+    func exercises() async throws -> [Exercise] { [] }
+    func history() async throws -> [CompletedWorkout] { saved }
+    func save(_ workout: CompletedWorkout) async throws { saved.append(workout) }
+    func delete(_ id: CompletedWorkout.ID) async throws { saved.removeAll { $0.id == id } }
+}
+
 @MainActor
 struct WorkoutStoreTests {
 
@@ -372,7 +474,7 @@ struct WorkoutStoreTests {
 private struct FailingWorkoutService: WorkoutService {
     struct LoadError: Error {}
 
-    func program() async throws -> Program? { throw LoadError() }
+    func program(completed: [CompletedWorkout]) async throws -> Program? { throw LoadError() }
     func templates() async throws -> [WorkoutPlan] { throw LoadError() }
     func exercises() async throws -> [Exercise] { throw LoadError() }
     func history() async throws -> [CompletedWorkout] { throw LoadError() }
@@ -386,7 +488,7 @@ private final class SlowHistoryService: WorkoutService {
     var whileLoading: () throws -> Void = {}
     var whileSaving: () -> Void = {}
 
-    func program() async throws -> Program? { SampleWorkouts.program }
+    func program(completed: [CompletedWorkout]) async throws -> Program? { SampleWorkouts.program }
     func templates() async throws -> [WorkoutPlan] { SampleWorkouts.templates }
     func exercises() async throws -> [Exercise] { SampleWorkouts.exercises }
     func history() async throws -> [CompletedWorkout] {
@@ -402,7 +504,7 @@ private final class SlowHistoryService: WorkoutService {
 private struct HistoryFailsService: WorkoutService {
     let failsHistory: Bool
 
-    func program() async throws -> Program? { SampleWorkouts.program }
+    func program(completed: [CompletedWorkout]) async throws -> Program? { SampleWorkouts.program }
     func templates() async throws -> [WorkoutPlan] { SampleWorkouts.templates }
     func exercises() async throws -> [Exercise] { SampleWorkouts.exercises }
     func history() async throws -> [CompletedWorkout] {

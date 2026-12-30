@@ -27,7 +27,18 @@ final class FirestoreWorkoutService: WorkoutService {
         database.collection("members").document(memberID()).collection("workouts")
     }
 
-    func program() async throws -> Program? { SampleWorkouts.program }
+    /// The program a coach assigned to the member (Feature 13 saves it in `coachPrograms`).
+    func program(completed: [CompletedWorkout]) async throws -> Program? {
+        let query = database.collection("coachPrograms").whereField("assignedClientIDs", arrayContains: memberID())
+        let documents = try await withDeadline(timeout) { try await query.getDocuments().documents }
+        for document in documents {
+            guard let assigned = try? document.data(as: CoachProgram.self) else { continue }
+            let coachName = document.get("coachName") as? String ?? String(localized: "Your coach")
+            if let program = Program(assigned, coachName: coachName, completed: completed) { return program }
+        }
+        return nil
+    }
+
     func templates() async throws -> [WorkoutPlan] { SampleWorkouts.templates }
     func exercises() async throws -> [Exercise] { SampleWorkouts.exercises }
 
