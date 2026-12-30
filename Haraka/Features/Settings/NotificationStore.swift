@@ -11,9 +11,33 @@ final class NotificationStore {
     private(set) var didFailToLoad = false
 
     @ObservationIgnored private let service: any NotificationService
+    @ObservationIgnored private let banners: any NotificationBannerShowing
 
-    init(service: any NotificationService = MockNotificationService()) {
+    /// - Parameter banners: shows a notification that arrives while the app runs as a system banner.
+    init(service: any NotificationService = MockNotificationService(), banners: any NotificationBannerShowing = NoNotificationBanners()) {
         self.service = service
+        self.banners = banners
+    }
+
+    /// Follows the inbox while an account is signed in. A notification that arrives (a booking request,
+    /// an expert's answer, a new report for admins) joins the list and shows as a banner, also when
+    /// the app is in the background. Notifications that were already there when it starts get no banner.
+    func listen() async {
+        guard let updates = service.updates() else { return }
+        await banners.prepare()
+        var known: Set<AppNotification.ID>?
+        for await items in updates {
+            let sorted = items.sorted { $0.date > $1.date }
+            if let known {
+                for item in sorted where !item.isRead && !known.contains(item.id) {
+                    await banners.show(item)
+                }
+            }
+            known = Set(sorted.map(\.id))
+            notifications = sorted
+            didFailToLoad = false
+            hasLoaded = true
+        }
     }
 
     func load() async {

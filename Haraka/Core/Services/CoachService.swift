@@ -29,4 +29,12 @@ protocol CoachService {
 
     /// Sends a reminder to a client who missed workouts.
     func nudge(_ clientID: Client.ID) async throws
+
+    /// The client id of the signed-in member, for the member's side (Screen 13.4).
+    var memberClientID: Client.ID { get }
+}
+
+extension CoachService {
+    /// Sample data: the member demo role is the coach's client Fatima.
+    var memberClientID: Client.ID { CoachStore.demoMemberClientID }
 }

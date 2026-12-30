@@ -15,6 +15,7 @@ struct NutritionRootView: View {
     @State private var editsTargets = false
     @State private var saveFailed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum LoggingRoute: Identifiable {
         case search(NutritionMealSlot), scan(NutritionMealSlot), custom(NutritionMealSlot)
@@ -174,7 +175,14 @@ struct NutritionRootView: View {
     private var controls: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.small) {
-                DatePicker("Diary date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                // At accessibility text sizes the label goes above the date, or the date squeezes it to one letter wide.
+                if typeSize.isAccessibilitySize {
+                    Text("Diary date")
+                    DatePicker("Diary date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                        .labelsHidden()
+                } else {
+                    DatePicker("Diary date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                }
                 Toggle("Ramadan Mode", isOn: Binding(
                     get: { store.ramadan },
                     set: { isOn in save { try await store.setRamadan(isOn) } }

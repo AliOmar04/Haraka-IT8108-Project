@@ -106,6 +106,21 @@ struct WellnessMathTests {
         #expect(counted.caloriesBurned == 210)
     }
 
+    @Test func todaysDiaryFoodsCountTowardsEat() {
+        // 100 kcal and 0.6 g of protein each: two of them are 1 g, not 1 + 1.
+        let food = NutritionFood(id: "snack", name: "Snack", portion: "1 piece", values: NutritionValues(calories: 100, protein: 0.6))
+        let day = WellnessDay(date: Calendar.current.startOfDay(for: Fixture.now), caloriesEaten: 90, proteinGrams: 8)
+        let meals = [
+            NutritionEntry(date: Fixture.now, slot: .snacks, serving: NutritionServing(food: food, count: 2)),
+            NutritionEntry(date: Fixture.now.addingTimeInterval(-86_400), slot: .snacks, serving: NutritionServing(food: food)),
+        ]
+
+        let counted = WellnessMath.including(meals: meals, in: day)
+
+        #expect(counted.caloriesEaten == 290, "Added to what was already logged, without yesterday's food")
+        #expect(counted.proteinGrams == 9)
+    }
+
     @Test func theTipTargetsTheWeakestPillar() {
         var day = Fixture.perfectDay
         day.sleepMinutes = 400 // 50 minutes short of 7 h 30 m
@@ -271,9 +286,28 @@ struct WellnessStoreTests {
         #expect(store.days.count == 30)
         #expect(Calendar.current.isDate(store.today.date, inSameDayAs: Fixture.now))
         #expect(store.today.steps == 6_240)
-        #expect(store.trend(.week, including: []).count == 7)
+        #expect(store.trend(.week, including: [], meals: []).count == 7)
         #expect(store.dayPart == .evening)
         #expect(store.isHot)
+    }
+
+    /// The member's day, the trend and a corrected or deleted meal always agree with the diary.
+    @Test func theEatScoreFollowsTheNutritionDiary() async throws {
+        let store = await Fixture.store()
+        let machboos = try #require(NutritionFood.catalog.first { $0.id == "machboos" })
+        let meal = NutritionEntry(date: Fixture.now, slot: .lunch, serving: NutritionServing(food: machboos))
+        let yesterday = NutritionEntry(
+            date: Fixture.now.addingTimeInterval(-86_400), slot: .lunch, serving: NutritionServing(food: machboos)
+        )
+
+        #expect(store.scores(for: store.today(including: [], meals: [])).eat == 78)
+        #expect(store.scores(for: store.today(including: [], meals: [meal])).eat == 80)
+        #expect(store.today.caloriesEaten == 1_840, "The diary's calories aren't saved a second time")
+
+        let before = store.trend(.week, including: [], meals: [])
+        let after = store.trend(.week, including: [], meals: [yesterday])
+        #expect(before[5].score != after[5].score, "An earlier day counts its own meals")
+        #expect(before[6].score == after[6].score)
     }
 
     @Test func loggingWaterAddsAGlassAndUndoRemovesIt() async throws {

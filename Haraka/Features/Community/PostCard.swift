@@ -149,7 +149,8 @@ struct PostCard: View {
     // MARK: Actions
 
     private var actions: some View {
-        HStack(spacing: Spacing.cardGap) {
+        // Stacked at accessibility text sizes, where three in a row cut "Share" to "S".
+        AccessibleRow(spacing: Spacing.cardGap) {
             Button {
                 run { try await store.toggleLike(post) }
             } label: {

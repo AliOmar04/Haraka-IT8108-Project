@@ -187,7 +187,8 @@ struct LiveSessionView: View {
     /// 3 · Distance, average pace and time.
     private var stats: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: Spacing.tileGap) {
+            // Stacks at accessibility sizes so labels and values aren't cut off.
+            AccessibleRow(spacing: Spacing.tileGap) {
                 LiveStat(label: "Distance", value: Text("\(session.distanceKm, format: .number.precision(.fractionLength(2))) km"))
                     .accessibilityIdentifier("live.distance")
                 if session.activity.type == .cycle {
@@ -261,7 +262,8 @@ struct LiveSessionView: View {
 
     /// 6 · SOS, Pause (or Resume) and End.
     private var controls: some View {
-        HStack(spacing: Spacing.cardGap) {
+        // Stacks at accessibility sizes so SOS, Pause and End stay readable.
+        AccessibleRow(spacing: Spacing.cardGap) {
             Button {
                 isConfirmingSOS = true
             } label: {

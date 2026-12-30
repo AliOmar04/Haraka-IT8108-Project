@@ -12,24 +12,45 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 >
 > That way everyone can see what is done and what to work on next.
 
+## Features
+
+This is the final feature list. Each member develops two features and tests two others. ★ = advanced feature. "Was" gives the numbers from the Design Document: the code comments, the tests and the rest of this README still use them, written F1 to F15.
+
+| # | Feature | Was | What it does | Developer | Tester |
+|---|---|---|---|---|---|
+| 1 | Onboarding & Health Profile | F1 | Create an account or sign in, reset a forgotten password, choose a role, set wellness goals and a health profile, and take a short tour | Naser Alrayes | Mohammed Jaffar |
+| 2 | AI Wellness Coach & Wellness Score ★ | F2 + F3 | A home dashboard with the daily Wellness Score, its trend and Quick Log. An AI coach answers from the member's data, handles risky questions safely and prepares a weekly plan | Naser Alrayes | Ali Salem |
+| 3 | Workouts & Live Group Activities ★ | F4 + F5 | Start, log, save, edit and delete workouts. Find activities on a map, join them, and take part in a live session with real-time positions, a leaderboard, group messages and SOS | Mohammed Jaffar | Tariq Ahmed |
+| 4 | Goals, Habits & Achievements | F6 + F9 | Track daily habits and mood, create goals with reminders, and earn XP, badges and levels from activity | Mohammed Jaffar | Ali Salem |
+| 5 | Meal & Nutrition Logging | F7 | A food diary with calories and macros, food search, custom foods, and food suggestions from a meal photo | Ali Salem | Naser Alrayes |
+| 6 | Nutrition Advisor Hub | F8 | Advisors review a client's meals, send feedback, and create, assign, edit and delete meal plans | Ali Salem | Tariq Ahmed |
+| 7 | Challenges & Community | F10 + F11 | Friends, challenges with a live leaderboard, community groups with events, and a progress feed with photos, likes, comments and reports | Khalid Albuainain | Mohammed Jaffar |
+| 8 | Real-time Group Chat ★ | F12 | Direct and group chats with live messages, shared workouts, polls, pinned announcements, typing and seen status | Khalid Albuainain | Naser Alrayes |
+| 9 | Coach Programs & Expert Booking | F13 + F14 | Find, book and review coaches and advisors, who set their availability. Coaches build programs, review AI plans, and give feedback on workouts and form videos | Tariq Ahmed | Khalid Albuainain |
+| 10 | Admin Moderation & Expert Verification | F15 | Platform overview, reported content, warnings, suspensions and bans, flagged groups, gym opening hours, and verification of coaches and advisors | Tariq Ahmed | Khalid Albuainain |
+
+**Additional features** (Tariq Ahmed): **Account Settings** (edit the profile and health profile, privacy choices, change password, delete the account) and **Notifications** (a list with an unread count, mark as read and delete).
+
+**Changed since the prototype:** the 15 features became 10, because the tutor's feedback was to combine closely linked ones. Achievements moved from Ali to Mohammed. Barcode scan, Sign in with Apple, Apple Health, Apple Watch heart rate, video calls, AI meal plan drafting, a separate SOS contact, and photo, voice and location messages in chat were removed. Certificate upload, and creating or cancelling a group activity, are not included. [Design decisions](#design-decisions) explains the differences screen by screen.
+
 ## Team progress
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 28 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 30 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
-| Naser Alrayes | F1, F2 ★, F3 | 10 / 10 | 100% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
-| Mohammed Jaffar | F4, F5 ★, F6, F9 | 11 / 11 | 100% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
-| Ali Salem | F7, F8 | 6 / 6 | 100% | Created the GitHub repository |
-| Khalid Albuainain | F10 + F11 Community & Challenges, F12 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
-| Tariq Ahmed Guthyan | F13, F14, F15 | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 numbered features (F10 and F11 are presented as one) | **44 / 44** | **100%** | |
+| Naser Alrayes | 1, 2 ★ | 10 / 10 | 100% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
+| Mohammed Jaffar | 3 ★, 4 | 11 / 11 | 100% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
+| Ali Salem | 5, 6 | 6 / 6 | 100% | Created the GitHub repository |
+| Khalid Albuainain | 7, 8 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
+| Tariq Ahmed Guthyan | 9, 10, and the two additional features | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| **Team** | 10 features | **44 / 44** | **100%** | |
 
-★ = advanced feature.
+★ = advanced feature. **Built but not in `develop` yet:** the friends part of feature 7 (see Khalid's section).
 
 ### Team tasks (not part of one feature)
 
@@ -40,19 +61,19 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
 | Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)); the other screens still have to use it | Mohammed | 🟡 Service done, used by post photos (F11) and form videos (F13) |
-| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | 🟡 Published on 26 Dec 2026, with the F7 and F8 rules added. The ban rules and the habits and badges rules came after that: tested in the Firebase emulator, still to publish |
-| Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
+| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | 🟡 Published on 28 Dec 2026, with the ban, habits and badges rules. The rules added on 29 Dec (bookings, coach programs, notifications) are still to publish |
+| Branded launch screen (required by the brief): logo and name on the app background, in light and dark (`Resources/LaunchScreen.storyboard`) | Mohammed | ✅ Done |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
-### Naser Alrayes: F1, F2 ★, F3 (10 / 10)
+### Naser Alrayes: features 1 and 2 ★ (10 / 10)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F1 Onboarding & Health Profile | 1.1 Sign In ✅ · 1.2 Create Account ✅ · 1.3 Goals & Health Profile ✅ · 1.4 Quick Tour ✅ | ✅ 4 / 4 (Firebase Authentication and Firestore) |
-| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat ✅ · 2.2 AI Weekly Plan ✅ · 2.3 AI Coach Settings ✅ | ✅ 3 / 3 (Gemini through Firebase; the chat, plan and settings are saved on the phone for each account; see [Haraka AI](#haraka-ai)) |
-| F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (each day is saved to the signed-in account in Firestore) |
+| 1 Onboarding & Health Profile (F1) | 1.1 Sign In ✅ · 1.2 Create Account ✅ · 1.3 Goals & Health Profile ✅ · 1.4 Quick Tour ✅ | ✅ 4 / 4 (Firebase Authentication and Firestore) |
+| 2 ★ AI Wellness Coach (F2) | 2.1 AI Coach Chat ✅ · 2.2 AI Weekly Plan ✅ · 2.3 AI Coach Settings ✅ | ✅ 3 / 3 (Gemini through Firebase; the chat, plan and settings are saved on the phone for each account; see [Haraka AI](#haraka-ai)) |
+| 2 ★ Home, Wellness Score & Quick Log (F3) | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (each day is saved to the signed-in account in Firestore) |
 
 **Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). The data is in `WellnessStore`: real accounts use `FirestoreWellnessService`, and `-sampleData` uses `MockWellnessService`. Unit tests (`WellnessTests`, `WellnessDayKeyTests`) and UI tests.
 
@@ -64,16 +85,14 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **Left:** A meal logged in F7, from the Nutrition tab or from Quick Log's Meal tile, isn't counted in the Wellness Score yet. Real accounts have no live weather yet, so the heat banner and the plan's hot-weather rule only show with `-sampleData`. The coach's review of an AI plan uses the sample clients. Firebase App Check has to be added before 21 January 2027 (see [Haraka AI](#haraka-ai)).
 
-### Mohammed Jaffar: F4, F5 ★, F6, F9 (11 / 11)
-
-Two features: **Workouts & Live Group Activities ★** (F4 + F5) and **Goals, Habits & Achievements** (F6 + F9). F9 moved from Ali to Mohammed in the final feature list. The old numbers stay in the code comments and the rest of this README.
+### Mohammed Jaffar: features 3 ★ and 4 (11 / 11)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F4 Workout Tracking | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the program, templates and exercises ship with the app) |
-| F5 Live Group Activities ★ | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session ✅ | ✅ 3 / 3 (activities, joins and live sessions are in Firestore; other members' movement is sample data in the demo) |
-| F6 Wellness Goals & Habits | 6.1 Habits ✅ · 6.2 New Goal ✅ | ✅ 2 / 2 (saved to the signed-in account in Firestore) |
-| F9 Achievements, Badges & Levels | 9.0 Profile ✅ · 9.1 Achievements ✅ · 9.2 Badge Unlocked ✅ | ✅ 3 / 3 (earned badges are in Firestore; XP is counted from the member's activity) |
+| 3 ★ Workouts (F4) | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the program, templates and exercises ship with the app) |
+| 3 ★ Live Group Activities (F5) | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session ✅ | ✅ 3 / 3 (activities, joins and live sessions are in Firestore; other members' movement is sample data in the demo) |
+| 4 Goals & Habits (F6) | 6.1 Habits ✅ · 6.2 New Goal ✅ | ✅ 2 / 2 (saved to the signed-in account in Firestore) |
+| 4 Achievements, Badges & Levels (F9) | 9.0 Profile ✅ · 9.1 Achievements ✅ · 9.2 Badge Unlocked ✅ | ✅ 3 / 3 (earned badges are in Firestore; XP is counted from the member's activity) |
 
 **Done (F6):** Habits (streak, week strip, one-tap logging with Undo, mood check-in, accountability buddy with Nudge) and New Goal (type, target stepper, repeat days, reminder as a local notification, share with the buddy). A goal can be edited, paused and deleted, and shows its last eight weeks. Mood & Weight shows 30 days of mood and the weight log with its chart. Water, sleep, steps, mindful minutes and mood use the same daily record as Quick Log (`WellnessStore`), so nothing is logged twice.
 
@@ -85,14 +104,14 @@ Two features: **Workouts & Live Group Activities ★** (F4 + F5) and **Goals, Ha
 
 **Habits demo:** with `-sampleData`, open Home → Today's habits and tap +1 on Drink water three times. The seventh day on target unlocks the Hydrated badge.
 
-**Left:** publish the updated `firestore.rules`, which make habits, weigh-ins and badges private to their member. The Live Group Session's SOS reaches the other members of the session, but there is no emergency contact or push notification yet (see the design decisions table).
+**Left:** nothing to build. An SOS goes to everyone in the live session; there is no separate emergency contact (see the final feature list) and no push notification for it.
 
-### Ali Salem: F7, F8 (6 / 6)
+### Ali Salem: features 5 and 6 (6 / 6)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F7 Meal & Nutrition Logging | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 (diary and targets are in Firestore) |
-| F8 Nutrition Advisor Hub | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 (clients, feedback and meal plans are in Firestore) |
+| 5 Meal & Nutrition Logging (F7) | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 (diary and targets are in Firestore) |
+| 6 Nutrition Advisor Hub (F8) | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 (clients, feedback and meal plans are in Firestore) |
 
 **F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. A logged food can be opened to change its servings or meal, or deleted. **Edit Targets** sets the member's own calories and macros, typed or suggested from the health profile (adults only, an estimate). The diary and targets are saved to the signed-in account in Firestore.
 
@@ -105,26 +124,28 @@ Two features: **Workouts & Live Group Activities ★** (F4 + F5) and **Goals, Ha
 **F8 left:** New data appears when a screen is opened or pulled to refresh, not live. An advisor can be chosen before an admin has verified them, and is shown as "Not verified yet".
 
 
-### Khalid Albuainain: Community & Challenges (F10 + F11), F12 ★ (8 / 8)
+### Khalid Albuainain: features 7 and 8 ★ (8 / 8)
 
-Two features: **Community & Challenges** and **Real-time Group Chat ★**. Community & Challenges is F10 (Friend Challenges) and F11 (Community Groups & Progress Feed) presented as one feature: they share the Community tab, with the sections Feed, Challenges and Groups. The numbers F10 and F11 stay in the code comments, the tests and the rest of this README.
+F10 and F11 share the Community tab, with the sections Feed, Challenges and Groups.
 
 | Feature | Screens | Status |
 |---|---|---|
-| Community & Challenges (F10 + F11) | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ · 11.1 Community Feed ✅ · 11.2 Group Page ✅ · 11.3 Create Post ✅ | ✅ 6 / 6 (saved in Firestore with the signed-in account, post photos in Cloudinary; friends are sample friends) |
-| F12 Real-time Group Chat ★ | 12.1 Messages ✅ · 12.2 Group Chat ✅ | ✅ 2 / 2 (saved in Firestore and live; people come from the real accounts) |
+| 7 Challenges & Community (F10 + F11) | 10.1 Challenges ✅ · 10.2 Create Challenge ✅ · 10.3 Challenge Leaderboard ✅ · 11.1 Community Feed ✅ · 11.2 Group Page ✅ · 11.3 Create Post ✅ | ✅ 6 / 6 (saved in Firestore with the signed-in account, post photos in Cloudinary; friends are sample friends) |
+| 8 ★ Real-time Group Chat (F12) | 12.1 Messages ✅ · 12.2 Group Chat ✅ | ✅ 2 / 2 (saved in Firestore and live; people come from the real accounts) |
 
 **Done (F12):** Messages (search, All / Groups / Coaches / Unread filters, unread badges, New Chat for one person or a group) and Group Chat (live text messages, shared workouts, polls with live votes, a pinned announcement, typing indicators, "Seen", online count, copy, report, and remove or pin for group admins). Chats are in Firestore and every phone listens to them, so a message appears on the other phone as it is sent. Chats are tied to the signed-in account (Firebase user id), so two phones signed in as different people can talk. The chat of a community group or a challenge is the same chat for everyone who opens it. Only members can open a group's chat (the Chat tab asks others to join first), and leaving a group takes the member out of its chat.
 
+**Built, not merged yet:** friends (find, add and accept), leaving or cancelling a challenge, creating a community group, editing a post, and adding or removing people in a group chat. They are on the branch `feature/friends-and-community-extras`.
+
 **Left:** photos, voice messages and locations in chat, push notifications for new messages (Firebase Cloud Messaging). Chats with a sample coach, client or expert are saved but nobody answers, because those people have no account yet. F11's posts, likes, comments, groups, events and reports are saved in Firestore (the feed and groups are shared by every phone), post photos are in Cloudinary, and "Friends" posts of other members are hidden until the app has a friend list (F1). F10's challenges are saved in Firestore for the signed-in account, with the sample friends (see Firebase below), and its challenge chat button and the group chat tab open that challenge's or group's chat (F12). The Workout Summary already saves a "Share to Community feed" choice that F11 turns into a feed post.
 
-### Tariq Ahmed Guthyan: F13, F14, F15 (9 / 9)
+### Tariq Ahmed Guthyan: features 9 and 10 (9 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
-| F13 Coach Programs & Client Feedback | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 |
-| F14 Find & Book an Expert | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 |
-| F15 Admin Moderation & Expert Verification | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 |
+| 9 Coach Programs & Client Feedback (F13) | 13.1 Coach Dashboard ✅ · 13.2 Program Builder ✅ · 13.3 Client Workout Review ✅ | ✅ 3 / 3 |
+| 9 Find & Book an Expert (F14) | 14.1 Find an Expert ✅ · 14.2 Expert Profile ✅ · 14.3 Book Session ✅ | ✅ 3 / 3 |
+| 10 Admin Moderation & Expert Verification (F15) | 15.1 Admin Overview ✅ · 15.2 Review Report ✅ · 15.3 Expert Verification ✅ | ✅ 3 / 3 |
 
 **Done (shared foundation, used by every feature):**
 - Xcode project for iOS 26 and the shared `.gitignore`.
@@ -210,7 +231,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Also on Firestore:** nutrition (F7 and F8). Logged foods are in `members/{uid}/nutritionEntries/{entryID}`, and targets, favourites, saved meals and own foods are in `members/{uid}/nutrition/profile`. The advisor a member chose is in `nutritionClients/{memberID}`, meal plans are in `mealPlans/{planID}` and feedback is in `nutritionFeedback/{feedbackID}`. `FirestoreNutritionService` and `FirestoreAdvisorService` do this behind `NutritionService` and `AdvisorService`; `-sampleData` uses the mocks.
 - **Also on Firestore:** wellness days (F3). Each day is one document, `members/{uid}/wellnessDays/{yyyy-MM-dd}`, with that day's numbers, such as steps, calories, water, sleep and mood. `FirestoreWellnessService` does this behind `WellnessService`; `-sampleData` uses the mock.
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
-- **Rules:** `firestore.rules` holds the real rules: everything needs a signed-in account, nobody can make themselves an admin, and a member's workouts, joined activities and live positions can only be written by that member. A nutrition diary is read only by its member and the advisor they chose, and meal plans and feedback only by that advisor and client. Community and challenges now use the account id too, but there the rules still only check that someone is signed in, so they can be made stricter. A suspended or banned member can still read and send an SOS, but can't post, comment, send messages or lift their own ban. **They are published** (last on 26 Dec 2026), except the ban rules, so the Debug role picker's sample users can't reach the database (they aren't signed in); use a real account or `-sampleData`. Don't change the rules in the console without telling Mohammed.
+- **Rules:** `firestore.rules` holds the real rules: everything needs a signed-in account, nobody can make themselves an admin, and a member's workouts, joined activities and live positions can only be written by that member. A nutrition diary is read only by its member and the advisor they chose, and meal plans and feedback only by that advisor and client. Community and challenges now use the account id too, but there the rules still only check that someone is signed in, so they can be made stricter. A suspended or banned member can still read and send an SOS, but can't post, comment, send messages or lift their own ban. **They are published** (last on 28 Dec 2026), except the rules for bookings, coach programs and notifications, which were added on 29 Dec. So the Debug role picker's sample users can't reach the database (they aren't signed in); use a real account or `-sampleData`. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine to commit: it only says which project to talk to. What protects the data is the Firestore rules, not hiding this file.
 
 ## Cloudinary

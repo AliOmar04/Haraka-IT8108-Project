@@ -11,6 +11,7 @@ struct ProgramBuilderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The program being edited, or nil for a new program.
     let programID: CoachProgram.ID?
@@ -196,9 +197,16 @@ struct ProgramBuilderView: View {
         if let programID, let saved = store.program(id: programID), !saved.isDraft {
             NavigationLink(value: CoachRoute.enrolledClients(programID)) {
                 HStack {
-                    Label("Enrolled clients", symbol: .people)
-                        .font(.haraka.headline)
-                        .foregroundStyle(.textPrimary)
+                    // The wide people icon leaves too little room for the title at accessibility sizes.
+                    Group {
+                        if typeSize.isAccessibilitySize {
+                            Text("Enrolled clients")
+                        } else {
+                            Label("Enrolled clients", symbol: .people)
+                        }
+                    }
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
                     Spacer()
                     Text(verbatim: "\(saved.assignedClientIDs.count)")
                         .font(.haraka.subheadline)

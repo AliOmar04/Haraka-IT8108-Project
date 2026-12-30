@@ -123,7 +123,8 @@ struct HabitsView: View {
 
     private var pills: some View {
         let progress = store.progress(on: store.now)
-        return HStack(spacing: Spacing.small) {
+        // Stacks at accessibility sizes so the pills don't break words.
+        return AccessibleRow(spacing: Spacing.small) {
             Label("\(store.streak.current)-day streak", symbol: .move)
                 .foregroundStyle(.surface)
                 .padding(.horizontal, Spacing.cardGap)

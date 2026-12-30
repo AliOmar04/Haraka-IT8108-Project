@@ -74,7 +74,7 @@ private struct ReportRow: View {
     var body: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.small) {
-                HStack(spacing: Spacing.small) {
+                AccessibleRow(spacing: Spacing.small) {
                     ReportPill(text: report.aiRisk.pillText, style: report.aiRisk.pillStyle)
                     ReportPill(text: Text(report.kindTitle))
                     Spacer(minLength: 0)

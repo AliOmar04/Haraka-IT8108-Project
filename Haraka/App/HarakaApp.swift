@@ -1,6 +1,9 @@
 import SwiftUI
+import UserNotifications
 
 @main struct HarakaApp: App {
+    /// Passes the phone's push token to Firebase Cloud Messaging (PushNotifications.swift).
+    @UIApplicationDelegateAdaptor(HarakaAppDelegate.self) private var appDelegate
     @State private var appState = AppState()
     /// Workout program, templates and history (Feature 4), shared by every Member tab.
     @State private var workoutStore = WorkoutStore()
@@ -13,7 +16,7 @@ import SwiftUI
     /// Chats (Feature 12), shared by Messages and every chat screen.
     @State private var chatStore = ChatStore()
     /// Clients, programs, workouts to review and sessions (Feature 13), shared by the coach's tabs.
-    @State private var coachStore = CoachStore()
+    @State private var coachStore: CoachStore
     /// Verified experts, search and bookings (Feature 14), shared by Find an Expert, the profile and booking.
     @State private var expertStore = ExpertStore(
         // Two finished sample sessions let the demo show "Review"; reminders are real notifications
@@ -24,7 +27,7 @@ import SwiftUI
     /// Moderation reports, expert applications and platform numbers (Feature 15), shared by the Admin tabs.
     @State private var adminStore = AdminStore()
     @State private var accountSettingsStore = AccountSettingsStore()
-    @State private var notificationStore = NotificationStore()
+    @State private var notificationStore: NotificationStore
     /// Daily wellness data, the Wellness Score and Quick Log entries (Feature 3), shared by Home,
     /// the Wellness Score screen and the Quick Log sheet.
     @State private var wellnessStore = WellnessStore()
@@ -47,6 +50,8 @@ import SwiftUI
     private let makeChallengeStore: () -> ChallengeStore
     /// Account settings read and save the signed-in account (Firebase), or the sample member in sample-data runs.
     private let makeAccountSettingsStore: () -> AccountSettingsStore
+    /// The bell's list: the account's Firestore inbox for real accounts, the sample list otherwise.
+    private let makeNotificationStore: () -> NotificationStore
     /// Daily wellness data: Firestore for real accounts, the sample month in sample-data runs.
     private let makeWellnessStore: () -> WellnessStore
     /// Habits and badges belong to the signed-in account (Firebase), or the sample member in sample-data runs.
@@ -56,6 +61,8 @@ import SwiftUI
     /// hold the data in memory, so what the member logs is there after switching to the advisor.
     private let nutritionService: any NutritionService
     private let advisorService: any AdvisorService
+    /// The coach's clients, programs and feedback: Firestore for real accounts, the sample coach otherwise.
+    private let coachService: any CoachService
 
     init() {
         // Reads GoogleService-Info.plist and connects the app to the team's Firebase project.
@@ -69,9 +76,11 @@ import SwiftUI
             let userID = { appState.currentUser?.id ?? "" }
             nutritionService = MockNutritionService(memberID: userID)
             advisorService = MockAdvisorService(userID: userID)
+            coachService = MockCoachService()
             makeCommunityStore = { CommunityStore() }
             makeChallengeStore = { ChallengeStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }
+            makeNotificationStore = { NotificationStore() }
             makeWellnessStore = { WellnessStore() }
             makeHabitStore = { HabitStore() }
             makeAchievementStore = { AchievementStore() }
@@ -122,6 +131,35 @@ import SwiftUI
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
             }
+            // The expert a coach or advisor account acts as. Until expert profiles are in the database,
+            // every coach account is the sample coach and every advisor the sample advisor.
+            let expertID: () -> Expert.ID? = {
+                switch appState.currentUser?.role {
+                case .coach: ExpertStore.demoCoachID
+                case .advisor: ExpertStore.demoAdvisorID
+                default: nil
+                }
+            }
+            // Bookings are in Firestore, so a member's request reaches the expert's phone and the answer
+            // comes back, each with a notification (Feature 14).
+            _expertStore = State(initialValue: ExpertStore(
+                service: FirestoreExpertService(accountID: accountID, accountName: accountName, expertID: expertID),
+                reminders: LocalSessionReminders()
+            ))
+            // The bell reads the account's inbox, the expert's inbox for a coach or advisor, and the
+            // admins' inbox for an admin. New notifications show as banners (see NotificationInbox.swift).
+            UNUserNotificationCenter.current().delegate = NotificationBannerDelegate.shared
+            let inboxIDs = {
+                var inboxes = [accountID()]
+                if let expert = expertID() { inboxes.append(expert) }
+                if appState.currentUser?.role == .admin { inboxes.append(NotificationRecipient.admins.inboxID) }
+                return inboxes
+            }
+            makeNotificationStore = {
+                NotificationStore(service: FirestoreNotificationService(inboxIDs: inboxIDs), banners: LocalNotificationBanners())
+            }
+            // The same inboxes reach the phone as push notifications when the app is closed.
+            PushNotifications.shared.inboxIDs = inboxIDs
             // Quick Log entries and the Wellness Score belong to the signed-in account.
             makeWellnessStore = { WellnessStore(service: FirestoreWellnessService(memberID: accountID)) }
             // Haraka AI: Gemini, the on-device model or the offline coach, saved on this phone.
@@ -139,12 +177,20 @@ import SwiftUI
             // The diary belongs to the signed-in member. Their advisor reads it from the same place.
             nutritionService = FirestoreNutritionService(memberID: accountID)
             advisorService = FirestoreAdvisorService(userID: accountID, userName: accountName)
+            // A member's form video reaches their coach, and the coach's feedback comes back (Feature 13).
+            coachService = FirestoreCoachService(
+                accountID: accountID,
+                accountName: accountName,
+                coachID: { appState.currentUser?.role == .coach ? ExpertStore.demoCoachID : nil }
+            )
             // Reports members send, and suspensions and bans, are in Firestore.
             _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))
         }
+        _coachStore = State(initialValue: CoachStore(service: coachService))
         _communityStore = State(initialValue: makeCommunityStore())
         _challengeStore = State(initialValue: makeChallengeStore())
         _accountSettingsStore = State(initialValue: makeAccountSettingsStore())
+        _notificationStore = State(initialValue: makeNotificationStore())
         _wellnessStore = State(initialValue: makeWellnessStore())
         _habitStore = State(initialValue: makeHabitStore())
         _achievementStore = State(initialValue: makeAchievementStore())
@@ -155,8 +201,9 @@ import SwiftUI
 
     /// Signed out: the next account must not see the last one's personal data.
     ///
-    /// Bookings, coach and admin data stay on purpose. A member's booking has to be there when the
+    /// Bookings and admin data stay on purpose. A member's booking has to be there when the
     /// expert signs in on the same phone, and until those features use the database it is only in memory.
+    /// Coach data stays in sample-data runs for the same reason; real accounts load their own.
     private func clearPersonalData() {
         workoutStore.reset()
         groupActivityStore.reset()
@@ -169,10 +216,12 @@ import SwiftUI
         habitStore = makeHabitStore()
         achievementStore = makeAchievementStore()
         accountSettingsStore = makeAccountSettingsStore()
-        notificationStore = NotificationStore()
+        notificationStore = makeNotificationStore()
+        expertStore.signedOut()
         nutritionStore = NutritionStore(service: nutritionService)
         memberAdvisorStore = MemberAdvisorStore(service: advisorService)
         advisorHubStore = AdvisorHubStore(service: advisorService, nutrition: nutritionService)
+        if !FirebaseSetup.usesSampleData { coachStore = CoachStore(service: coachService) }
     }
 
     var body: some Scene {
@@ -198,6 +247,20 @@ import SwiftUI
                 .environment(advisorHubStore)
                 .onChange(of: appState.currentUser?.id) { _, id in
                     if let id { aiStore.open(memberID: id) } else { clearPersonalData() }
+                }
+                // Bookings and the inbox follow the database while a real account is signed in, so a
+                // booking request, the expert's answer or a new report arrives without reopening a screen.
+                .task(id: appState.currentUser?.id) { await expertStore.listen() }
+                .task(id: appState.currentUser?.id) { await notificationStore.listen() }
+                .task(id: appState.currentUser?.id) {
+                    // Real accounts only: sample-data runs (UI tests) never register for push.
+                    guard !FirebaseSetup.usesSampleData else { return }
+                    if appState.currentUser == nil {
+                        await PushNotifications.shared.signedOut()
+                    } else {
+                        PushNotifications.shared.start()
+                        await PushNotifications.shared.saveToken()
+                    }
                 }
                 // Accepting an AI plan changes the nutrition targets of the Wellness Score.
                 .onChange(of: aiStore.targets) { _, targets in

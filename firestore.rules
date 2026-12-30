@@ -186,6 +186,77 @@ service cloud.firestore {
       match /presence/{memberID} { allow read, write: if signedIn(); }
     }
 
+    // Feature 14. Coach and advisor accounts work the expert side of bookings.
+    function isExpertAccount() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['coach', 'advisor'];
+    }
+
+    // Feature 14. A booking is seen by the member who made it and by the expert side. Only the member
+    // creates one, as themselves; the expert answers it (status) and either side cancels it.
+    match /bookings/{bookingID} {
+      allow read: if signedIn() && (resource.data.memberID == request.auth.uid || isExpertAccount());
+      allow create: if signedIn() && request.resource.data.memberID == request.auth.uid;
+      allow update: if (signedIn() && resource.data.memberID == request.auth.uid
+          && changedFields().hasOnly(['reviewRating']))
+        || (isExpertAccount() && changedFields().hasOnly(['status']));
+      allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
+    }
+
+    // Feature 13. A coach's programs, read and written by coach accounts only.
+    match /coachPrograms/{programID} {
+      allow read, write: if isExpertAccount();
+    }
+
+    // Feature 13. A workout a member shared with their coach by sending a form video. The member
+    // creates and updates it as themselves but never writes the feedback; the coach only adds feedback.
+    match /clientWorkouts/{workoutID} {
+      allow read: if signedIn() && (resource.data.clientID == request.auth.uid || isExpertAccount());
+      allow create: if signedIn() && request.resource.data.clientID == request.auth.uid
+        && !('feedback' in request.resource.data);
+      allow update: if (signedIn() && resource.data.clientID == request.auth.uid
+          && request.resource.data.clientID == request.auth.uid && !('feedback' in changedFields()))
+        || (isExpertAccount() && changedFields().hasOnly(['feedback']));
+    }
+
+    // Feature 14. One document per held expert hour, with no personal details, so every member can
+    // see which times are taken. It can't be overwritten, so two members can never hold one hour.
+    match /bookingSlots/{slotID} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if false;
+      allow delete: if signedIn();
+    }
+
+    // Feature 14. What an expert changed on their Schedule, and members' reviews.
+    match /expertProfiles/{expertID} {
+      allow read: if signedIn();
+      allow write: if isExpertAccount()
+        || (signedIn() && resource == null && request.resource.data.keys().hasOnly(['reviews']))
+        || (signedIn() && resource != null && changedFields().hasOnly(['reviews']));
+    }
+    match /gyms/{gymID} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || isExpertAccount();
+    }
+
+    // Notifications. Anyone signed in can tell someone something; only the owner reads, marks read or
+    // deletes: the account itself, coach and advisor accounts for an expert's inbox, admins for 'admins'.
+    // `pushTokens` keeps the phones of an account, for push notifications (functions/index.js).
+    match /inboxes/{inboxID} {
+      match /items/{itemID} {
+        allow create: if signedIn();
+        allow read, update, delete: if isOwner(inboxID)
+          || (inboxID == 'admins' && isAdmin())
+          || (inboxID.matches('expert-.*') && isExpertAccount());
+      }
+      match /pushTokens/{token} {
+        allow read, write: if isOwner(inboxID)
+          || (inboxID == 'admins' && isAdmin())
+          || (inboxID.matches('expert-.*') && isExpertAccount());
+      }
+    }
+
     // The connection check.
     match /_health/{document=**} { allow read, write: if signedIn(); }
   }

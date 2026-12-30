@@ -9,6 +9,7 @@ import SwiftUI
 struct HomeRootView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(NutritionStore.self) private var nutritionStore
     @Environment(HabitStore.self) private var habitStore
     @Environment(AppState.self) private var appState
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
@@ -47,6 +48,8 @@ struct HomeRootView: View {
         .task {
             if !store.hasLoaded { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
+            // The Eat score counts the diary's foods.
+            if !nutritionStore.hasLoaded { await nutritionStore.load() }
         }
         .navigationDestination(for: HomeDestination.self) { destination in
             destination.screen
@@ -98,7 +101,7 @@ struct HomeRootView: View {
     }
 
     private var today: WellnessDay {
-        store.today(including: workoutStore.history)
+        store.today(including: workoutStore.history, meals: nutritionStore.entries)
     }
 
     // MARK: Wellness Score
@@ -107,7 +110,7 @@ struct HomeRootView: View {
         let scores = store.scores(for: today)
         return NavigationLink(value: HomeDestination.wellnessScore) {
             HarakaCard {
-                HStack(spacing: Spacing.cardPadding) {
+                AccessibleRow(spacing: Spacing.cardPadding) {
                     WellnessRings(scores: scores)
                     VStack(spacing: Spacing.small) {
                         ForEach(Pillar.allCases) { pillar in
@@ -132,7 +135,7 @@ struct HomeRootView: View {
 
     private var stats: some View {
         let day = today
-        return HStack(spacing: Spacing.tileGap) {
+        return AccessibleRow(spacing: Spacing.tileGap) {
             StatTile(symbol: .outdoorRun, tint: Pillar.move.strong, label: "Steps", value: HomeFormat.count(day.steps))
             // "kcal" with the flame, as on the workout screens: "kcal burned" wrapped to two lines on
             // narrower phones (iPhone 18 Pro) and threw the row out of line.
@@ -236,6 +239,7 @@ struct HomeRootView: View {
     .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
 }
 
 #Preview("Home — Dark") {
@@ -247,6 +251,7 @@ struct HomeRootView: View {
     .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .preferredColorScheme(.dark)
 }
 
@@ -259,6 +264,7 @@ struct HomeRootView: View {
     .environment(HarakaAIStore())
     .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .environment(\.horizontalSizeClass, .regular)
 }
 

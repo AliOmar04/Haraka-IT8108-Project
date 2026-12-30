@@ -76,7 +76,8 @@ struct HabitDetailView: View {
 
     private func stats(_ habit: Habit) -> some View {
         let streak = store.streak(of: habit)
-        return HStack(spacing: Spacing.tileGap) {
+        // Stacks at accessibility sizes so the tile labels aren't cut off.
+        return AccessibleRow(spacing: Spacing.tileGap) {
             StatTile(symbol: .move, tint: .igniteStrong, label: "Streak", value: "\(streak.current)")
             StatTile(symbol: .record, tint: .reward, label: "Best", value: "\(streak.longest)")
             StatTile(symbol: .done, tint: .success, label: "Days done", value: "\(habit.doneDays.count)")

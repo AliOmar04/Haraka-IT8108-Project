@@ -51,12 +51,12 @@ enum HabitFormat {
     /// The target on its own: "8 glasses", "7h 30m".
     static func amount(_ value: Int, _ kind: HabitKind) -> String {
         switch kind {
-        case .water: String(localized: "\(value) glasses")
+        case .water: value == 1 ? String(localized: "1 glass") : String(localized: "\(value) glasses")
         case .sleep: HomeFormat.sleep(value)
         case .steps: String(localized: "\(HomeFormat.count(value)) steps")
         case .mindful: String(localized: "\(value) min")
-        case .eating: String(localized: "\(value) meals")
-        case .custom: String(localized: "\(value) times")
+        case .eating: value == 1 ? String(localized: "1 meal") : String(localized: "\(value) meals")
+        case .custom: value == 1 ? String(localized: "1 time") : String(localized: "\(value) times")
         }
     }
 

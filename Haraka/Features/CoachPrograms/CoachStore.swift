@@ -65,9 +65,11 @@ final class CoachStore {
 
     // MARK: Member side (Screen 13.4)
 
-    /// The client the signed-in demo member is. Until real accounts are linked to coaches
-    /// (Firebase), the member demo role is the coach's client Fatima.
+    /// The client the member demo role is in sample-data runs: the coach's client Fatima.
     static let demoMemberClientID = SampleCoaching.fatima.id
+
+    /// The client the signed-in member is: their account with Firebase, Fatima with sample data.
+    var memberClientID: Client.ID { service.memberClientID }
 
     /// The member's own completed workouts that their coach can review, newest first.
     func workouts(forMember clientID: Client.ID) -> [ClientWorkout] {

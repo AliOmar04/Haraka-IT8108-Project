@@ -7,6 +7,7 @@ struct AchievementsView: View {
     @Environment(AchievementStore.self) private var store
     @Environment(WorkoutStore.self) private var workouts
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Section: CaseIterable, Identifiable {
         case badges, milestones, records
@@ -59,13 +60,19 @@ struct AchievementsView: View {
 
     // MARK: Badges
 
+    /// Fewer, wider columns at accessibility text sizes, so badge names aren't split mid-word.
+    private var badgeColumns: Int {
+        if typeSize.isAccessibilitySize { return 2 }
+        return sizeClass == .regular ? 6 : 4
+    }
+
     @ViewBuilder
     private var badges: some View {
         LazyVGrid(
             // 12 badges: three full rows on iPhone, two on iPad.
             columns: Array(
                 repeating: GridItem(.flexible(), spacing: Spacing.small, alignment: .top),
-                count: sizeClass == .regular ? 6 : 4
+                count: badgeColumns
             ),
             spacing: Spacing.cardPadding
         ) {

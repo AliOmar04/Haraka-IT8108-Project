@@ -351,6 +351,13 @@ final class FirestoreChatService: ChatService {
             "createdAt": Timestamp(date: now()),
         ]
         try await withDeadline(timeout) { try await reference.setData(fields) }
+        // Admins are told straight away (Feature 15).
+        await FirestoreNotificationSender().send(AppNotification(
+            kind: .moderation,
+            title: String(localized: "New report"),
+            message: String(localized: "A member reported a chat message: \(reason)"),
+            date: now()
+        ), to: .admins)
     }
 
     // MARK: Helpers

@@ -124,6 +124,10 @@ struct Booking: Identifiable, Hashable, Sendable, Codable {
     var status: BookingStatus = .requested
     /// The star rating (1–5) the member gave after the session, or nil until they review it.
     var reviewRating: Int?
+    /// The account that booked, and its name, so the expert sees who is coming and the answer
+    /// reaches the right member. Empty in sample-data runs, where one phone plays every role.
+    var memberID: String = ""
+    var memberName: String = ""
 
     /// The moment the session ends.
     var end: Date { start.addingTimeInterval(TimeInterval(minutes * 60)) }

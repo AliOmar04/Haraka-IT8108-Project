@@ -6,6 +6,7 @@ import SwiftUI
 struct CreateChallengeView: View {
     @Environment(ChallengeStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var draft: ChallengeDraft
     /// The draft as opened, to know whether closing would lose anything.
@@ -139,7 +140,8 @@ struct CreateChallengeView: View {
 
     private var typeTiles: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.tileGap, alignment: .top)],
+            // One tile per row at accessibility sizes, so the type names aren't split mid-word.
+            columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : 150), spacing: Spacing.tileGap, alignment: .top)],
             spacing: Spacing.tileGap
         ) {
             ForEach(ChallengeKind.allCases) { typeTile($0) }

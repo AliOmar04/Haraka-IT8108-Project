@@ -174,4 +174,5 @@ struct EditProfileView: View {
         EditProfileView()
     }
     .environment(AccountSettingsStore())
+    .environment(AppState())
 }

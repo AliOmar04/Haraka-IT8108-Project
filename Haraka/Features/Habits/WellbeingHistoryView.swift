@@ -80,7 +80,8 @@ struct WellbeingHistoryView: View {
     private var weightCard: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                HStack {
+                // Stacks at accessibility sizes so the Log weight button isn't cut off.
+                AccessibleRow {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Weight")
                             .font(.haraka.headline)

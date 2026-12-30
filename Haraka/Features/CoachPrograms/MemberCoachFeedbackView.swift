@@ -7,7 +7,7 @@ import SwiftUI
 struct MemberCoachFeedbackView: View {
     @Environment(CoachStore.self) private var store
 
-    private let memberID = CoachStore.demoMemberClientID
+    private var memberID: Client.ID { store.memberClientID }
 
     @State private var workoutID: ClientWorkout.ID?
     @State private var exerciseName: String?
@@ -56,12 +56,13 @@ struct MemberCoachFeedbackView: View {
             .padding(.vertical, Spacing.small)
         }
         .clearsFloatingTabBar()
+        // Pull down for new feedback and newly finished workouts.
+        .refreshable { await store.load() }
         .background(.appBackground)
         .navigationTitle("Coach Feedback")
         .navigationBarTitleDisplayMode(.large)
-        .task {
-            if !store.hasLoaded { await store.load() }
-        }
+        // Every time: a workout finished since the last visit should be here to send.
+        .task { await store.load() }
         .alert("Couldn't send the video", isPresented: Binding(
             get: { failureMessage != nil },
             set: { if !$0 { failureMessage = nil } }
@@ -93,6 +94,7 @@ struct MemberCoachFeedbackView: View {
                     }
                 }
                 .accessibilityIdentifier("memberFeedback.workout")
+                .modifier(AccessiblePickerStyle())
 
                 Picker("Exercise", selection: Binding(
                     get: { chosenExercise },
@@ -103,6 +105,7 @@ struct MemberCoachFeedbackView: View {
                     }
                 }
                 .accessibilityIdentifier("memberFeedback.exercise")
+                .modifier(AccessiblePickerStyle())
 
                 PhotosPicker(selection: $pickedVideo, matching: .videos) {
                     Label(pickedVideo == nil ? "Choose a video" : "Video chosen · tap to change", symbol: .video)
@@ -190,6 +193,20 @@ struct MemberCoachFeedbackView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("memberFeedback.item.\(item.workout.id)")
             }
+        }
+    }
+}
+
+/// A menu picker normally; at accessibility text sizes a row that opens a list, because the menu
+/// button doesn't grow with its wrapped title and overlaps the next control.
+private struct AccessiblePickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.pickerStyle(.navigationLink)
+        } else {
+            content.pickerStyle(.menu)
         }
     }
 }

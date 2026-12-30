@@ -103,6 +103,12 @@ struct ExpertScheduleView: View {
                 Text(verbatim: booking.start.formatted(date: .complete, time: .shortened))
                     .font(.haraka.subheadline.weight(.semibold))
                     .foregroundStyle(.textPrimary)
+                if !booking.memberName.isEmpty {
+                    Text(verbatim: booking.memberName)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textPrimary)
+                        .accessibilityIdentifier("schedule.request.member.\(index)")
+                }
                 Text("\(String(localized: booking.mode == .online ? "Online video" : "In person")) · \(booking.price) BD")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
@@ -172,6 +178,11 @@ struct ExpertScheduleView: View {
                             Text(verbatim: booking.start.formatted(date: .abbreviated, time: .shortened))
                                 .font(.haraka.subheadline.weight(.semibold))
                                 .foregroundStyle(.textPrimary)
+                            if !booking.memberName.isEmpty {
+                                Text(verbatim: booking.memberName)
+                                    .font(.haraka.caption)
+                                    .foregroundStyle(.textPrimary)
+                            }
                             Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
                                 .font(.haraka.caption)
                                 .foregroundStyle(.textSecondary)

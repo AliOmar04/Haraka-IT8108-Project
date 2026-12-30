@@ -54,6 +54,11 @@ final class ExpertStore {
     private(set) var declinedBookings: [Booking] = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
+    /// Hours other members hold with any expert (real accounts only), so a time someone else booked
+    /// on another phone is not offered. Empty with sample data, where every booking is in `bookings`.
+    private(set) var heldSlots: [SlotHold] = []
+    /// True while bookings follow the database (`listen()`), so signing out must clear them.
+    @ObservationIgnored private var isLive = false
 
     /// The expert the signed-in demo coach is, and the one the demo advisor is. Until real accounts
     /// are linked to experts (Firebase), the Coach and Advisor roles stand in for these two.
@@ -110,6 +115,42 @@ final class ExpertStore {
             didFailToLoad = true
         }
         hasLoaded = true
+    }
+
+    /// Follows bookings in the database while a real account is signed in: a member's request appears
+    /// on the expert's phone, the expert's answer on the member's, and times other members take stop
+    /// being offered. Returns at once with sample data. Runs until the task is cancelled (sign-out).
+    func listen() async {
+        guard let feed = service.liveBookings() else { return }
+        isLive = true
+        for await update in feed {
+            await apply(update)
+        }
+    }
+
+    /// Signed out: the next account must not see this one's sessions. Sample bookings stay, so the
+    /// expert can see a member's request after switching roles on one phone.
+    func signedOut() {
+        guard isLive else { return }
+        isLive = false
+        bookings = []
+        declinedBookings = []
+        heldSlots = []
+        hasLoaded = false
+    }
+
+    private func apply(_ feed: BookingFeed) async {
+        let before = Dictionary(bookings.map { ($0.id, $0.status) }) { first, _ in first }
+        bookings = feed.bookings.sorted { $0.start < $1.start }
+        declinedBookings = feed.declined.sorted { $0.start < $1.start }
+        heldSlots = feed.heldSlots
+        // The reminder belongs on the member's phone, so it is set here when the expert's answer arrives.
+        for booking in bookings where booking.memberID == feed.accountID && booking.status == .confirmed && before[booking.id] != .confirmed {
+            await reminders.schedule(for: booking, expertName: allExperts.first { $0.id == booking.expertID }?.name ?? "")
+        }
+        for booking in feed.declined where before[booking.id] != nil {
+            await reminders.cancel(booking.id)
+        }
     }
 
     /// Shows or hides an expert after an Admin approves or rejects their application (Feature 15).
@@ -213,7 +254,10 @@ final class ExpertStore {
         let hour = calendar.component(.hour, from: start)
         guard !expert.busyHours.contains(hour), !expert.unavailableSlots.contains(start) else { return false }
         let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .online, price: 0, note: "")
-        return !bookings.contains { $0.expertID == expert.id && $0.id != excludedID && $0.status != .declined && $0.overlaps(candidate) }
+        let isHeld = heldSlots.contains {
+            $0.expertID == expert.id && $0.bookingID != excludedID && $0.start < candidate.end && candidate.start < $0.end
+        }
+        return !isHeld && !bookings.contains { $0.expertID == expert.id && $0.id != excludedID && $0.status != .declined && $0.overlaps(candidate) }
     }
 
     /// True when `start` is within the booking window (today up to `bookingWindowDays` days ahead).
@@ -244,7 +288,11 @@ final class ExpertStore {
         try await service.respond(to: booking.id, status: status)
         if accept {
             bookings[index].status = .confirmed
-            await reminders.schedule(for: bookings[index], expertName: expert(id: booking.expertID)?.name ?? "")
+            // With sample data one phone plays both roles, so the member's reminder is set here. A real
+            // member's phone sets it itself when the answer arrives (`apply`).
+            if bookings[index].memberID.isEmpty {
+                await reminders.schedule(for: bookings[index], expertName: expert(id: booking.expertID)?.name ?? "")
+            }
         } else {
             await reminders.cancel(booking.id)
             var declined = bookings.remove(at: index)
@@ -315,6 +363,7 @@ final class ExpertStore {
     /// The member has read that a request was declined.
     func dismissDeclined(_ booking: Booking) {
         declinedBookings.removeAll { $0.id == booking.id }
+        Task { [service] in try? await service.dismiss(booking.id) }
     }
 
     /// Hours of the day this expert can be booked, in order.
