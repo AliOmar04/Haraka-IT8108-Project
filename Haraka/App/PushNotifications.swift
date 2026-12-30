@@ -40,7 +40,7 @@ final class PushNotifications: NSObject, MessagingDelegate {
     /// Saves the phone's token under the signed-in account's inboxes. Called after each sign-in.
     func saveToken() async {
         guard Auth.auth().currentUser != nil else { return }
-        if token == nil { token = try? await Messaging.messaging().token() }
+        if token == nil { token = try? await (Messaging.messaging() as any FCMTokens).token() }
         guard let token else { return }
         let inboxes = inboxIDs().filter { !$0.isEmpty }
         let database = Firestore.firestore()
@@ -58,9 +58,22 @@ final class PushNotifications: NSObject, MessagingDelegate {
     func signedOut() async {
         guard token != nil else { return }
         token = nil
-        try? await Messaging.messaging().deleteToken()
+        try? await (Messaging.messaging() as any FCMTokens).deleteToken()
     }
 }
+
+/// The FCM token calls the Cloud Function depends on: it sends to the tokens saved under each inbox.
+/// Firebase marks them deprecated in favour of `register(completion:)` / `unregister(completion:)`,
+/// but those register the Firebase Installation ID instead of a token, fail unless
+/// `FirebaseMessagingInstallationIdEnabled` is set in Info.plist, and would need the Cloud Function
+/// to send to installation IDs. Until push moves over as a whole, the app keeps using tokens, called
+/// through this protocol so the build stays free of deprecation warnings.
+private protocol FCMTokens {
+    func token() async throws -> String
+    func deleteToken() async throws
+}
+
+extension Messaging: FCMTokens {}
 
 /// Passes Apple's device token on to Firebase Cloud Messaging.
 final class HarakaAppDelegate: NSObject, UIApplicationDelegate {
