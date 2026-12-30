@@ -16,18 +16,18 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 27 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
+**Last updated:** 28 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 2–4 Jan 2027
 
 ### Summary
 
 | Member | Features | Feature screens done | Progress | Shared work done |
 |---|---|---|---|---|
-| Naser Alrayes | F1, F2 ★, F3 | 8 / 10 | 80% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
+| Naser Alrayes | F1, F2 ★, F3 | 10 / 10 | 100% | Real sign-in with Firebase Authentication for the whole app, tab switching from any Member screen (`MemberTabRouter`), shared `ProgressBar` and `IconRowCard` |
 | Mohammed Jaffar | F4, F5 ★, F6, F9 | 11 / 11 | 100% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | F7, F8 | 6 / 6 | 100% | Created the GitHub repository |
 | Khalid Albuainain | F10 + F11 Community & Challenges, F12 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
 | Tariq Ahmed Guthyan | F13, F14, F15 | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
-| **Team** | 15 numbered features (F10 and F11 are presented as one) | **42 / 44** | **95%** | |
+| **Team** | 15 numbered features (F10 and F11 are presented as one) | **44 / 44** | **100%** | |
 
 ★ = advanced feature.
 
@@ -46,21 +46,23 @@ Haraka is a social fitness and wellness app for iPhone and iPad (IT8108 Mobile P
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
-### Naser Alrayes: F1, F2 ★, F3 (8 / 10)
+### Naser Alrayes: F1, F2 ★, F3 (10 / 10)
 
 | Feature | Screens | Status |
 |---|---|---|
 | F1 Onboarding & Health Profile | 1.1 Sign In ✅ · 1.2 Create Account ✅ · 1.3 Goals & Health Profile ✅ · 1.4 Quick Tour ✅ | ✅ 4 / 4 (Firebase Authentication and Firestore) |
-| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat ✅ · 2.2 AI Weekly Plan · 2.3 AI Settings | 🟡 1 / 3 (see [Haraka AI](#haraka-ai)) |
-| F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (sample data; Firebase not connected) |
+| F2 Haraka AI Wellness Coach ★ | 2.1 AI Coach Chat ✅ · 2.2 AI Weekly Plan ✅ · 2.3 AI Coach Settings ✅ | ✅ 3 / 3 (Gemini through Firebase; the chat, plan and settings are saved on the phone for each account; see [Haraka AI](#haraka-ai)) |
+| F3 Home, Wellness Score & Quick Log | 3.1 Home ✅ · 3.2 Wellness Score ✅ · 3.3 Quick Log ✅ | ✅ 3 / 3 (each day is saved to the signed-in account in Firestore) |
 
-**Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). All on sample data in `WellnessStore` (`WellnessService` + `MockWellnessService`), with unit tests (`WellnessTests`) and UI tests.
+**Done (F3):** Home (greeting, heat banner, Wellness Score rings and pillar bars, stats, today's program workout with Start opening F4's Active Workout, habits card, Ask Haraka AI), Wellness Score (Day / Week / Month, trend chart, the four pillars with their data, AI tip, "How is my score calculated?"), and Quick Log (six tiles, typed sentences such as "I drank 2 glasses", Log again, and a toast with Undo). The data is in `WellnessStore`: real accounts use `FirestoreWellnessService`, and `-sampleData` uses `MockWellnessService`. Unit tests (`WellnessTests`, `WellnessDayKeyTests`) and UI tests.
 
 **How the Wellness Score works:** each pillar is scored 0–100 against the member's daily targets, and the score is their average, 25% each (`WellnessMath`). Move = steps and active minutes; Eat = calories close to the target, protein and water; Rest = sleep; Mind = mood check-in and mindful minutes. Workouts saved today (F4) count as active minutes.
 
 **Done (F1):** Sign In with email and password (inline errors, Forgot password), Create Account with a password strength label and role choice (Member, Fitness Coach, Nutrition Advisor), Goals & Health Profile (goal chips, age, height, weight, activity level, Ramadan Mode, accessibility), and a three-card Quick Tour. Real accounts use Firebase Authentication, and the app remembers who is signed in. Unit tests (`AccountTests`) and UI tests run on the in-memory accounts.
 
-**Left:** F2, and saving F3's days to Firestore. Home's habits card and the Rest/Mind rows open F6's Habits; Quick Log's Meal tile still needs to be connected to the merged F7 scan screen; Ask Haraka AI opens F2's 2.1 AI Coach Chat once `feature/f2-haraka-ai` is merged.
+**Done (F2):** AI Coach Chat (answers from the member's own numbers, in English or Arabic), AI Weekly Plan (seven days with nutrition targets and a reason; Regenerate, Edit, Accept, and send to a coach), and AI Coach Settings (which data the AI can use, tone, language, a daily check-in reminder and Delete chat history). An accepted plan shows on Home and Train, and its calorie, protein and water targets are used in the Wellness Score. Unit tests (`HarakaAITests`, `WeeklyPlanTests`) and UI tests.
+
+**Left:** Quick Log's Meal tile still opens a placeholder and has to open F7's Meal Scan. The bell on Home opens a placeholder too. Real accounts have no live weather yet, so the heat banner and the plan's hot-weather rule only show with `-sampleData`. The coach's review of an AI plan uses the sample clients. Firebase App Check has to be added before 21 January 2027 (see [Haraka AI](#haraka-ai)).
 
 ### Mohammed Jaffar: F4, F5 ★, F6, F9 (11 / 11)
 
@@ -173,6 +175,20 @@ Feature 2's AI Coach Chat (Screen 2.1) answers the member's questions from their
 
 **No API key needed:** the app calls Gemini through the team's Firebase project, and Firebase keeps the key on Google's servers. Pull the repo, run the app, and it works. Never add a Gemini key to the app or the repo: the repo is public, and Google disables any key it finds on GitHub. If Gemini can't answer (no internet or the free limit is used up), the on-device model or the offline coach answers. The label under each answer shows which one it was.
 
+**AI Weekly Plan (Screen 2.2):** the app sends the member's goals, age, activity level, accessibility need, recent days and the temperature, without the data that is switched off in AI Coach Settings. Gemini answers in a fixed JSON format, then the on-device model or the offline plan maker (`WeeklyPlanMaker`) is used if it can't. `WeeklyPlanRules` checks every plan before it is shown:
+
+| Rule | Limit |
+|---|---|
+| Calories | 1,500 to 3,200 a day; at least 2,000 for members under 18 |
+| Training | At most 5 training days a week, 10 to 60 minutes a day |
+| Steps and water | 2,000 to 15,000 steps and 6 to 14 glasses a day |
+| Low-impact need | HIIT becomes yoga, and hard becomes moderate |
+| Hot weather | Training moves to the evening |
+
+**AI Coach Settings (Screen 2.3):** data that is switched off is never sent to the AI. The total Wellness Score is also left out when any part of it is switched off, because it would give the other numbers away.
+
+**App Check:** Firebase App Check is not in the app yet, so it is not enforced for AI Logic. Google starts enforcing it on 21 January 2027, and Gemini stops answering then unless App Check has been added.
+
 ## Firebase
 
 The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firestore, free Spark plan).
@@ -192,6 +208,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Testing chat with two phones:** sign in with real accounts (Create Account), one on each phone. The Debug role picker uses a sample user, so there the app uses each phone's own id instead, and the chat works but names show as the sample name.
 - **UI tests use sample data:** they start the app with `-sampleData`, so features use their in-memory sample services and the role picker skips the connection check. The tests never read or write the real database. Add the same launch argument to any new UI test setup.
 - **Also on Firestore:** nutrition (F7 and F8). Logged foods are in `members/{uid}/nutritionEntries/{entryID}`, and targets, favourites, saved meals and own foods are in `members/{uid}/nutrition/profile`. The advisor a member chose is in `nutritionClients/{memberID}`, meal plans are in `mealPlans/{planID}` and feedback is in `nutritionFeedback/{feedbackID}`. `FirestoreNutritionService` and `FirestoreAdvisorService` do this behind `NutritionService` and `AdvisorService`; `-sampleData` uses the mocks.
+- **Also on Firestore:** wellness days (F3). Each day is one document, `members/{uid}/wellnessDays/{yyyy-MM-dd}`, with that day's numbers, such as steps, calories, water, sleep and mood. `FirestoreWellnessService` does this behind `WellnessService`; `-sampleData` uses the mock.
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
 - **Rules:** `firestore.rules` holds the real rules: everything needs a signed-in account, nobody can make themselves an admin, and a member's workouts, joined activities and live positions can only be written by that member. A nutrition diary is read only by its member and the advisor they chose, and meal plans and feedback only by that advisor and client. Community and challenges now use the account id too, but there the rules still only check that someone is signed in, so they can be made stricter. A suspended or banned member can still read and send an SOS, but can't post, comment, send messages or lift their own ban. **They are published** (last on 26 Dec 2026), except the ban rules, so the Debug role picker's sample users can't reach the database (they aren't signed in); use a real account or `-sampleData`. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine to commit: it only says which project to talk to. What protects the data is the Firestore rules, not hiding this file.
@@ -269,7 +286,7 @@ The Design Document allows the design to evolve as long as every change is docum
 | Password strength (1.2) | "Strong" label | Too short / Weak / Fair / Strong, from length and the kinds of characters | Tells the member how to improve it; Firebase itself only needs 6 characters, the app asks for 8 |
 | Quick Tour (1.4) | The last of three cards | All three cards: what Haraka is, the Quick Log `+`, and the four pillars, with Next, Skip and page dots | The Design Document describes a three-card tour |
 | Home greeting (3.1) | Greeting, date and bell/profile buttons in the screen content | The greeting is the navigation title and the date its subtitle; the bell and profile buttons are in the navigation bar. Profile switches to the Profile tab | The standard iOS large title, like the other tabs. The Design Document gives the bell a screen that isn't designed yet, so it opens a placeholder |
-| Today's workout (3.1) | "30 min · from your AI plan · 7:30 PM" | "45 min · from Coach Sara's program" | The card shows the member's real next workout from Feature 4. AI plans (Feature 2) aren't built yet |
+| Today's workout (3.1) | "30 min · from your AI plan · 7:30 PM" | "45 min · from Coach Sara's program" | The card shows the member's real next workout from Feature 4. An accepted AI plan (Feature 2) has its own card below it |
 | Habits card (3.1) | "Today's habits · 4 of 5 done" | The real count from Habits. Without goals it says "Habits & goals" | A new member needs a way in to add their first goal |
 | Habit rows (6.1) | Sleep and steps show a percentage | They show a log button, and a row opens the goal | Steps and sleep are typed in, because the app doesn't read Apple Health |
 | Past days in the week strip (6.1) | View completion on earlier days | Same, view only | Logging for an earlier day would let a member repair a broken streak |
@@ -281,7 +298,7 @@ The Design Document allows the design to evolve as long as every change is docum
 | Wellness Score formula (3.2) | Not specified | Average of the four pillars, 25% each, against daily targets (see Naser's section) | Fair and easy to explain, as answered in the Tutor Interview (question 5) |
 | Wellness Score chart (3.2) | One trend line for every range | Day shows today's four pillars as bars; Week and Month show the daily score trend | One day has only one score, so a line wouldn't show anything |
 | Pillar rows (3.2) | Each row opens "the related screen" | Move opens Train, Eat opens Nutrition, Rest and Mind open Habits (6.1) | Where each pillar is improved |
-| Quick Log voice (3.3) | "Or just say it" processed by Haraka AI | A text field that understands short sentences ("2 glasses", "slept 7 hours", "walked 20 minutes", "feeling great"); the keyboard's dictation button speaks them | Haraka AI (Feature 2) isn't built yet. The sentence reader works offline and can later be replaced by the AI |
+| Quick Log voice (3.3) | "Or just say it" processed by Haraka AI | A text field that understands short sentences ("2 glasses", "slept 7 hours", "walked 20 minutes", "feeling great"); the keyboard's dictation button speaks them | The sentence reader works offline and answers at once, without using the free AI limit |
 | Quick Log Mood and Sleep (3.3) | Tiles only | Mood and Sleep ask with an action sheet (five moods; 5 h to 9 h) | One more tap, but the amount is right |
 | Quick Log Workout (3.3) | "Start now" | Starts the next program workout (or a Strength workout without a program); closing it also closes Quick Log | The same Active Workout as the Train Hub (Feature 4) |
 | Expert list filters (14.1) | Filters by session type, coach gender, language, level and price | Five chips (Online, In person, Female coach, Arabic, Beginner) and Up to 10 BD. Several can be on at once, and an expert must match all of them | Each filter is a clear yes/no rule, so the result is easy to predict |
@@ -314,5 +331,5 @@ The Design Document allows the design to evolve as long as every change is docum
 | Expert price tile (14.2) | Price shown as a stat | The tile is labelled "Price" instead of "Per session" | "Per session" wrapped to two lines and pushed the number out of line with the other tiles |
 | Barcode lookup (7.3) | Scan a packaged food's barcode | Built in Sprint 1, then removed. Foods now come from the 44-food catalog, a search, or Add Your Own Food | The examiner advised that it was too advanced for the 1–3 weeks available, and it needs a camera on a real iPhone, which the developer doesn't have (Windows and Android only). The aim was a simpler feature that feels complete |
 | Meal photo recognition (7.2) | AI recognises the dish in a meal photo | Apple Vision looks at the photo and suggests foods from the catalog. The member confirms or changes each one before it is logged | Recognising local dishes needs a trained model or a paid AI service, and the examiner advised it was too advanced for the time available. Vision runs on the device and offline, so it is kept as a helper that only suggests |
-| AI plan drafting (8.3) | Haraka AI drafts a meal plan | The advisor builds each plan from the food catalog, with foods grouped by meal and servings they can change | Haraka AI (Feature 2) isn't built, and the advisor stays in charge of what the client is told to eat |
+| AI plan drafting (8.3) | Haraka AI drafts a meal plan | The advisor builds each plan from the food catalog, with foods grouped by meal and servings they can change | The advisor stays in charge of what the client is told to eat |
 | Feedback chips (8.2) | Quick-reply chips for meal feedback | A written feedback note | Keeps the feature small and complete in the time available; a note can say anything a chip could |
