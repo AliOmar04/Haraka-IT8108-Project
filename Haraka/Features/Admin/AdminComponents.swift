@@ -59,9 +59,9 @@ private struct DayBar: Identifiable {
     var id: Int { weekday }
 }
 
-/// Users active on each day of the week, with the busiest day in the strong colour.
-struct DailyActiveUsersCard: View {
-    let days: [DailyActiveUsers]
+/// New accounts on each day of this week, with the busiest day in the strong colour.
+struct DailySignUpsCard: View {
+    let days: [DailySignUps]
 
     private var bars: [DayBar] {
         let calendar = Calendar.current
@@ -74,7 +74,8 @@ struct DailyActiveUsersCard: View {
                 label: calendar.veryShortStandaloneWeekdaySymbols[index],
                 fullName: calendar.standaloneWeekdaySymbols[index],
                 count: day.count,
-                isBusiest: day.count == busiest
+                // A week with no sign-ups has no busiest day.
+                isBusiest: day.count > 0 && day.count == busiest
             )
         }
     }
@@ -83,7 +84,7 @@ struct DailyActiveUsersCard: View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Daily active users")
+                    Text("New sign-ups")
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
                     Spacer()
@@ -95,7 +96,7 @@ struct DailyActiveUsersCard: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Daily active users this week")
+        .accessibilityLabel("New sign-ups this week")
         .accessibilityValue(summary)
         .accessibilityIdentifier("admin.chart")
     }
@@ -103,7 +104,7 @@ struct DailyActiveUsersCard: View {
     private var chart: some View {
         Chart(bars) { bar in
             // The full day name is the unique value, so Tuesday and Thursday (both "T") stay separate bars.
-            BarMark(x: .value("Day", bar.fullName), y: .value("Users", bar.count))
+            BarMark(x: .value("Day", bar.fullName), y: .value("Sign-ups", bar.count))
                 .foregroundStyle(bar.isBusiest ? Color.igniteStrong : Color.igniteBase)
                 .clipShape(.rect(cornerRadius: 6, style: .continuous))
         }
@@ -121,9 +122,9 @@ struct DailyActiveUsersCard: View {
         .frame(height: Size.adminChartHeight)
     }
 
-    /// "Busiest day Saturday, 10,400 users" for VoiceOver.
+    /// "Busiest day Saturday, 120 sign-ups" for VoiceOver.
     private var summary: Text {
-        guard let busiest = bars.first(where: \.isBusiest) else { return Text("No data yet") }
-        return Text("Busiest day \(busiest.fullName), \(busiest.count.formatted()) users")
+        guard let busiest = bars.first(where: \.isBusiest) else { return Text("No sign-ups yet this week") }
+        return Text("Busiest day \(busiest.fullName), \(busiest.count.formatted()) sign-ups")
     }
 }

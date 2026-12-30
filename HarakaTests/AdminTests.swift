@@ -20,9 +20,9 @@ struct AdminStoreTests {
 
         #expect(store.hasLoaded)
         #expect(!store.didFailToLoad)
-        #expect(store.stats.activeUsers == 12_480)
+        #expect(store.stats.totalUsers == 12_480)
         #expect(store.stats.newThisWeek == 640)
-        #expect(store.stats.dailyActiveUsers.count == 7)
+        #expect(store.stats.dailySignUps.count == 7)
         #expect(store.reports.count == 7)
         #expect(store.applications.count == 6)
         #expect(store.flaggedGroups.count == 2)

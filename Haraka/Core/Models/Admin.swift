@@ -239,8 +239,8 @@ enum VerificationRules {
     }
 }
 
-/// Users active on one day of the week, for the chart on the overview.
-struct DailyActiveUsers: Identifiable, Hashable, Sendable, Codable {
+/// Accounts created on one day of the week, for the chart on the overview.
+struct DailySignUps: Identifiable, Hashable, Sendable, Codable {
     /// 1 = Monday … 7 = Sunday.
     var weekday: Int
     var count: Int
@@ -276,9 +276,12 @@ struct FlaggedGroup: Identifiable, Hashable, Sendable, Codable {
 /// Platform numbers on the Admin Overview (Screen 15.1). Open reports and pending experts are not
 /// stored here; they are counted from the reports and applications.
 struct PlatformStats: Hashable, Sendable, Codable {
-    var activeUsers: Int
+    /// Every account, members and staff.
+    var totalUsers: Int
+    /// Accounts created in the last 7 days.
     var newThisWeek: Int
-    var dailyActiveUsers: [DailyActiveUsers]
+    /// Accounts created on each day of this week, Monday to Sunday.
+    var dailySignUps: [DailySignUps]
 
-    static let empty = PlatformStats(activeUsers: 0, newThisWeek: 0, dailyActiveUsers: [])
+    static let empty = PlatformStats(totalUsers: 0, newThisWeek: 0, dailySignUps: [])
 }

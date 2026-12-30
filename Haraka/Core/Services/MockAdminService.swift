@@ -42,17 +42,17 @@ final class MockAdminService: AdminService {
 /// The sample moderation queue. Names and messages are made up.
 enum SampleAdmin {
     static let stats = PlatformStats(
-        activeUsers: 12_480,
+        totalUsers: 12_480,
         newThisWeek: 640,
-        // Monday to Sunday. Saturday is the busiest day.
-        dailyActiveUsers: [
-            DailyActiveUsers(weekday: 1, count: 7_800),
-            DailyActiveUsers(weekday: 2, count: 8_600),
-            DailyActiveUsers(weekday: 3, count: 8_200),
-            DailyActiveUsers(weekday: 4, count: 9_400),
-            DailyActiveUsers(weekday: 5, count: 9_000),
-            DailyActiveUsers(weekday: 6, count: 10_400),
-            DailyActiveUsers(weekday: 7, count: 9_800),
+        // Monday to Sunday, adding up to the 640 new this week. Saturday is the busiest day.
+        dailySignUps: [
+            DailySignUps(weekday: 1, count: 70),
+            DailySignUps(weekday: 2, count: 85),
+            DailySignUps(weekday: 3, count: 80),
+            DailySignUps(weekday: 4, count: 95),
+            DailySignUps(weekday: 5, count: 90),
+            DailySignUps(weekday: 6, count: 120),
+            DailySignUps(weekday: 7, count: 100),
         ]
     )
 
