@@ -83,7 +83,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 **Done (F2):** AI Coach Chat (answers from the member's own numbers, in English or Arabic), AI Weekly Plan (seven days with nutrition targets and a reason; Regenerate, Edit, Accept, and send to a coach), and AI Coach Settings (which data the AI can use, tone, language, a daily check-in reminder and Delete chat history). An accepted plan shows on Home and Train, and its calorie, protein and water targets are used in the Wellness Score. Unit tests (`HarakaAITests`, `WeeklyPlanTests`) and UI tests.
 
-**Left:** A meal logged in F7, from the Nutrition tab or from Quick Log's Meal tile, isn't counted in the Wellness Score yet. Real accounts have no live weather yet, so the heat banner and the plan's hot-weather rule only show with `-sampleData`. The coach's review of an AI plan uses the sample clients. Firebase App Check has to be added before 21 January 2027 (see [Haraka AI](#haraka-ai)).
+**Left:** Real accounts have no live weather yet, so the heat banner and the plan's hot-weather rule only show with `-sampleData`. The coach's review of an AI plan uses the sample clients. Firebase App Check has to be added before 21 January 2027 (see [Haraka AI](#haraka-ai)).
 
 ### Mohammed Jaffar: features 3 ★ and 4 (11 / 11)
 
@@ -115,7 +115,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 **F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. A logged food can be opened to change its servings or meal, or deleted. **Edit Targets** sets the member's own calories and macros, typed or suggested from the health profile (adults only, an estimate). The diary and targets are saved to the signed-in account in Firestore.
 
-**Left:** Agree on a shared calorie source with F3. Quick Log's Meal tile already opens Meal Scan.
+Foods in the diary count in the Eat score on Home, and Quick Log's Meal tile opens Meal Scan.
 
 **F8:** A member picks one advisor in Nutrition → Choose an Advisor, which shares their diary, and can stop sharing at any time. Advisors review a client's meals and send feedback, and build meal plans with foods grouped by meal and servings they can change, so the daily totals update. A plan can be assigned, moved to another client with Save, unassigned, duplicated and deleted, and it has a start date and a length in weeks. On the member side, Nutrition → Advisor Updates shows feedback and the assigned plan grouped by day and meal, and the plan disappears once it is unassigned.
 
