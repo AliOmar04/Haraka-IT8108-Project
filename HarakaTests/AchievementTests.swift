@@ -82,6 +82,19 @@ struct ActivityStatsTests {
         #expect(result.challengesFinished == 2)
         #expect(result.challengesWon == 1)
     }
+
+    /// Every new account starts with the sample challenges, and one of them is already won.
+    @Test func sampleChallengesEarnNothing() {
+        let me = Friend(id: "me", name: "Me")
+        let samples = SampleChallenges.challenges(around: now, calendar: calendar, member: me)
+        let later = calendar.date(byAdding: .day, value: 30, to: now) ?? now
+        for date in [now, later] {
+            let result = ActivityStats(
+                workouts: [], habits: [], activitiesJoined: 0, challenges: samples, memberID: "me", now: date
+            )
+            #expect(result == ActivityStats())
+        }
+    }
 }
 
 @MainActor

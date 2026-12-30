@@ -134,6 +134,14 @@ struct WeeklyPlanRulesTests {
         #expect(plan.reason == "You slept 6.5 hours, so this week is easier. Workouts are in the evening.")
     }
 
+    @Test func praiseTheDataDoesNotShowIsReplaced() throws {
+        let input = PlanFixture.input(goals: [.buildMuscle])
+        let json = PlanFixture.json(why: "You have made a fantastic start with your daily walks. This week adds strength.")
+        let plan = try #require(PlanFixture.checked(json, input))
+        #expect(plan.reason == WeeklyPlanMaker.reason(for: input))
+        #expect(!WeeklyPlanRules.praises("Your goal is to build muscle. Workouts are in the evening."))
+    }
+
     @Test func aReasonThatIsTooLongIsShortened() throws {
         let long = String(repeating: "very ", count: 40) + "long."
         let first = try #require(PlanFixture.checked(PlanFixture.json(why: "Your week is easier. " + long), PlanFixture.input()))
