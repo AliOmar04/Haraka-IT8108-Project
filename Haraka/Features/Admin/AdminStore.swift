@@ -45,6 +45,13 @@ final class AdminStore {
         hasLoaded = true
     }
 
+    /// Loads again each time a report or application changes in the database, until the task is
+    /// cancelled. Returns straight away when there is nothing live to follow (sample data).
+    func listen() async {
+        guard let changes = service.changes() else { return }
+        for await _ in changes { await load() }
+    }
+
     // MARK: Lookups
 
     func report(id: ModerationReport.ID) -> ModerationReport? {
@@ -91,9 +98,11 @@ final class AdminStore {
     /// Carries out a moderation action on an open report, which then leaves the queue. Removing
     /// content sends the author a reason: the admin's choice, or "breaks the community rules".
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction, removalReason: RemovalReason? = nil) async throws {
-        guard let index = reports.firstIndex(where: { $0.id == reportID }), reports[index].status == .open else { return }
+        guard reports.first(where: { $0.id == reportID })?.status == .open else { return }
         let reason: RemovalReason? = action == .removeContent ? (removalReason ?? .other) : nil
         try await service.resolve(reportID, with: action, removalReason: reason)
+        // A live update may have reloaded the list while saving, so find the report again.
+        guard let index = reports.firstIndex(where: { $0.id == reportID }) else { return }
         switch action {
         case .removeContent:
             reports[index].status = .removed
@@ -106,9 +115,9 @@ final class AdminStore {
 
     /// Suspending or banning the author from a report settles that report, so it leaves the queue.
     private func closeReportAfterSanction(_ reportID: ModerationReport.ID?) async {
-        guard let reportID, let index = reports.firstIndex(where: { $0.id == reportID }),
-              reports[index].status == .open else { return }
+        guard let reportID, reports.first(where: { $0.id == reportID })?.status == .open else { return }
         try? await service.resolve(reportID, with: .sanctionAuthor, removalReason: nil)
+        guard let index = reports.firstIndex(where: { $0.id == reportID }) else { return }
         reports[index].status = .sanctioned
     }
 
@@ -121,9 +130,10 @@ final class AdminStore {
 
     /// Warns the owner, removes the group or dismisses the flag. The group then leaves the open list.
     func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {
-        guard let index = flaggedGroups.firstIndex(where: { $0.id == groupID }),
-              flaggedGroups[index].status == .open else { return }
+        guard flaggedGroups.first(where: { $0.id == groupID })?.status == .open else { return }
         try await service.resolveGroup(groupID, with: action)
+        // A live update may have reloaded the list while saving, so find the group again.
+        guard let index = flaggedGroups.firstIndex(where: { $0.id == groupID }) else { return }
         switch action {
         case .warnOwner: flaggedGroups[index].status = .warned
         case .removeGroup: flaggedGroups[index].status = .removed
@@ -192,8 +202,9 @@ final class AdminStore {
 
     /// Ends a suspension or ban early. The record stays as history.
     func lift(_ sanctionID: UserSanction.ID) async throws {
-        guard let index = sanctions.firstIndex(where: { $0.id == sanctionID }), !sanctions[index].isLifted else { return }
+        guard sanctions.first(where: { $0.id == sanctionID })?.isLifted == false else { return }
         try await service.lift(sanctionID)
+        guard let index = sanctions.firstIndex(where: { $0.id == sanctionID }) else { return }
         sanctions[index].isLifted = true
     }
 
@@ -212,12 +223,15 @@ final class AdminStore {
     }
 
     private func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {
-        guard let index = applications.firstIndex(where: { $0.id == applicationID }),
-              applications[index].status == .pending else { return }
+        guard let application = applications.first(where: { $0.id == applicationID }),
+              application.status == .pending else { return }
         try await service.decide(applicationID, approved: approved, note: note)
-        applications[index].status = approved ? .approved : .rejected
-        applications[index].note = note
-        if let expertID = applications[index].expertID {
+        // A live update may have reloaded the list while saving, so find the application again.
+        if let index = applications.firstIndex(where: { $0.id == applicationID }) {
+            applications[index].status = approved ? .approved : .rejected
+            applications[index].note = note
+        }
+        if let expertID = application.expertID {
             onExpertDecision?(expertID, approved)
         }
     }
