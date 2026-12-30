@@ -83,7 +83,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 **Done (F2):** AI Coach Chat (answers from the member's own numbers, in English or Arabic), AI Weekly Plan (seven days with nutrition targets and a reason; Regenerate, Edit, Accept, and send to a coach), and AI Coach Settings (which data the AI can use, tone, language, a daily check-in reminder and Delete chat history). An accepted plan shows on Home and Train, and its calorie, protein and water targets are used in the Wellness Score. Unit tests (`HarakaAITests`, `WeeklyPlanTests`) and UI tests.
 
-**Left:** Real accounts have no live weather yet, so the heat banner and the plan's hot-weather rule only show with `-sampleData`. The coach's review of an AI plan uses the sample clients. Firebase App Check has to be added before 21 January 2027 (see [Haraka AI](#haraka-ai)).
+**Left:** The weather is live for Bahrain (Open-Meteo, free, no key), so with a real account the heat banner and the plan's hot-weather rule only show from 38 °C; `-sampleData` always has a hot day. The coach's review of an AI plan uses the sample clients. Firebase App Check has to be added before 21 January 2027 (see [Haraka AI](#haraka-ai)).
 
 ### Mohammed Jaffar: features 3 ★ and 4 (11 / 11)
 
@@ -316,7 +316,7 @@ The Design Document allows the design to evolve as long as every change is docum
 | Badges (9.1) | First 5K and AI Explorer | First Run and Record Breaker | Workouts have no distance, and AI chats aren't counted |
 | Levels (9.1) | "2,340 / 3,000 XP to Level 8" | 2,340 XP is also level 7, and level 8 starts at 2,800 | One formula for every level is easier to explain |
 | Profile (9.0) | Level bar inside the name card, Workouts tile | The level has its own card, and workouts are in "Your training" | The name card is shared by every role's Profile |
-| Heat banner (3.1) | "Feels like 41°C" from the weather | Sample temperature; shown from 38 °C | Real weather needs WeatherKit |
+| Heat banner (3.1) | "Feels like 41°C" from the weather | Live "feels like" temperature for Bahrain from Open-Meteo; shown from 38 °C | WeatherKit needs a paid developer account; Open-Meteo is free, needs no key, and the app doesn't need the member's location |
 | Wellness Score formula (3.2) | Not specified | Average of the four pillars, 25% each, against daily targets (see Naser's section) | Fair and easy to explain, as answered in the Tutor Interview (question 5) |
 | Wellness Score chart (3.2) | One trend line for every range | Day shows today's four pillars as bars; Week and Month show the daily score trend | One day has only one score, so a line wouldn't show anything |
 | Pillar rows (3.2) | Each row opens "the related screen" | Move opens Train, Eat opens Nutrition, Rest and Mind open Habits (6.1) | Where each pillar is improved |

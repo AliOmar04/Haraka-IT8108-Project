@@ -46,7 +46,7 @@ struct HomeRootView: View {
             }
         }
         .task {
-            if !store.hasLoaded { await store.load() }
+            if store.hasLoaded { await store.refreshContext() } else { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
             // The Eat score counts the diary's foods.
             if !nutritionStore.hasLoaded { await nutritionStore.load() }

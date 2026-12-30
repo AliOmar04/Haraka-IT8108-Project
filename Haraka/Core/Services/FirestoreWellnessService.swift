@@ -13,18 +13,22 @@ final class FirestoreWellnessService: WellnessService {
     private let memberID: () -> String
     private let calendar: Calendar
     private let timeout: Duration
+    private let weather: any WeatherService
 
     /// - Parameters:
     ///   - memberID: the member's id, read each time it is needed (it changes on sign-in).
     ///   - timeout: how long to wait for the database before giving up (e.g. no internet).
+    ///   - weather: where the "feels like" temperature comes from.
     init(
         database: Firestore = .firestore(), memberID: @escaping () -> String,
-        calendar: Calendar = .current, timeout: Duration = .seconds(10)
+        calendar: Calendar = .current, timeout: Duration = .seconds(10),
+        weather: any WeatherService = OpenMeteoWeatherService()
     ) {
         self.database = database
         self.memberID = memberID
         self.calendar = calendar
         self.timeout = timeout
+        self.weather = weather
     }
 
     private var wellnessDays: CollectionReference {
@@ -46,9 +50,10 @@ final class FirestoreWellnessService: WellnessService {
         return WellnessDayKey.fill(dates, with: saved, calendar: calendar)
     }
 
-    /// Real accounts have no sample weather or habits: Home hides those cards until there is real data.
+    /// The live weather in Bahrain. Without it (e.g. no internet) Home shows no heat banner. Real accounts
+    /// have no sample habits: Home hides that card until there is real data.
     func context(at date: Date) async throws -> WellnessContext {
-        WellnessContext(feelsLikeCelsius: nil, habits: nil, logAgain: [])
+        WellnessContext(feelsLikeCelsius: await weather.feelsLikeCelsius(at: date), habits: nil, logAgain: [])
     }
 
     /// The date names the document, so saving a day again (another entry, or Undo) replaces it.
