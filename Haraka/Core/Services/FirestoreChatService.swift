@@ -119,6 +119,9 @@ final class FirestoreChatService: ChatService {
     // MARK: ChatService: opening and starting chats
 
     func open(_ target: ChatTarget) async throws -> ChatConversation {
+        if let personID = target.personID {
+            return try await startDirectChat(with: ChatPerson(id: personID, name: target.title))
+        }
         let reference = chatsCollection.document(target.id)
         let member = memberID
         let name = memberName

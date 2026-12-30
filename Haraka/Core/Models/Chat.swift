@@ -243,6 +243,8 @@ struct ChatTarget: Hashable, Sendable {
     var id: String
     var title: String
     var kind: ChatKind
+    /// The account on the other side of a one-to-one chat that may not exist yet.
+    var personID: String?
 
     /// The chat of a community group (Feature 11).
     static func group(id: String, name: String) -> ChatTarget {
@@ -260,9 +262,20 @@ struct ChatTarget: Hashable, Sendable {
         ChatTarget(id: "contact_\(id)", title: name, kind: .direct)
     }
 
+    /// A chat with a client or an expert. With a real account it is the same two-person chat that
+    /// New Chat starts, so the message reaches them and they can answer.
+    static func person(id: String, name: String) -> ChatTarget {
+        let isSample = ["expert-", "client-", "mock-"].contains { id.hasPrefix($0) }
+        guard !isSample else { return contact(id: id, name: name) }
+        return ChatTarget(id: "person_\(id)", title: name, kind: .direct, personID: id)
+    }
+
     /// The same target for one member. A chat with a sample client or expert belongs to the member
     /// who opened it, so each member gets their own copy instead of sharing one thread.
     func scoped(to memberID: String) -> ChatTarget {
+        if let personID {
+            return ChatTarget(id: ChatLogic.directID(memberID, personID), title: title, kind: kind, personID: personID)
+        }
         let prefix = "contact_"
         let own = "contact_\(memberID)_"
         guard id.hasPrefix(prefix), !id.hasPrefix(own) else { return self }
@@ -274,10 +287,11 @@ struct ChatTarget: Hashable, Sendable {
         self.init(id: conversation.id, title: conversation.displayTitle(for: memberID), kind: conversation.kind)
     }
 
-    init(id: String, title: String, kind: ChatKind) {
+    init(id: String, title: String, kind: ChatKind, personID: String? = nil) {
         self.id = id
         self.title = title
         self.kind = kind
+        self.personID = personID
     }
 }
 

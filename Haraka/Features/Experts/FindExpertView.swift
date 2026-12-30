@@ -68,7 +68,7 @@ struct FindExpertView: View {
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $query, prompt: "Search by name or specialty")
         .task {
-            if !store.hasLoaded { await store.load() }
+            await store.refresh()
         }
     }
 
@@ -96,7 +96,7 @@ private struct ExpertRow: View {
     let expert: Expert
 
     var body: some View {
-        NavigationLink(value: TrainDestination.expertProfile(name: expert.name)) {
+        NavigationLink(value: TrainDestination.expertProfile(name: expert.name, id: expert.id)) {
             HarakaCard {
                 VStack(alignment: .leading, spacing: Spacing.xSmall) {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
@@ -114,14 +114,16 @@ private struct ExpertRow: View {
                             .foregroundStyle(.textSecondary)
                             .accessibilityHidden(true)
                     }
-                    Text(verbatim: expert.specialties.joined(separator: " · "))
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
+                    if !expert.specialties.isEmpty {
+                        Text(verbatim: expert.specialties.joined(separator: " · "))
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
                     HStack(spacing: Spacing.xSmall) {
                         Image(symbol: .rating)
                             .foregroundStyle(.igniteStrong)
                             .accessibilityHidden(true)
-                        Text(verbatim: "\(expert.rating.formatted(.number.precision(.fractionLength(1)))) · \(expert.reviewCount) reviews · \(expert.pricePerSession) BD")
+                        Text(verbatim: "\(expert.ratingText) · \(expert.priceText)")
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
                     }
@@ -133,6 +135,19 @@ private struct ExpertRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the expert's profile")
         .accessibilityIdentifier("findExpert.row.\(expert.id)")
+    }
+}
+
+extension Expert {
+    /// "4.9 · 86 reviews", or "New" before the first review.
+    var ratingText: String {
+        reviewCount == 0
+            ? String(localized: "New")
+            : "\(rating.formatted(.number.precision(.fractionLength(1)))) · \(reviewCount) reviews"
+    }
+
+    var priceText: String {
+        pricePerSession == 0 ? String(localized: "Free") : "\(pricePerSession) BD"
     }
 }
 

@@ -10,12 +10,14 @@ struct AIWeeklyPlanView: View {
     @Environment(AccountSettingsStore.self) private var account: AccountSettingsStore?
     @Environment(ExpertStore.self) private var experts: ExpertStore?
     @Environment(ChatStore.self) private var chats: ChatStore?
+    @Environment(CoachStore.self) private var coaching: CoachStore?
 
     @State private var selectedDate: Date?
     @State private var editedDay: PlanDay?
     @State private var isConfirmingRegenerate = false
     @State private var isConfirmingSend = false
     @State private var isSending = false
+    @State private var isApprovedByCoach = false
     @State private var sendProblem: SendProblem?
 
     private enum SendProblem: Identifiable {
@@ -51,6 +53,9 @@ struct AIWeeklyPlanView: View {
             if !wellness.hasLoaded { await wellness.load() }
             if let experts, !experts.hasLoaded { await experts.load() }
             if store.plan == nil || store.hasPlanEnded { await makePlan() }
+            if let plan = store.plan, plan.sentToCoach != nil, let coaching {
+                isApprovedByCoach = await coaching.isPlanApproved(plan.id)
+            }
         }
         .sheet(item: $editedDay) { day in
             PlanDayEditor(day: day) { store.update($0, profile: profile) }
@@ -69,7 +74,7 @@ struct AIWeeklyPlanView: View {
             Button("Send") { Task { await send() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("They get the week and your nutrition targets as a chat message.")
+            Text("They get the week and your nutrition targets to approve, and a chat message.")
         }
         .alert(item: $sendProblem) { problem in
             switch problem {
@@ -178,7 +183,7 @@ struct AIWeeklyPlanView: View {
             }
 
             if let coachName = plan.sentToCoach {
-                Text("Sent to \(coachName) in Messages")
+                Text(isApprovedByCoach ? "Approved by \(coachName)" : "Sent to \(coachName) in Messages")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
                     .frame(minHeight: Size.minTouchTarget)
@@ -233,8 +238,11 @@ struct AIWeeklyPlanView: View {
         isSending = true
         defer { isSending = false }
         do {
-            let conversation = try await chats.service.open(.contact(id: coach.id, name: coach.name))
+            try await coaching?.sendPlan(plan, to: coach.id)
+            let chat = ChatTarget.person(id: coach.id, name: coach.name).scoped(to: chats.memberID)
+            let conversation = try await chats.service.open(chat)
             try await chats.service.send(.text(WeeklyPlanMaker.message(for: plan)), in: conversation.id)
+            isApprovedByCoach = false
             store.markSent(to: coach.name)
         } catch {
             sendProblem = .failed

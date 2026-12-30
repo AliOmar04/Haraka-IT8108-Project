@@ -10,12 +10,19 @@ struct ExpertProfileView: View {
 
     /// The expert's name, as the route passes it (see `TrainDestination`).
     let name: String
+    /// Their id, when the link knows it. Two experts can have the same name.
+    var id: Expert.ID?
 
     @State private var isBooking = false
 
+    private var expert: Expert? {
+        if let id { return store.expert(id: id) }
+        return store.expert(named: name)
+    }
+
     var body: some View {
         Group {
-            if let expert = store.expert(named: name) {
+            if let expert {
                 content(for: expert)
             } else if store.hasLoaded {
                 ContentUnavailableView {
@@ -28,7 +35,7 @@ struct ExpertProfileView: View {
             }
         }
         .task {
-            if !store.hasLoaded { await store.load() }
+            await store.refresh()
         }
     }
 
@@ -110,7 +117,7 @@ struct ExpertProfileView: View {
                     Image(symbol: .rating)
                         .foregroundStyle(.igniteStrong)
                         .accessibilityHidden(true)
-                    Text(verbatim: "\(expert.rating.formatted(.number.precision(.fractionLength(1)))) · \(expert.reviewCount) reviews")
+                    Text(verbatim: expert.ratingText)
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 }
@@ -146,7 +153,7 @@ struct ExpertProfileView: View {
         AccessibleRow(spacing: Spacing.cardGap) {
             StatTile(symbol: .schedule, tint: .indigoStrong, label: "Years", value: "\(expert.yearsExperience)")
             StatTile(symbol: .people, tint: .igniteStrong, label: "Clients", value: "\(expert.clientCount)")
-            StatTile(symbol: .price, tint: .success, label: "Price", value: "\(expert.pricePerSession) BD")
+            StatTile(symbol: .price, tint: .success, label: "Price", value: expert.priceText)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expert.stats")
@@ -158,12 +165,16 @@ struct ExpertProfileView: View {
                 Text("About")
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
-                Text(verbatim: expert.bio)
-                    .font(.haraka.body)
-                    .foregroundStyle(.textPrimary)
-                Text(verbatim: "Languages: \(expert.languages.joined(separator: ", "))")
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
+                if !expert.bio.isEmpty {
+                    Text(verbatim: expert.bio)
+                        .font(.haraka.body)
+                        .foregroundStyle(.textPrimary)
+                }
+                if !expert.languages.isEmpty {
+                    Text(verbatim: "Languages: \(expert.languages.joined(separator: ", "))")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                }
                 Text(verbatim: "Sessions: \(expert.modes.map { $0 == .online ? "Online video" : "In person" }.sorted().joined(separator: ", "))")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
@@ -211,7 +222,7 @@ struct ExpertProfileView: View {
         // Stacks at accessibility sizes so the button titles aren't split.
         AccessibleRow(spacing: Spacing.cardGap) {
             NavigationLink {
-                ChatRoomView(target: .contact(id: expert.id, name: expert.name))
+                ChatRoomView(target: .person(id: expert.id, name: expert.name))
             } label: {
                 Text("Message")
                     .frame(maxWidth: .infinity)
