@@ -186,8 +186,8 @@ enum WeeklyPlanRules {
     static let protein = 50...180
     static let water = 6...14
     static let maximumNameLength = 40
-    /// "Why this plan?" is one short line, so members read it.
-    static let maximumReasonLength = 90
+    /// "Why this plan?" is two short sentences at most, so members read it.
+    static let maximumReasonLength = 150
 
     /// Never a very low-calorie plan, and a higher minimum for members who are still growing.
     static func calories(for input: WeeklyPlanInput) -> ClosedRange<Int> {
@@ -228,13 +228,19 @@ enum WeeklyPlanRules {
         )
     }
 
-    /// The first sentence of the model's reason, or nil when even that is too long to read at a glance.
+    /// The first two sentences of the model's reason, or only the first when two are too long. Nil when
+    /// even one is too long to read at a glance.
     static func shortReason(_ text: String) -> String? {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var rest = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var sentences: [String] = []
         // A full stop inside a number, such as "6.5 hours", doesn't end the sentence.
-        let end = text.range(of: #"[.!?](?=\s|$)"#, options: .regularExpression)?.upperBound ?? text.endIndex
-        let sentence = String(text[..<end])
-        return sentence.isEmpty || sentence.count > maximumReasonLength ? nil : sentence
+        while !rest.isEmpty, sentences.count < 2 {
+            let end = rest.range(of: #"[.!?](?=\s|$)"#, options: .regularExpression)?.upperBound ?? rest.endIndex
+            sentences.append(String(rest[..<end]))
+            rest = String(rest[end...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let both = sentences.joined(separator: " ")
+        return [both, sentences.first ?? ""].first { !$0.isEmpty && $0.count <= maximumReasonLength }
     }
 
     /// One day inside the limits. Also used when the member edits a day.
@@ -409,18 +415,22 @@ enum WeeklyPlanMaker {
         return calories
     }
 
-    /// One short line with the fact that shaped the week most.
+    /// Two short sentences: what the week is for, and the fact that shaped it most.
     static func reason(for input: WeeklyPlanInput) -> String {
-        if input.isHot { return "Evening workouts, because of the heat." }
+        let goal = WellnessGoal.allCases.first(where: input.profile.goals.contains)
+        let purpose = goal.map { "This week is made to help you \(String(localized: $0.title).lowercased())." }
+            ?? "This is a balanced week of training and rest."
+        return purpose + " " + mainFact(for: input)
+    }
+
+    private static func mainFact(for input: WeeklyPlanInput) -> String {
+        if input.isHot { return "Workouts are in the evening because of the heat." }
         if input.profile.ramadanMode { return "Workouts are after sunset for Ramadan." }
-        if input.needsLowImpact { return "Low-impact workouts, as you asked." }
+        if input.needsLowImpact { return "Workouts are low-impact, as you asked." }
         if let sleep = input.averageSleepMinutes, sleep < input.targets.sleepMinutes {
-            return "Easy days, to help you catch up on sleep."
+            return "Easy days help you catch up on sleep."
         }
-        guard let goal = WellnessGoal.allCases.first(where: input.profile.goals.contains) else {
-            return "A balanced week of training and rest."
-        }
-        return "Made to help you \(String(localized: goal.title).lowercased())."
+        return "Easy days between workouts help you recover."
     }
 
     private static func name(of activity: PlanActivity, index: Int, variation: Int) -> String {

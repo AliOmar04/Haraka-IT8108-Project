@@ -128,16 +128,20 @@ struct WeeklyPlanRulesTests {
         #expect(!plan.isAccepted)
     }
 
-    @Test func onlyTheFirstSentenceOfTheReasonIsShown() throws {
-        let json = PlanFixture.json(why: "You slept 6.5 hours, so this week is easier. Your steps were great and you ate well!")
+    @Test func theReasonIsAtMostTwoSentences() throws {
+        let json = PlanFixture.json(why: "You slept 6.5 hours, so this week is easier. Workouts are in the evening. Your steps were great!")
         let plan = try #require(PlanFixture.checked(json, PlanFixture.input()))
-        #expect(plan.reason == "You slept 6.5 hours, so this week is easier.")
+        #expect(plan.reason == "You slept 6.5 hours, so this week is easier. Workouts are in the evening.")
     }
 
-    @Test func aReasonThatIsTooLongIsReplacedWithAShortOne() throws {
-        let long = "Since it feels like 41 degrees outside, we scheduled all your workouts for the evening to keep you safe and well"
-        let plan = try #require(PlanFixture.checked(PlanFixture.json(why: long), PlanFixture.input(feelsLike: 41)))
-        #expect(plan.reason == "Evening workouts, because of the heat.")
+    @Test func aReasonThatIsTooLongIsShortened() throws {
+        let long = String(repeating: "very ", count: 40) + "long."
+        let first = try #require(PlanFixture.checked(PlanFixture.json(why: "Your week is easier. " + long), PlanFixture.input()))
+        #expect(first.reason == "Your week is easier.")
+
+        let input = PlanFixture.input(goals: [.buildMuscle], feelsLike: 41)
+        let replaced = try #require(PlanFixture.checked(PlanFixture.json(why: long), input))
+        #expect(replaced.reason == "This week is made to help you build muscle. Workouts are in the evening because of the heat.")
     }
 
     @Test func sevenTrainingDaysBecomeAtMostFive() throws {
