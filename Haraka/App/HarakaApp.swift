@@ -268,8 +268,6 @@ import UserNotifications
                     } else {
                         PushNotifications.shared.start()
                         await PushNotifications.shared.saveToken()
-                        // Counted in the Admin Overview's active users and daily chart.
-                        await FirebaseAdminService.recordActivity()
                     }
                 }
                 // Accepting an AI plan changes the nutrition targets of the Wellness Score.

@@ -30,6 +30,9 @@ protocol AdminService {
     /// Saves a new suspension or ban.
     func save(_ sanction: UserSanction) async throws
 
+    /// Every account, for the Users tab.
+    func users() async throws -> [AdminUser]
+
     /// Lifts a suspension or ban early.
     func lift(_ sanctionID: UserSanction.ID) async throws
 
@@ -45,6 +48,7 @@ extension AdminService {
     func changes() -> AsyncStream<Void>? { nil }
     func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {}
     func sanctions() async throws -> [UserSanction] { [] }
+    func users() async throws -> [AdminUser] { [] }
     func save(_ sanction: UserSanction) async throws {}
     func lift(_ sanctionID: UserSanction.ID) async throws {}
 
