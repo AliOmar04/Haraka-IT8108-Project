@@ -11,8 +11,10 @@ import Foundation
 /// - `coachPrograms/{programID}`: a `CoachProgram` plus `coachID`.
 /// - `clientWorkouts/{workoutID}`: a `ClientWorkout` the member shared with their coach by sending a
 ///   form video, plus `coachID` and `clientName`. The coach adds `feedback` to it.
+/// - `planReviews/{planID}`: a Haraka AI plan a member sent to their coach (`PlanReview`). Only the
+///   coach changes its `status` to "approved".
 ///
-/// A coach account acts as the sample coach (`ExpertStore.demoCoachID`), as on the Schedule tab.
+/// A coach's id is their account id, as on the Schedule tab.
 /// A member sees their own finished workouts (`members/{id}/workouts`) with what they shared.
 /// The exercise library ships with the app. When nobody is signed in with Firebase (the Debug
 /// role picker), everything stays on this phone, as before.
@@ -33,6 +35,7 @@ final class FirestoreCoachService: CoachService {
     private var programsCollection: CollectionReference { database.collection("coachPrograms") }
     private var workoutsCollection: CollectionReference { database.collection("clientWorkouts") }
     private var bookingsCollection: CollectionReference { database.collection("bookings") }
+    private var reviewsCollection: CollectionReference { database.collection("planReviews") }
 
     init(
         sample: MockCoachService = MockCoachService(),
@@ -144,7 +147,54 @@ final class FirestoreCoachService: CoachService {
         ), to: .account(clientID))
     }
 
+    func planReviews() async throws -> [PlanReview] {
+        guard isSignedIn else { return try await sample.planReviews() }
+        guard let coachID = coachID() else { return [] }
+        let query = reviewsCollection.whereField("coachID", isEqualTo: coachID)
+        let snapshot = try await withDeadline(timeout) { try await query.getDocuments() }
+        return snapshot.documents
+            .compactMap { try? $0.data(as: PlanReview.self) }
+            .sorted { $0.sentAt > $1.sentAt }
+    }
+
+    func approve(_ review: PlanReview) async throws {
+        guard isSignedIn else { return try await sample.approve(review) }
+        let reference = reviewsCollection.document(review.id.uuidString)
+        try await withDeadline(timeout) {
+            try await reference.updateData(["status": PlanReview.Status.approved.rawValue])
+        }
+        await notifier.send(AppNotification(
+            kind: .coachFeedback,
+            title: String(localized: "Your coach approved your plan"),
+            message: String(localized: "\(accountName()) approved your Haraka AI week plan."),
+            date: .now
+        ), to: .account(review.memberID))
+    }
+
     // MARK: Member side
+
+    func sendPlan(_ plan: WeeklyPlan, to coachID: Expert.ID) async throws {
+        guard isSignedIn else { return try await sample.sendPlan(plan, to: coachID) }
+        let review = PlanReview(
+            plan: plan, memberID: accountID(), memberName: accountName(), coachID: coachID, sentAt: .now
+        )
+        let fields = try Firestore.Encoder().encode(review)
+        let reference = reviewsCollection.document(review.id.uuidString)
+        try await withDeadline(timeout) { try await reference.setData(fields) }
+        await notifier.send(AppNotification(
+            kind: .coachFeedback,
+            title: String(localized: "New plan to review"),
+            message: String(localized: "\(accountName()) sent you their Haraka AI week plan. Open Clients to review it."),
+            date: .now
+        ), to: .expert(coachID))
+    }
+
+    func isPlanApproved(_ planID: UUID) async throws -> Bool {
+        guard isSignedIn else { return try await sample.isPlanApproved(planID) }
+        let reference = reviewsCollection.document(planID.uuidString)
+        let snapshot = try await withDeadline(timeout) { try await reference.getDocument() }
+        return snapshot.get("status") as? String == PlanReview.Status.approved.rawValue
+    }
 
     /// The member's finished workouts, with the form video and feedback of those they shared.
     private func ownWorkouts() async throws -> [ClientWorkout] {
@@ -196,16 +246,21 @@ final class FirestoreCoachService: CoachService {
         ), to: .expert(coach))
     }
 
-    /// The fitness coach of the member's confirmed sessions. Every coach account acts as the sample
-    /// coach, so that is the coach when the member hasn't booked one yet.
+    /// The fitness coach of the member's latest confirmed session.
     private func memberCoachID() async throws -> Expert.ID {
         let query = bookingsCollection.whereField("memberID", isEqualTo: accountID())
         let snapshot = try await withDeadline(timeout) { try await query.getDocuments() }
-        let coaches = Set(try await MockExpertService().experts().filter { $0.kind == .fitnessCoach }.map(\.id))
-        return snapshot.documents
+        let experts = snapshot.documents
             .compactMap { try? $0.data(as: Booking.self) }
-            .filter { $0.status == .confirmed && coaches.contains($0.expertID) }
-            .max { $0.start < $1.start }?
-            .expertID ?? ExpertStore.demoCoachID
+            .filter { $0.status == .confirmed }
+            .sorted { $0.start > $1.start }
+            .map(\.expertID)
+        var checked: Set<Expert.ID> = []
+        for id in experts where checked.insert(id).inserted {
+            let account = database.collection("users").document(id)
+            let user = try await withDeadline(timeout) { try await account.getDocument() }
+            if user.get("role") as? String == UserRole.coach.rawValue { return id }
+        }
+        throw CoachServiceError.noCoach
     }
 }

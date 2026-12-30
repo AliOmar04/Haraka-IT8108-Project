@@ -60,10 +60,22 @@ final class ExpertStore {
     /// True while bookings follow the database (`listen()`), so signing out must clear them.
     @ObservationIgnored private var isLive = false
 
-    /// The expert the signed-in demo coach is, and the one the demo advisor is. Until real accounts
-    /// are linked to experts (Firebase), the Coach and Advisor roles stand in for these two.
+    /// The expert the coach is, and the one the advisor is, in sample-data runs and with the Debug
+    /// role picker. A real coach or advisor account is its own expert (`expertID(for:)`).
     static let demoCoachID = "expert-lina"
     static let demoAdvisorID = "expert-yousef"
+
+    /// The expert this account is, or nil for a member or an admin. A real account's expert id is its
+    /// account id, so every coach and advisor has their own bookings, schedule and messages.
+    static func expertID(for user: User?) -> Expert.ID? {
+        guard let user else { return nil }
+        let isSample = user.id.isEmpty || user.id.hasPrefix("mock-")
+        switch user.role {
+        case .coach: return isSample ? demoCoachID : user.id
+        case .advisor: return isSample ? demoAdvisorID : user.id
+        default: return nil
+        }
+    }
 
     /// Hours offered for booking each day, e.g. 8 means 08:00.
     static let bookableHours = 8...20
@@ -115,6 +127,14 @@ final class ExpertStore {
             didFailToLoad = true
         }
         hasLoaded = true
+    }
+
+    /// Loads the experts again when a screen opens, so a coach an admin approved a moment ago shows up.
+    /// Only for real accounts: with sample data every change is already in this store.
+    func refresh() async {
+        guard hasLoaded, !didFailToLoad else { return await load() }
+        guard isLive, let latest = try? await service.experts() else { return }
+        allExperts = latest
     }
 
     /// Follows bookings in the database while a real account is signed in: a member's request appears
@@ -364,6 +384,14 @@ final class ExpertStore {
     func dismissDeclined(_ booking: Booking) {
         declinedBookings.removeAll { $0.id == booking.id }
         Task { [service] in try? await service.dismiss(booking.id) }
+    }
+
+    /// The expert changes what members see on their profile: specialties, price, languages and so on.
+    func saveDetails(of expert: Expert) async throws {
+        guard allExperts.contains(where: { $0.id == expert.id }) else { return }
+        try await service.saveDetails(of: expert)
+        guard let index = allExperts.firstIndex(where: { $0.id == expert.id }) else { return }
+        allExperts[index] = expert
     }
 
     /// Hours of the day this expert can be booked, in order.

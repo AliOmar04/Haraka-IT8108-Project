@@ -31,7 +31,8 @@ struct CoachDashboardRootView: View {
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.large)
         .task {
-            if !store.hasLoaded { await store.load() }
+            // Every time, so a plan or video that arrived since the last visit is here.
+            await store.load()
         }
         .coachDestinations()
         .alert("Video sessions are coming soon", isPresented: $isShowingJoinNote) {

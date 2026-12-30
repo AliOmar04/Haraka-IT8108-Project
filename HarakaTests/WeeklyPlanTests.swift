@@ -366,8 +366,29 @@ struct ClientAIPlanTests {
         let store = CoachStore()
         await store.load()
         let item = try #require(store.attentionItems.first { $0.kind == .aiPlan })
-        store.approveAIPlan(for: item.client.id)
+        try await store.approveAIPlan(for: item.client.id)
         #expect(!store.attentionItems.contains { $0.kind == .aiPlan })
+        // Opening the dashboard again doesn't bring it back.
+        await store.load()
+        #expect(!store.attentionItems.contains { $0.kind == .aiPlan })
+    }
+
+    @Test func aPlanTheMemberSendsReachesTheCoachAndTheApprovalComesBack() async throws {
+        let store = CoachStore()
+        await store.load()
+        let member = store.memberClientID
+        let plan = WeeklyPlanMaker.plan(for: PlanFixture.input(goals: [.buildMuscle]))
+        #expect(store.planReview(for: member) == nil)
+
+        try await store.sendPlan(plan, to: ExpertStore.demoCoachID)
+        #expect(await !store.isPlanApproved(plan.id))
+        await store.load()
+        #expect(store.planReview(for: member)?.plan == plan, "The coach sees the plan the member sent")
+        #expect(store.attentionItems.contains { $0.kind == .aiPlan && $0.client.id == member })
+
+        try await store.approveAIPlan(for: member)
+        #expect(!store.attentionItems.contains { $0.kind == .aiPlan && $0.client.id == member })
+        #expect(await store.isPlanApproved(plan.id))
     }
 
     @Test func theClientsGoalDecidesThePlan() {

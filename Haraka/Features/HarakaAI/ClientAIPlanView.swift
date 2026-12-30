@@ -3,16 +3,20 @@ import SwiftUI
 /// The coach's side of Screen 2.2 AI Weekly Plan (Feature F2 ★, Owner: Naser): a client's AI plan
 /// waiting for the coach's approval, opened from "Needs attention" on the coach dashboard.
 ///
-/// The coach's clients are sample data until members are linked to coaches in the database, so the
-/// plan is made on the phone from the client's goal.
+/// It shows the plan the client sent. A sample client has not sent one, so theirs is made on the
+/// phone from their goal.
 struct ClientAIPlanView: View {
     @Environment(CoachStore.self) private var store
-    let clientName: String
+    let clientID: Client.ID
 
-    private var client: Client? { store.clients.first { $0.name == clientName } }
+    @State private var isApproving = false
+    @State private var didFail = false
+
+    private var client: Client? { store.client(id: clientID) }
+    private var sentPlan: WeeklyPlan? { store.planReview(for: clientID)?.plan }
 
     private var plan: WeeklyPlan {
-        WeeklyPlanMaker.plan(for: WeeklyPlanInput(startDate: .now, profile: Self.profile(forGoal: client?.goal ?? "")))
+        sentPlan ?? WeeklyPlanMaker.plan(for: WeeklyPlanInput(startDate: .now, profile: Self.profile(forGoal: client?.goal ?? "")))
     }
 
     private var isApproved: Bool { client.map { !$0.hasAIPlanToReview } ?? false }
@@ -21,7 +25,7 @@ struct ClientAIPlanView: View {
         let plan = self.plan
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                if let client {
+                if let client, sentPlan == nil {
                     Text("Goal: \(client.goal)")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
@@ -31,12 +35,12 @@ struct ClientAIPlanView: View {
                 PlanNutritionCard(plan: plan)
 
                 if let client {
-                    PrimaryButton("Approve Plan", isSuccess: isApproved, successTitle: "Approved") {
-                        store.approveAIPlan(for: client.id)
+                    PrimaryButton("Approve Plan", isLoading: isApproving, isSuccess: isApproved, successTitle: "Approved") {
+                        approve()
                     }
                     .accessibilityIdentifier("clientPlan.approve")
 
-                    NavigationLink(value: CoachRoute.chat(.contact(id: client.id, name: client.name))) {
+                    NavigationLink(value: CoachRoute.chat(.person(id: client.id, name: client.name))) {
                         Text("Message \(client.name) about changes")
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textLink)
@@ -49,8 +53,22 @@ struct ClientAIPlanView: View {
         }
         .background(.appBackground)
         .clearsFloatingTabBar()
-        .navigationTitle("\(clientName)'s AI plan")
+        .navigationTitle("\(client?.name ?? String(localized: "Client"))'s AI plan")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Couldn't approve the plan", isPresented: $didFail) {
+            Button("OK") {}
+        } message: {
+            Text("Check your connection and try again.")
+        }
+    }
+
+    private func approve() {
+        guard !isApproving, !isApproved else { return }
+        isApproving = true
+        Task {
+            defer { isApproving = false }
+            do { try await store.approveAIPlan(for: clientID) } catch { didFail = true }
+        }
     }
 
     /// The health profile behind a client's goal, e.g. "Run a 10K".
@@ -73,7 +91,7 @@ struct ClientAIPlanView: View {
 
 #Preview {
     NavigationStack {
-        ClientAIPlanView(clientName: "Hassan A.")
+        ClientAIPlanView(clientID: SampleCoaching.hassan.id)
     }
     .environment(CoachStore())
 }

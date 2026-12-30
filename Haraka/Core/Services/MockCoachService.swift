@@ -7,6 +7,7 @@ final class MockCoachService: CoachService {
     private var storedPrograms: [CoachProgram]
     private var storedWorkouts: [ClientWorkout]
     private let storedSessions: [CoachSession]
+    private var storedReviews: [PlanReview] = []
 
     /// - Parameter now: the reference date for the sample workouts and sessions (injectable for tests).
     init(now: Date = .now) {
@@ -55,6 +56,28 @@ final class MockCoachService: CoachService {
     }
 
     func nudge(_ clientID: Client.ID) async throws {}
+
+    func planReviews() async throws -> [PlanReview] {
+        storedReviews.sorted { $0.sentAt > $1.sentAt }
+    }
+
+    func approve(_ review: PlanReview) async throws {
+        guard let index = storedReviews.firstIndex(where: { $0.id == review.id }) else { return }
+        storedReviews[index].status = .approved
+    }
+
+    /// One phone plays both roles, so the plan comes from the client the member role is.
+    func sendPlan(_ plan: WeeklyPlan, to coachID: Expert.ID) async throws {
+        storedReviews.removeAll { $0.id == plan.id }
+        storedReviews.append(PlanReview(
+            plan: plan, memberID: SampleCoaching.fatima.id, memberName: SampleCoaching.fatima.name,
+            coachID: coachID, sentAt: .now
+        ))
+    }
+
+    func isPlanApproved(_ planID: UUID) async throws -> Bool {
+        storedReviews.contains { $0.id == planID && $0.status == .approved }
+    }
 }
 
 /// Sample clients, programs, workouts and sessions for the demo and previews.

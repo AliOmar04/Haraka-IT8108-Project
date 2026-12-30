@@ -368,6 +368,25 @@ struct ChatLogicTests {
         #expect(ChatTarget(direct, viewer: "me").title == "Coach Sara")
     }
 
+    @Test func aChatWithARealExpertIsTheSameChatForBothPeople() async throws {
+        let fromMember = ChatTarget.person(id: "coachUID", name: "Reem").scoped(to: "memberUID")
+        let fromCoach = ChatTarget.person(id: "memberUID", name: "Sara").scoped(to: "coachUID")
+        #expect(fromMember.id == fromCoach.id)
+        #expect(fromMember.id == ChatLogic.directID("memberUID", "coachUID"))
+        #expect(fromMember.scoped(to: "memberUID") == fromMember)
+
+        // Opening it puts both people in the chat, so the message reaches the other one.
+        let service = MockChatService()
+        let target = ChatTarget.person(id: "coachUID", name: "Reem").scoped(to: service.memberID)
+        let chat = try await service.open(target)
+        #expect(chat.id == target.id)
+        #expect(Set(chat.memberIDs) == [service.memberID, "coachUID"])
+
+        // Sample people have no account, so nothing changes for them.
+        #expect(ChatTarget.person(id: "expert-lina", name: "Lina A.") == .contact(id: "expert-lina", name: "Lina A."))
+        #expect(ChatTarget.person(id: "client-omar", name: "Omar B.") == .contact(id: "client-omar", name: "Omar B."))
+    }
+
     @Test func aChatWithASampleContactBelongsToTheMemberWhoOpenedIt() {
         let contact = ChatTarget.contact(id: "expert1", name: "Dr. Layla")
         let mine = contact.scoped(to: "me")

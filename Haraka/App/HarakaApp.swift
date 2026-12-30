@@ -131,15 +131,8 @@ import UserNotifications
             makeAccountSettingsStore = {
                 AccountSettingsStore(service: FirebaseAccountSettingsService())
             }
-            // The expert a coach or advisor account acts as. Until expert profiles are in the database,
-            // every coach account is the sample coach and every advisor the sample advisor.
-            let expertID: () -> Expert.ID? = {
-                switch appState.currentUser?.role {
-                case .coach: ExpertStore.demoCoachID
-                case .advisor: ExpertStore.demoAdvisorID
-                default: nil
-                }
-            }
+            // The expert a coach or advisor account is: itself, or the sample one with the role picker.
+            let expertID: () -> Expert.ID? = { ExpertStore.expertID(for: appState.currentUser) }
             // Bookings are in Firestore, so a member's request reaches the expert's phone and the answer
             // comes back, each with a notification (Feature 14).
             _expertStore = State(initialValue: ExpertStore(
@@ -151,7 +144,8 @@ import UserNotifications
             UNUserNotificationCenter.current().delegate = NotificationBannerDelegate.shared
             let inboxIDs = {
                 var inboxes = [accountID()]
-                if let expert = expertID() { inboxes.append(expert) }
+                // A real expert's inbox is the account's own, which is already in the list.
+                if let expert = expertID(), !inboxes.contains(expert) { inboxes.append(expert) }
                 if appState.currentUser?.role == .admin { inboxes.append(NotificationRecipient.admins.inboxID) }
                 return inboxes
             }
@@ -181,7 +175,7 @@ import UserNotifications
             coachService = FirestoreCoachService(
                 accountID: accountID,
                 accountName: accountName,
-                coachID: { appState.currentUser?.role == .coach ? ExpertStore.demoCoachID : nil }
+                coachID: { appState.currentUser?.role == .coach ? expertID() : nil }
             )
             // Reports members send, and suspensions and bans, are in Firestore.
             _adminStore = State(initialValue: AdminStore(service: FirebaseAdminService()))

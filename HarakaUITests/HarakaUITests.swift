@@ -1196,6 +1196,21 @@ final class HarakaUITests: XCTestCase {
     }
 
     @MainActor
+    func testCoachEditsTheirExpertProfile() throws {
+        signIn(as: "coach")
+        element("tab.coach.profile").tap()
+        element("profile.editExpert").tap()
+        let field = element("expertDetails.specialties")
+        field.tap()
+        field.typeText("Boxing")
+        element("expertDetails.save").tap()
+
+        let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Boxing'")).firstMatch
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "The form closes")
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "The profile shows the new specialty")
+    }
+
+    @MainActor
     func testCoachAcceptsAMembersBookingRequest() throws {
         signIn(as: "member")
         element("tab.member.train").tap()

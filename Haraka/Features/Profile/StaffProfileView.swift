@@ -13,17 +13,14 @@ struct StaffProfileView: View {
     @Environment(CoachStore.self) private var coach
     @Environment(AdminStore.self) private var admin
 
+    @State private var isEditing = false
+
     /// The expert record behind a coach or an advisor.
-    private var expert: Expert? {
-        switch role {
-        case .coach: experts.expert(id: ExpertStore.demoCoachID)
-        case .advisor: experts.expert(id: ExpertStore.demoAdvisorID)
-        default: nil
-        }
-    }
+    private var expert: Expert? { experts.allExperts.first { $0.id == expertID } }
 
     private var expertID: Expert.ID {
-        role == .advisor ? ExpertStore.demoAdvisorID : ExpertStore.demoCoachID
+        ExpertStore.expertID(for: appState.currentUser)
+            ?? (role == .advisor ? ExpertStore.demoAdvisorID : ExpertStore.demoCoachID)
     }
 
     private var displayName: String {
@@ -31,9 +28,8 @@ struct StaffProfileView: View {
         return saved.isEmpty ? (appState.currentUser?.name ?? String(localized: role.title)) : saved
     }
 
-    /// A real Firebase account, as opposed to the Debug role picker or a sample-data run. Only a real
-    /// account may show numbers as facts: the expert profile, clients and bookings are still sample
-    /// data, so they are shown for the demo accounts only, and labelled.
+    /// A real Firebase account, as opposed to the Debug role picker or a sample-data run, where the
+    /// numbers are sample data and labelled so.
     private var isRealAccount: Bool {
         let id = appState.currentUser?.id ?? ""
         return !FirebaseSetup.usesSampleData && !id.isEmpty && !id.hasPrefix("mock-")
@@ -44,15 +40,14 @@ struct StaffProfileView: View {
             ProfileIdentityCard(name: displayName, role: role, email: appState.currentUser?.email)
             switch role {
             case .coach, .advisor:
-                if isRealAccount {
-                    Text("Your rating, price and bookings appear here once your expert profile is verified.")
+                if isRealAccount, expert?.isVerified != true {
+                    Text("An admin is checking your account. Members can find and book you once it is approved. You can fill in your profile now.")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                         .accessibilityIdentifier("profile.expertPending")
-                } else {
-                    expertCards
-                    sampleNote
                 }
+                expertCards
+                if !isRealAccount { sampleNote }
             case .admin:
                 adminCard
                 if !isRealAccount { sampleNote }
@@ -63,10 +58,10 @@ struct StaffProfileView: View {
             if !settings.hasLoaded { await settings.load() }
             switch role {
             case .coach:
-                if !experts.hasLoaded { await experts.load() }
+                await experts.refresh()
                 if !coach.hasLoaded { await coach.load() }
             case .advisor:
-                if !experts.hasLoaded { await experts.load() }
+                await experts.refresh()
             case .admin:
                 if !admin.hasLoaded { await admin.load() }
             case .member: break
@@ -84,11 +79,14 @@ struct StaffProfileView: View {
                 ProfileFact(label: "Rating", value: expert.reviewCount == 0
                     ? String(localized: "No reviews yet")
                     : "\(expert.rating.formatted(.number.precision(.fractionLength(1)))) (\(expert.reviewCount))"),
-                ProfileFact(label: "Price per session", value: "\(expert.pricePerSession) BD"),
+                ProfileFact(label: "Price per session", value: expert.priceText),
                 ProfileFact(label: "Experience", value: String(localized: "\(expert.yearsExperience) years")),
                 ProfileFact(label: "Specialties", value: expert.specialties.joined(separator: ", ")),
                 ProfileFact(label: "Languages", value: expert.languages.joined(separator: ", ")),
             ], identifier: "profile.expert")
+            SecondaryButton("Edit Expert Profile", symbol: .edit) { isEditing = true }
+                .accessibilityIdentifier("profile.editExpert")
+                .sheet(isPresented: $isEditing) { ExpertDetailsView(expert: expert) }
             if !expert.credentials.isEmpty {
                 ProfileFactsCard(
                     title: "Credentials",

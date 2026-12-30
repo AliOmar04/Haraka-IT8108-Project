@@ -108,8 +108,8 @@ enum TrainDestination: Hashable {
     case findExpert
     /// Screen 13.4 Coach Feedback: form videos and the coach's replies (Feature 13).
     case coachFeedback
-    /// Screen 14.2 Expert Profile (Feature 14), e.g. an activity's verified host.
-    case expertProfile(name: String)
+    /// Screen 14.2 Expert Profile (Feature 14). An activity's verified host is known only by name.
+    case expertProfile(name: String, id: Expert.ID? = nil)
 
     @ViewBuilder
     var screen: some View {
@@ -122,8 +122,8 @@ enum TrainDestination: Hashable {
             FindExpertView()
         case .coachFeedback:
             MemberCoachFeedbackView()
-        case .expertProfile(let name):
-            ExpertProfileView(name: name)
+        case .expertProfile(let name, let id):
+            ExpertProfileView(name: name, id: id)
         }
     }
 }

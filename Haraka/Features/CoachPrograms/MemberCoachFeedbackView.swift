@@ -144,6 +144,9 @@ struct MemberCoachFeedbackView: View {
             } catch MediaUploadError.fileTooLarge {
                 isSending = false
                 failureMessage = "This video is too large. Choose one under 100 MB."
+            } catch CoachServiceError.noCoach {
+                isSending = false
+                failureMessage = "Book a session with a fitness coach in Find an Expert first. Your video goes to them once they accept."
             } catch {
                 isSending = false
                 failureMessage = "Please check your connection and try again."

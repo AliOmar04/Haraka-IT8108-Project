@@ -192,14 +192,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['coach', 'advisor'];
     }
 
-    // Feature 14. A booking is seen by the member who made it and by the expert side. Only the member
-    // creates one, as themselves; the expert answers it (status) and either side cancels it.
+    // Feature 14. A booking is seen by the member who made it and by the coach or advisor it is with
+    // (an expert's id is their account id). Only the member creates one, as themselves; the expert
+    // answers it (status) and either side cancels it.
     match /bookings/{bookingID} {
-      allow read: if signedIn() && (resource.data.memberID == request.auth.uid || isExpertAccount());
+      allow read: if signedIn()
+        && (resource.data.memberID == request.auth.uid || resource.data.expertID == request.auth.uid);
       allow create: if signedIn() && request.resource.data.memberID == request.auth.uid;
       allow update: if (signedIn() && resource.data.memberID == request.auth.uid
           && changedFields().hasOnly(['reviewRating']))
-        || (isExpertAccount() && changedFields().hasOnly(['status']));
+        || (signedIn() && resource.data.expertID == request.auth.uid && changedFields().hasOnly(['status']));
       allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
     }
 
@@ -219,6 +221,21 @@ service cloud.firestore {
         || (isExpertAccount() && changedFields().hasOnly(['feedback']));
     }
 
+    // Feature 2. A Haraka AI week plan a member sent to their coach. Only the two of them read it, and
+    // only the coach approves it.
+    match /planReviews/{planID} {
+      allow read: if signedIn()
+        && (resource.data.memberID == request.auth.uid || resource.data.coachID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.memberID == request.auth.uid
+        && request.resource.data.status == 'sent';
+      // Sending a failed plan again writes the same document.
+      allow update: if signedIn()
+        && ((resource.data.memberID == request.auth.uid && request.resource.data.memberID == request.auth.uid
+            && request.resource.data.status == 'sent')
+          || (resource.data.coachID == request.auth.uid && changedFields().hasOnly(['status'])));
+      allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
+    }
+
     // Feature 14. One document per held expert hour, with no personal details, so every member can
     // see which times are taken. It can't be overwritten, so two members can never hold one hour.
     match /bookingSlots/{slotID} {
@@ -228,10 +245,11 @@ service cloud.firestore {
       allow delete: if signedIn();
     }
 
-    // Feature 14. What an expert changed on their Schedule, and members' reviews.
+    // Feature 14. What an expert wrote about themselves and changed on their Schedule, and members'
+    // reviews. An expert changes only their own.
     match /expertProfiles/{expertID} {
       allow read: if signedIn();
-      allow write: if isExpertAccount()
+      allow write: if (isExpertAccount() && isOwner(expertID))
         || (signedIn() && resource == null && request.resource.data.keys().hasOnly(['reviews']))
         || (signedIn() && resource != null && changedFields().hasOnly(['reviews']));
     }

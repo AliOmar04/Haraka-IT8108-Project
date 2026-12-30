@@ -31,6 +31,9 @@ protocol ExpertService {
     /// unavailable slots.
     func saveAvailability(of expert: Expert) async throws
 
+    /// Stores what the expert wrote about themselves: specialties, languages, price and so on.
+    func saveDetails(of expert: Expert) async throws
+
     /// Stores a gym's new opening hours.
     func saveGym(_ gym: Gym) async throws
 
@@ -81,5 +84,6 @@ extension ExpertService {
     /// Services that don't store gyms use the sample gym, the one the sample experts work from.
     func gyms() async throws -> [Gym] { SampleExperts.gyms }
     func saveAvailability(of expert: Expert) async throws {}
+    func saveDetails(of expert: Expert) async throws {}
     func saveGym(_ gym: Gym) async throws {}
 }
