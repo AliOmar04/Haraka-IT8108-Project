@@ -98,7 +98,7 @@ struct ExpertProfileView: View {
                                     .foregroundStyle(.success)
                             }
                         }
-                        Text(expert.kind.title)
+                        Text(expert.kind.singularTitle)
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
                     }
