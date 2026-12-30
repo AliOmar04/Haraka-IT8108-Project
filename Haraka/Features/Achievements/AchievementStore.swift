@@ -47,16 +47,19 @@ final class AchievementStore {
         } catch {
             didFailToLoad = true
         }
-        unlockReached()
+        await unlockAndSave()
     }
 
     /// Takes the latest activity and unlocks every badge it reaches.
     func update(with stats: ActivityStats) async {
         self.stats = stats
-        if unlockReached() {
-            // If saving fails, the badge is worked out again from the same activity next time.
-            try? await service.save(earned)
-        }
+        await unlockAndSave()
+    }
+
+    private func unlockAndSave() async {
+        guard unlockReached() else { return }
+        // If saving fails, the badge is worked out again from the same activity next time.
+        try? await service.save(earned)
     }
 
     /// The celebration was closed: shows the next one, if several were earned together.
@@ -65,7 +68,6 @@ final class AchievementStore {
     }
 
     /// Nothing is unlocked before the earned badges are known, so an old badge is never celebrated twice.
-    @discardableResult
     private func unlockReached() -> Bool {
         guard hasLoaded else { return false }
         var didUnlock = false

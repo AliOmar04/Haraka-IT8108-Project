@@ -56,7 +56,7 @@ struct ActivityDetailsView: View {
                     if activity.isFull {
                         Text("\(activity.participantCount) going · full")
                     } else {
-                        Text("\(activity.participantCount) going · \(activity.spotsLeft) spots left")
+                        Text("\(activity.participantCount) going · ^[\(activity.spotsLeft) spot](inflect: true) left")
                     }
                 }
                 .accessibilityIdentifier("activity.participants")

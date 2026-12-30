@@ -73,7 +73,7 @@
     "Live map of the group" : {
 
     },
-    "LIVE · %lld members" : {
+    "LIVE · ^[%lld member](inflect: true)" : {
 
     },
     "Meal Plan Builder" : {
@@ -421,12 +421,12 @@
         }
       }
     },
-    "%lld going · %lld spots left" : {
+    "%lld going · ^[%lld spot](inflect: true) left" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$lld going · %2$lld spots left"
+            "value" : "%1$lld going · ^[%2$lld spot](inflect: true) left"
           }
         }
       }

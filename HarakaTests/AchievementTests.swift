@@ -109,6 +109,20 @@ struct AchievementStoreTests {
         #expect(store.celebrations.isEmpty, "It was already earned")
     }
 
+    @Test func aBadgeUnlockedWhileLoadingIsSavedSoItIsCelebratedOnce() async throws {
+        let service = MockAchievementService(earned: [:])
+        let store = AchievementStore(service: service)
+        await store.update(with: ActivityStats(runs: 1))
+        await store.load()
+        #expect(store.celebrations == [.firstRun])
+
+        // The next launch.
+        let relaunched = AchievementStore(service: service)
+        await relaunched.update(with: ActivityStats(runs: 1))
+        await relaunched.load()
+        #expect(relaunched.celebrations.isEmpty)
+    }
+
     @Test func badgesStayWhenTheStreakEnds() async {
         let store = AchievementStore(service: MockAchievementService(earned: [:]))
         await store.load()

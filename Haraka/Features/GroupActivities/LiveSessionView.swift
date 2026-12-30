@@ -178,7 +178,7 @@ struct LiveSessionView: View {
     private var statusText: Text {
         session.phase == .paused
             ? Text("PAUSED")
-            : Text("LIVE · \(session.memberCount) members")
+            : Text("LIVE · ^[\(session.memberCount) member](inflect: true)")
     }
 
     private var statusTint: Color { session.phase == .paused ? .textSecondary : .coralStrong }
