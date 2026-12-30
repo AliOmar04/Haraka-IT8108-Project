@@ -80,13 +80,13 @@ struct QuickLogSheet: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog("How long did you sleep last night?", isPresented: $isAskingSleep, titleVisibility: .visible) {
-            ForEach(Array(stride(from: 300, through: 540, by: 30)), id: \.self) { minutes in
-                Button(HomeFormat.sleep(minutes)) {
-                    log(.sleep(minutes: minutes))
-                }
+        .sheet(isPresented: $isAskingSleep) {
+            // Opens on last night's sleep if it's already logged, otherwise on the member's target.
+            SleepDurationSheet(
+                startingAt: store.today.sleepMinutes > 0 ? store.today.sleepMinutes : store.targets.sleepMinutes
+            ) { minutes in
+                log(.sleep(minutes: minutes))
             }
-            Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: $isLoggingMeal) {
             NutritionLoggingView(
