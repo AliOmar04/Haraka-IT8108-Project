@@ -1567,13 +1567,43 @@ final class HarakaUITests: XCTestCase {
     func testAdminLiftsASuspensionFromTheUsersTab() throws {
         signIn(as: "admin")
         element("tab.admin.users").tap()
+        let filter = app.segmentedControls["users.filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.buttons["Suspended"].tap()
         XCTAssertTrue(element("users.row.user_spamking").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("users.row.user_fakecoach").exists)
+        XCTAssertFalse(app.descendants(matching: .any)["users.row.user_fakecoach"].exists, "A banned user isn't suspended")
 
         element("users.lift.user_spamking").tap()
         element("users.confirmLift").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(element("users.row.user_fakecoach").exists, "The ban stays")
+        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5),
+                      "No longer suspended")
+
+        filter.buttons["Banned"].tap()
+        XCTAssertTrue(element("users.row.user_fakecoach").waitForExistence(timeout: 5), "The ban stays")
+    }
+
+    @MainActor
+    func testAdminFindsAUserAndSuspendsThem() throws {
+        signIn(as: "admin")
+        element("tab.admin.users").tap()
+        XCTAssertTrue(element("users.row.user_boost77").waitForExistence(timeout: 5), "Every account is listed")
+
+        let search = app.searchFields.firstMatch
+        if !search.waitForExistence(timeout: 3) {
+            // The search field hides until the list is pulled down.
+            app.swipeDown()
+        }
+        search.tap()
+        search.typeText("sara")
+        XCTAssertTrue(element("users.row.user_saram").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["users.row.user_boost77"].exists, "Search narrows the list")
+
+        element("users.sanction.user_saram").tap()
+        XCTAssertTrue(element("sanction.reason.spam").waitForExistence(timeout: 5))
+        element("sanction.reason.spam").tap()
+        element("sanction.save").tap()
+
+        XCTAssertTrue(element("users.lift.user_saram").waitForExistence(timeout: 8), "Now suspended, so it can be lifted")
     }
 
     @MainActor

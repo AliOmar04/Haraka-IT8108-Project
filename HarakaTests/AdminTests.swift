@@ -28,6 +28,49 @@ struct AdminStoreTests {
         #expect(store.flaggedGroups.count == 2)
     }
 
+    // MARK: Users tab
+
+    @Test func everyAccountIsListedByNameWithItsStatus() async throws {
+        let store = await loadedStore()
+
+        #expect(store.users.count == SampleAdmin.users.count)
+        #expect(store.users.map(\.name) == store.users.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+        let spamKing = try #require(store.users.first { $0.handle == "user_spamking" })
+        let fakeCoach = try #require(store.users.first { $0.handle == "user_fakecoach" })
+        let fit99 = try #require(store.users.first { $0.handle == "user_fit99" })
+        #expect(store.status(of: spamKing) == .suspended)
+        #expect(store.status(of: fakeCoach) == .banned)
+        #expect(store.status(of: fit99) == .active)
+    }
+
+    @Test func searchAndFilterNarrowTheUsers() async {
+        let store = await loadedStore()
+
+        #expect(store.users(matching: "SPAM", status: nil).map(\.handle) == ["user_spamking"])
+        #expect(store.users(matching: "", status: .suspended).map(\.handle) == ["user_spamking"])
+        #expect(store.users(matching: "", status: .banned).map(\.handle) == ["user_fakecoach"])
+        #expect(store.users(matching: "spam", status: .banned).isEmpty)
+        #expect(store.users(matching: "  ", status: nil).count == store.users.count)
+    }
+
+    @Test func suspendingFromTheUsersTabChangesOnlyThatAccount() async throws {
+        let store = await loadedStore(service: TwinUsersAdminService())
+        let first = try #require(store.users.first { $0.id == "twin-1" })
+        let second = try #require(store.users.first { $0.id == "twin-2" })
+
+        let sanction = try await store.suspend(first.handle, for: .sevenDays, reason: .spam, userID: first.id)
+
+        #expect(sanction.userID == first.id)
+        #expect(store.status(of: first) == .suspended)
+        #expect(store.status(of: second) == .active, "Same name, different account")
+        // The other one can still be suspended on their own.
+        try await store.suspend(second.handle, for: .oneDay, reason: .spam, userID: second.id)
+        #expect(store.status(of: second) == .suspended)
+
+        try await store.lift(sanction.id)
+        #expect(store.status(of: first) == .active)
+    }
+
     @Test func overviewNumbersComeFromTheQueues() async {
         let store = await loadedStore()
 
@@ -392,6 +435,24 @@ private final class LiveAdminService: AdminService {
             waited += 1
         }
         #expect(isApplied(), "The store never reloaded")
+    }
+}
+
+/// The sample admin data, with two accounts that share a name and so a handle.
+private final class TwinUsersAdminService: AdminService {
+    private let sample = MockAdminService(now: { Date(timeIntervalSince1970: 1_800_000_000) })
+
+    func platformStats() async throws -> PlatformStats { try await sample.platformStats() }
+    func reports() async throws -> [ModerationReport] { try await sample.reports() }
+    func applications() async throws -> [ExpertApplication] { try await sample.applications() }
+    func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
+    func users() async throws -> [AdminUser] {
+        [
+            AdminUser(id: "twin-1", name: "Ali", handle: "user_ali", role: .member),
+            AdminUser(id: "twin-2", name: "Ali", handle: "user_ali", role: .coach),
+        ]
     }
 }
 

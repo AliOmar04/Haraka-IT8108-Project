@@ -30,6 +30,10 @@ final class MockAdminService: AdminService {
 
     func save(_ sanction: UserSanction) async throws {}
 
+    func users() async throws -> [AdminUser] {
+        SampleAdmin.users
+    }
+
     func lift(_ sanctionID: UserSanction.ID) async throws {}
 
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
@@ -55,6 +59,19 @@ enum SampleAdmin {
             DailySignUps(weekday: 7, count: 100),
         ]
     )
+
+    /// Sample accounts for the Users tab: the people in the sample reports and decisions, and a few
+    /// more. Their handles match the reports, so a sample decision shows on the right person.
+    static let users: [AdminUser] = [
+        ("user-fit99", "Fit99", UserRole.member), ("user-slimfast", "SlimFast", .member),
+        ("user-gymtroll", "GymTroll", .member), ("user-growfast", "GrowFast", .member),
+        ("user-runner22", "Runner22", .member), ("user-proteinhub", "ProteinHub", .member),
+        ("user-boost77", "Boost77", .member), ("user-spamking", "SpamKing", .member),
+        ("user-fakecoach", "FakeCoach", .coach), ("user-sara", "Sara M.", .member),
+        ("user-lina", "Lina K.", .coach), ("user-yousef", "Yousef A.", .advisor),
+    ].map { id, name, role in
+        AdminUser(id: id, name: name, handle: "user_" + name.lowercased().filter { $0.isLetter || $0.isNumber }, role: role)
+    }
 
     static let flaggedGroups = [
         FlaggedGroup(id: "group-deals", name: "Daily Shred Deals", reason: "Spam", memberCount: 128),

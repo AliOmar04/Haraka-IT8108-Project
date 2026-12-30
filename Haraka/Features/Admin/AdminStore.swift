@@ -12,6 +12,8 @@ final class AdminStore {
     private(set) var flaggedGroups: [FlaggedGroup] = []
     /// Every suspension and ban, newest first. Lifted and finished ones stay as history.
     private(set) var sanctions: [UserSanction] = []
+    /// Every account, by name, for the Users tab.
+    private(set) var users: [AdminUser] = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
@@ -38,6 +40,7 @@ final class AdminStore {
             applications = try await service.applications()
             flaggedGroups = try await service.flaggedGroups()
             sanctions = try await service.sanctions().sorted { $0.startedAt > $1.startedAt }
+            users = try await service.users().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             didFailToLoad = false
         } catch {
             didFailToLoad = true
@@ -154,6 +157,33 @@ final class AdminStore {
         activeSanctions.first { $0.userHandle == userHandle }
     }
 
+    /// The suspension or ban in force on this account. Matched by account id when the decision has
+    /// one, so two people with the same name are kept apart.
+    func activeSanction(for user: AdminUser) -> UserSanction? {
+        activeSanctions.first { sanction in
+            if let userID = sanction.userID { return userID == user.id }
+            return sanction.userHandle == user.handle
+        }
+    }
+
+    func status(of user: AdminUser) -> AdminUserStatus {
+        switch activeSanction(for: user)?.kind {
+        case .ban: .banned
+        case .suspension: .suspended
+        case nil: .active
+        }
+    }
+
+    /// The accounts on the Users tab: those whose name or handle contains `search` (ignoring case
+    /// and accents), and with this status when one is chosen.
+    func users(matching search: String, status: AdminUserStatus?) -> [AdminUser] {
+        let search = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return users.filter { user in
+            (search.isEmpty || user.name.localizedStandardContains(search) || user.handle.localizedStandardContains(search))
+                && (status == nil || self.status(of: user) == status)
+        }
+    }
+
     /// Suspends a user for a set number of days. The user is told the reason.
     @discardableResult
     func suspend(
@@ -161,15 +191,16 @@ final class AdminStore {
         for duration: SuspensionDuration,
         reason: SanctionReason,
         note: String = "",
-        reportID: ModerationReport.ID? = nil
+        reportID: ModerationReport.ID? = nil,
+        userID: String? = nil
     ) async throws -> UserSanction {
-        guard activeSanction(for: userHandle) == nil else { throw SanctionError.alreadySanctioned }
+        guard current(userHandle, userID: userID) == nil else { throw SanctionError.alreadySanctioned }
         let start = now()
         let sanction = UserSanction(
             userHandle: userHandle, kind: .suspension, reason: reason,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
             startedAt: start, endsAt: start.addingTimeInterval(TimeInterval(duration.days) * 86_400),
-            reportID: reportID
+            reportID: reportID, userID: userID
         )
         try await service.save(sanction)
         sanctions.insert(sanction, at: 0)
@@ -183,21 +214,28 @@ final class AdminStore {
         _ userHandle: String,
         reason: SanctionReason,
         note: String = "",
-        reportID: ModerationReport.ID? = nil
+        reportID: ModerationReport.ID? = nil,
+        userID: String? = nil
     ) async throws -> UserSanction {
-        if let current = activeSanction(for: userHandle) {
+        if let current = current(userHandle, userID: userID) {
             guard current.kind == .suspension else { throw SanctionError.alreadySanctioned }
             try await lift(current.id)
         }
         let sanction = UserSanction(
             userHandle: userHandle, kind: .ban, reason: reason,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
-            startedAt: now(), endsAt: nil, reportID: reportID
+            startedAt: now(), endsAt: nil, reportID: reportID, userID: userID
         )
         try await service.save(sanction)
         sanctions.insert(sanction, at: 0)
         await closeReportAfterSanction(reportID)
         return sanction
+    }
+
+    /// The decision in force on the person: found by account id when there is one, else by handle.
+    private func current(_ userHandle: String, userID: String?) -> UserSanction? {
+        if let userID, let user = users.first(where: { $0.id == userID }) { return activeSanction(for: user) }
+        return activeSanction(for: userHandle)
     }
 
     /// Ends a suspension or ban early. The record stays as history.

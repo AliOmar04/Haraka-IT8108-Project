@@ -351,7 +351,8 @@ final class FirebaseAdminService: AdminService {
                 startedAt: (stored["startedAt"] as? Timestamp)?.dateValue() ?? now(),
                 endsAt: (stored["endsAt"] as? Timestamp)?.dateValue(),
                 reportID: stored["reportID"] as? Int,
-                isLifted: stored["isLifted"] as? Bool ?? false
+                isLifted: stored["isLifted"] as? Bool ?? false,
+                userID: document.documentID
             )
         }
         sanctionOwners = owners
@@ -360,8 +361,9 @@ final class FirebaseAdminService: AdminService {
 
     func save(_ sanction: UserSanction) async throws {
         guard isSignedIn else { return try await sample.save(sanction) }
-        // The person is found from the report that was open, or from the handle shown earlier.
-        let owner = sanction.reportID.flatMap { reportAuthors[$0] } ?? userIDs[sanction.userHandle]
+        // The account chosen on the Users tab, else the author of the report that was open, else
+        // the person with that handle.
+        let owner = sanction.userID ?? sanction.reportID.flatMap { reportAuthors[$0] } ?? userIDs[sanction.userHandle]
         guard let owner, !owner.isEmpty else { return try await sample.save(sanction) }
         var stored: [String: Any] = [
             "id": sanction.id.uuidString,
@@ -384,6 +386,28 @@ final class FirebaseAdminService: AdminService {
         guard isSignedIn, let owner = sanctionOwners[sanctionID] else { return try await sample.lift(sanctionID) }
         try await withDeadline(Self.timeout) {
             try await self.database.collection("users").document(owner).updateData(["sanction.isLifted": true])
+        }
+    }
+
+    // MARK: Accounts
+
+    /// Every account in `users`, with its name and role, for the Users tab.
+    func users() async throws -> [AdminUser] {
+        guard isSignedIn else { return try await sample.users() }
+        let snapshot = try await withDeadline(Self.timeout) {
+            try await self.database.collection("users").getDocuments()
+        }
+        return snapshot.documents.map { document in
+            let data = document.data()
+            let name = data["name"] as? String ?? String(localized: "No name")
+            let handle = Self.handle(forName: data["name"] as? String ?? document.documentID)
+            userIDs[handle] = document.documentID
+            return AdminUser(
+                id: document.documentID,
+                name: name,
+                handle: handle,
+                role: (data["role"] as? String).flatMap(UserRole.init(rawValue:)) ?? .member
+            )
         }
     }
 
