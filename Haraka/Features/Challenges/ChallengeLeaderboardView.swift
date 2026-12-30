@@ -8,6 +8,8 @@ import SwiftUI
 /// they did each day, a toast says when their rank changes, and anyone can send a cheer.
 struct ChallengeLeaderboardView: View {
     @Environment(ChallengeStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let challengeID: Challenge.ID
@@ -19,6 +21,9 @@ struct ChallengeLeaderboardView: View {
     @State private var isEnteringSteps = false
     @State private var stepsText = ""
     @State private var didFailToLog = false
+    @State private var isConfirmingLeave = false
+    @State private var isLeaving = false
+    @State private var didFailToLeave = false
 
     var body: some View {
         if let challenge = store.challenge(id: challengeID) {
@@ -102,7 +107,32 @@ struct ChallengeLeaderboardView: View {
                 }
                 .accessibilityIdentifier("leaderboard.chat")
             }
+            if store.canLeave(challenge) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) {
+                            isConfirmingLeave = true
+                        } label: {
+                            if store.isHost(of: challenge) {
+                                Label("Cancel Challenge", symbol: .close)
+                            } else {
+                                Label("Leave Challenge", symbol: .signOut)
+                            }
+                        }
+                        .accessibilityIdentifier("leaderboard.leave")
+                    } label: {
+                        Label("More options", symbol: .more)
+                    }
+                    .disabled(isLeaving)
+                    .accessibilityIdentifier("leaderboard.menu")
+                }
+            }
         }
+        .modifier(LeaveChallengeDialog(
+            isHost: store.isHost(of: challenge), isConfirming: $isConfirmingLeave, didFail: $didFailToLeave
+        ) {
+            leave(challenge)
+        })
         // A rank message left unread must not reappear on a later visit.
         .onDisappear {
             if store.rankChange?.challengeID == challengeID { store.clearRankChange() }
@@ -174,6 +204,28 @@ struct ChallengeLeaderboardView: View {
                 try await store.logToday(value, in: challenge)
             } catch {
                 didFailToLog = true
+            }
+        }
+    }
+
+    /// Cancels the member's own challenge, or leaves someone else's, and its chat with it.
+    private func leave(_ challenge: Challenge) {
+        guard !isLeaving else { return }
+        isLeaving = true
+        Task {
+            do {
+                let isHost = store.isHost(of: challenge)
+                if isHost {
+                    try await store.cancel(challenge)
+                } else {
+                    try await store.leave(challenge)
+                }
+                dismiss()
+                // The chat of a sample challenge is shared by everyone who has the sample.
+                await chatStore.leaveChallengeChat(challengeID: challenge.id, isOver: isHost && challenge.isShared)
+            } catch {
+                isLeaving = false
+                didFailToLeave = true
             }
         }
     }
@@ -286,6 +338,41 @@ struct ChallengeLeaderboardView: View {
     }
 }
 
+/// "Leave this challenge?", or "Cancel this challenge?" for its host, and the alert when it fails.
+private struct LeaveChallengeDialog: ViewModifier {
+    let isHost: Bool
+    @Binding var isConfirming: Bool
+    @Binding var didFail: Bool
+    let onConfirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                isHost ? Text("Cancel this challenge?") : Text("Leave this challenge?"),
+                isPresented: $isConfirming, titleVisibility: .visible
+            ) {
+                if isHost {
+                    Button("Cancel Challenge", role: .destructive, action: onConfirm)
+                    Button("Keep Challenge", role: .cancel) {}
+                } else {
+                    Button("Leave Challenge", role: .destructive, action: onConfirm)
+                    Button("Stay", role: .cancel) {}
+                }
+            } message: {
+                if isHost {
+                    Text("It ends for everyone, and the scores are deleted.")
+                } else {
+                    Text("Your scores are removed. The others keep playing.")
+                }
+            }
+            .alert("Couldn't save the change", isPresented: $didFail) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Please try again.")
+            }
+    }
+}
+
 /// The member's score on each day of the challenge, with today emphasised.
 private struct DailyScoresChart: View {
     let challenge: Challenge
@@ -380,6 +467,7 @@ extension PreviewStores {
         ChallengeLeaderboardView(challengeID: SampleChallenges.stepsBattleID)
     }
     .environment(PreviewStores.challenges())
+    .environment(ChatStore())
 }
 
 #Preview("Leaderboard — Dark") {
@@ -387,5 +475,6 @@ extension PreviewStores {
         ChallengeLeaderboardView(challengeID: SampleChallenges.stepsBattleID)
     }
     .environment(PreviewStores.challenges())
+    .environment(ChatStore())
     .preferredColorScheme(.dark)
 }

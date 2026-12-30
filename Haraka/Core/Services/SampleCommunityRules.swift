@@ -10,6 +10,11 @@ extension SampleCommunity {
         Set(posts(around: .now).map(\.id))
     }
 
+    /// The made-up people in the sample groups, so they can be told apart from real members.
+    static var sampleMemberIDs: Set<GroupMember.ID> {
+        Set(groups(around: .now, calendar: .current).flatMap { $0.members.map(\.id) })
+    }
+
     /// A sample post is posted "a few hours ago" when it is added, so after a day or two the feed
     /// would look old. The sample posts are added again once the newest one is older than this.
     static let samplePostLifetime: TimeInterval = 30 * 3_600
@@ -69,10 +74,10 @@ extension SampleCommunity {
         return updated
     }
 
-    /// Whether a post may be shown to a member. Friends-only posts of other real members stay hidden
-    /// until the app has a friend list; the sample posts count as posts by the member's friends.
-    static func isVisible(_ post: CommunityPost, to memberID: String) -> Bool {
+    /// Whether a post may be shown to a member. Friends-only posts are for the author and
+    /// their friends; the sample posts count as posts by the member's friends.
+    static func isVisible(_ post: CommunityPost, to memberID: String, friendIDs: Set<String> = []) -> Bool {
         guard post.audience == .friends else { return true }
-        return post.authorID == memberID || samplePostIDs.contains(post.id)
+        return post.authorID == memberID || friendIDs.contains(post.authorID) || samplePostIDs.contains(post.id)
     }
 }

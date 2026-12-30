@@ -418,6 +418,46 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(toast.label.contains("6 of 8"), "The count starts again, but the toast says \(toast.label)")
     }
 
+    /// Quick Log → Sleep: the wheel moves with a swipe, goes from 0 to 24 hours and logs what it shows.
+    @MainActor
+    func testQuickLogSleepWheel() throws {
+        signIn(as: "member")
+        element("quickLog.button").tap()
+
+        element("quickLog.tile.sleep").tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        XCTAssertEqual(wheel.value as? String, "6.5 hours", "Opens on the sample 6h 40m, to the closest half hour")
+
+        wheel.swipeUp()
+        XCTAssertNotEqual(wheel.value as? String, "6.5 hours", "A swipe moves the wheel")
+        XCTAssertTrue(element("sleep.save").isHittable, "The swipe moved the wheel, not the sheet")
+
+        wheel.adjust(toPickerWheelValue: "24 hours")
+        // The wheel has no value while it spins, so wait for it to stop.
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", "24 hours"), evaluatedWith: wheel)], timeout: 5)
+        wheel.adjust(toPickerWheelValue: "0 hours")
+        wait(for: [expectation(for: NSPredicate(format: "value == %@", "0 hours"), evaluatedWith: wheel)], timeout: 5)
+        app.navigationBars["Log Sleep"].buttons["Cancel"].tap()
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["quickLog.toast"].exists, "Cancel logs nothing")
+
+        for (choice, logged) in [("3 hours", "3h"), ("8 hours", "8h"), ("10 hours", "10h"), ("12.5 hours", "12h 30m")] {
+            element("quickLog.tile.sleep").tap()
+            XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+            wheel.adjust(toPickerWheelValue: choice)
+            element("sleep.save").tap()
+            XCTAssertTrue(wheel.waitForNonExistence(timeout: 5))
+            let toast = element("quickLog.toast")
+            XCTAssertTrue(toast.label.hasSuffix(logged), "Chose \(choice), but the toast says \(toast.label)")
+        }
+
+        // The wheel opens on what was saved.
+        element("quickLog.tile.sleep").tap()
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5))
+        XCTAssertEqual(wheel.value as? String, "12.5 hours")
+    }
+
     /// Home's Start opens the Active Workout of today's program workout (Feature 4).
     @MainActor
     func testHomeStartsTodaysWorkout() throws {
@@ -774,6 +814,42 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "The new challenge is listed")
     }
 
+    /// Someone else's challenge → … → Leave Challenge → it leaves the list.
+    @MainActor
+    func testLeaveAChallenge() throws {
+        signIn(as: "member")
+        openChallenges()
+
+        element("challenge.card.weekly-steps-battle").tap()
+        element("leaderboard.menu").tap()
+        element("leaderboard.leave").tap()
+        // The menu's item is gone by now, so this is the confirmation's button.
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Leave Challenge' AND identifier != 'leaderboard.leave'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+
+        let card = app.descendants(matching: .any)["challenge.card.weekly-steps-battle"].firstMatch
+        XCTAssertTrue(element("challenges.create").waitForExistence(timeout: 5), "Back on the list")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+    }
+
+    /// Community → Friends → accept a request → find someone else and add them.
+    @MainActor
+    func testAcceptARequestAndAddAFriend() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+        element("community.friends").tap()
+
+        element("friends.accept.sample-noor").tap()
+        XCTAssertTrue(element("friends.menu.sample-noor").waitForExistence(timeout: 5), "Noor is a friend now")
+
+        let search = element("friends.search")
+        search.tap()
+        search.typeText("om")
+        element("friends.add.sample-omar").tap()
+        XCTAssertTrue(element("friends.withdraw.sample-omar").waitForExistence(timeout: 5), "The request is sent")
+    }
+
     /// A habit challenge → "I Did It Today" → the button is used up for the day.
     @MainActor
     func testLogAHabitForToday() throws {
@@ -831,7 +907,9 @@ final class HarakaUITests: XCTestCase {
 
         element("post.menu.fatima-first-10k").tap()
         element("post.report.fatima-first-10k").tap()
-        app.buttons["Report Post"].tap()
+        let reason = app.buttons["Spam"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), "Asks for a reason")
+        reason.tap()
 
         let card = app.descendants(matching: .any)["post.card.fatima-first-10k"].firstMatch
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The reported post leaves the feed")
@@ -903,6 +981,24 @@ final class HarakaUITests: XCTestCase {
         element("group.join").tap()
 
         XCTAssertTrue(element("group.joined").waitForExistence(timeout: 5))
+    }
+
+    /// Groups → + → name → Create → the group is listed and the member is its host.
+    @MainActor
+    func testCreateAGroup() throws {
+        signIn(as: "member")
+        openGroups()
+
+        element("groups.create").tap()
+        let name = element("createGroup.name")
+        name.tap()
+        name.typeText("Evening Walkers")
+        element("createGroup.submit").tap()
+
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Evening Walkers'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The new group is listed")
+        row.tap()
+        XCTAssertTrue(element("group.host").waitForExistence(timeout: 5), "The member is its host")
     }
 
     @MainActor
@@ -1385,6 +1481,36 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("reports.row.2040").exists)
     }
 
+    /// Warn asks first, then sends the warning; the report is settled and leaves the queue.
+    @MainActor
+    func testAdminWarnsTheAuthorOfAReportedPost() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        // Warn and Suspend act on the author, so they are in the More menu.
+        element("report.more").tap()
+        element("report.warn").tap()
+
+        let send = app.buttons["Send Warning"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "Warning asks first")
+        send.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8), "The report leaves the queue")
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
+    /// Dismiss needs no confirmation: the content stays and the report leaves the queue.
+    @MainActor
+    func testAdminDismissesAReport() throws {
+        signIn(as: "admin")
+        element("tab.admin.reports").tap()
+        element("reports.row.2041").tap()
+        element("report.dismiss").tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["reports.row.2041"].waitForNonExistence(timeout: 8), "The report leaves the queue")
+        XCTAssertTrue(element("reports.row.2040").exists)
+    }
+
     /// The admin closes a gym day and reopens it; the day shows "Closed" in between.
     @MainActor
     func testAdminCanCloseAndReopenAGymDay() throws {
@@ -1408,6 +1534,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "admin")
         element("tab.admin.reports").tap()
         element("reports.row.2041").tap()
+        element("report.more").tap()
         element("report.sanction").tap()
 
         XCTAssertFalse(element("sanction.save").isEnabled, "A reason has to be chosen first")
@@ -1425,6 +1552,7 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "admin")
         element("tab.admin.reports").tap()
         element("reports.row.2041").tap()
+        element("report.more").tap()
         element("report.sanction").tap()
         element("sanction.kind").buttons["Ban"].tap()
         element("sanction.reason.dangerousAdvice").tap()

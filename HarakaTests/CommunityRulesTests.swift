@@ -127,6 +127,7 @@ struct PostVisibilityTests {
         let sample = try #require(SampleCommunity.posts(around: Fixture.now).first { $0.audience == .friends })
 
         #expect(!SampleCommunity.isVisible(other, to: "myAccountID"))
+        #expect(SampleCommunity.isVisible(other, to: "myAccountID", friendIDs: ["Yt3kQ9uidOfSomeoneElse"]), "A friend's post")
         #expect(SampleCommunity.isVisible(mine, to: "myAccountID"))
         #expect(SampleCommunity.isVisible(sample, to: "myAccountID"))
     }

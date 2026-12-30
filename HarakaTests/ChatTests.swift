@@ -1030,12 +1030,15 @@ private final class FailingChatService: ChatService {
     func searchPeople(_ term: String) async throws -> [ChatPerson] { throw DeadlineError() }
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation { throw DeadlineError() }
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatConversation { throw DeadlineError() }
+    func addPerson(_ person: ChatPerson, to chatID: String) async throws { throw DeadlineError() }
+    func removePerson(_ person: ChatPerson, from chatID: String) async throws { throw DeadlineError() }
     func send(_ content: ChatContent, in chatID: String) async throws { throw DeadlineError() }
     func vote(for optionID: PollOption.ID, on messageID: ChatMessage.ID, in chatID: String) async throws { throw DeadlineError() }
     func markRead(_ chatID: String) async throws { throw DeadlineError() }
     func updatePresence(in chatID: String, typing: Bool) async {}
     func leave(_ chatID: String) async {}
     func leaveMembership(of chatID: String) async {}
+    func close(_ chatID: String) async {}
     func setPinned(_ text: String?, in chatID: String) async throws { throw DeadlineError() }
     func remove(messageID: ChatMessage.ID, in chatID: String) async throws { throw DeadlineError() }
     func report(messageID: ChatMessage.ID, in chatID: String, reason: String) async throws { throw DeadlineError() }

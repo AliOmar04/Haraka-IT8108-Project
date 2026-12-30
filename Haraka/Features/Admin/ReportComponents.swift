@@ -84,22 +84,64 @@ extension ModerationReport {
     }
 }
 
-/// The destructive action's button: a capsule outlined in the alert colour.
-struct DestructiveOutlineStyle: ButtonStyle {
+/// The moderation actions on Review Report. They share one shape, height and type, and differ
+/// only in colour, which shows how serious the action is. No outlines and no strong fills, so a
+/// moderator who reviews many reports a day sees a calm row they can read at a glance.
+///
+/// - A regular action sits on the neutral fill used for secondary buttons.
+/// - The main action for the report (`isProminent`) gets a soft tint of its hue instead, with a
+///   primary-text label; put its icon in `hue(of:)`.
+/// - A saved action turns mint, the app's "done" colour.
+///
+/// Every label/fill pair here passes WCAG AA for text in light and dark mode (`ColorContrastTests`).
+/// Strong colours on their own Tint don't in light mode, so tinted buttons keep primary-text labels.
+struct ReportActionStyle: ButtonStyle {
+    enum Tone {
+        /// Changes nothing for the author (Dismiss, More).
+        case neutral
+        /// Takes something away: the content or the account (Remove).
+        case severe
+    }
+
+    let tone: Tone
+    /// The main action for this report: a soft tint of its hue behind it.
+    var isProminent = false
+    /// The action was saved.
+    var isSuccess = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.haraka.button)
-            .foregroundStyle(.alert)
+            .foregroundStyle(.textPrimary)
+            // Room above and below when large text makes the label taller than the button. Inside
+            // the frame, so at normal sizes every button is exactly the standard height.
+            .padding(.vertical, Spacing.small)
             .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
-            .padding(.horizontal, Spacing.cardPadding)
-            .background(Color.coralTint.opacity(0.5), in: .capsule)
-            .overlay {
-                Capsule().strokeBorder(.alert, lineWidth: 1.5)
-            }
-            .opacity(configuration.isPressed ? 0.6 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
+            // Narrow, so the round More button still has room for its icon.
+            .padding(.horizontal, Spacing.small)
+            .background(fill, in: .capsule)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            // A finished button never looks disabled, even though the screen is locked by then.
+            .opacity(isEnabled || isSuccess ? 1 : 0.4)
             .contentShape(.capsule)
+            .harakaPressFeedback(isPressed: configuration.isPressed)
+    }
+
+    /// The hue that stands for the action's severity, for its icon.
+    static func hue(of tone: Tone) -> Color {
+        switch tone {
+        case .neutral: .textPrimary
+        case .severe: .coralStrong
+        }
+    }
+
+    private var fill: Color {
+        if isSuccess { return .mintTint }
+        guard isProminent else { return .border }
+        switch tone {
+        case .neutral: return .border
+        case .severe: return .coralTint
+        }
     }
 }

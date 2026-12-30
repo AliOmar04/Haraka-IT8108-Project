@@ -12,8 +12,12 @@ rules_version = '2';
 //   - meal plans and advisor feedback: the advisor who wrote them, and the client they are for.
 //   - `reports`: only an admin reads them.
 //   - a suspended or banned member can read, but not post, comment or send messages. An SOS still works.
-// Community, challenges and chat only check that someone is signed in. All three use the account id
-// now, so stricter rules are possible (posts and challenges saved earlier have a phone id).
+//   - `friendships`: only the two members see it, and only the one who was asked can accept.
+//   - `challenges`: only the people in it see it, and only the host makes and cancels it. The scores
+//     are one list that everyone in it writes to, so the rules can't stop a changed copy of the app
+//     from changing someone else's score.
+// The community, chat and the sample challenges only check that someone is signed in, so a changed
+// copy of the app could still read a "Friends" post. The app itself doesn't show it.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -153,6 +157,51 @@ service cloud.firestore {
           && resource.data.authorID == request.auth.uid
           && request.resource.data.authorID == request.auth.uid
           && canSend();
+      }
+    }
+
+    // Friends (Features 10 and 11). One document per pair; its id is the two ids in order, so
+    // two people can't have two. `resource == null` lets the app ask whether one exists.
+    match /friendships/{friendshipID} {
+      function pair() {
+        return request.resource.data.memberIDs;
+      }
+
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIDs);
+      allow list, delete: if signedIn() && request.auth.uid in resource.data.memberIDs;
+      allow create: if signedIn()
+        && pair().size() == 2
+        && pair()[0] < pair()[1]
+        && friendshipID == pair()[0] + '_' + pair()[1]
+        && request.auth.uid in pair()
+        && request.resource.data.requesterID == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIDs
+        && resource.data.requesterID != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'accepted';
+    }
+
+    // Feature 10. Challenges between real members. `memberIDs` is everyone invited or taking part.
+    match /challenges/{challengeID} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIDs);
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIDs;
+      allow create: if signedIn()
+        && request.resource.data.hostID == request.auth.uid
+        && request.auth.uid in request.resource.data.memberIDs;
+      // Answering, scoring, and leaving (which takes out only the member themselves, never the host).
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIDs
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'memberIDs'])
+        && (request.resource.data.memberIDs == resource.data.memberIDs
+          || request.auth.uid != resource.data.hostID
+            && request.resource.data.memberIDs == resource.data.memberIDs.removeAll([request.auth.uid]));
+      allow delete: if signedIn() && request.auth.uid == resource.data.hostID;
+
+      match /cheers/{cheerID} {
+        allow read, create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/challenges/$(challengeID)).data.memberIDs;
       }
     }
 

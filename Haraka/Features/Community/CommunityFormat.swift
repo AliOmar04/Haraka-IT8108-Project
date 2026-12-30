@@ -28,8 +28,11 @@ enum CommunityFormat {
     /// "Public group · 1,240 members · Seef".
     static func groupInfo(_ group: CommunityGroup) -> String {
         let privacy = group.isPublic ? String(localized: "Public group") : String(localized: "Private group")
-        let members = String(localized: "\(group.memberCount.formatted()) members")
-        return "\(privacy) · \(members) · \(group.location)"
+        let members = group.memberCount == 1
+            ? String(localized: "1 member")
+            : String(localized: "\(group.memberCount.formatted()) members")
+        // A group made by a member may have no place.
+        return [privacy, members, group.location].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// "42 min · 312 kcal · PR: Bench 40 kg".

@@ -195,6 +195,35 @@ struct WellnessMathTests {
 }
 
 @MainActor
+struct SleepDurationTests {
+
+    @Test func theWheelGoesFromZeroTo24HoursInHalfHours() {
+        #expect(SleepDuration.options.first == 0)
+        #expect(SleepDuration.options.last == 1_440)
+        #expect(SleepDuration.options.count == 49)
+        #expect(zip(SleepDuration.options, SleepDuration.options.dropFirst()).allSatisfy { $1 - $0 == 30 })
+    }
+
+    @Test(arguments: [(0, 0), (400, 390), (405, 420), (450, 450), (1_440, 1_440), (2_000, 1_440), (-30, 0)])
+    func theWheelOpensOnTheClosestHalfHour(_ minutes: Int, _ expected: Int) {
+        #expect(SleepDuration.closest(to: minutes) == expected)
+    }
+
+    @Test(arguments: [0, 30, 180, 480, 600, 720, 1_440])
+    func theChosenDurationIsSaved(_ minutes: Int) async throws {
+        let service = MockWellnessService(now: Fixture.now)
+        let store = WellnessStore(service: service, now: { Fixture.now })
+        await store.load()
+
+        try await store.log(QuickLogEntry(kind: .sleep(minutes: minutes)))
+
+        let reloaded = WellnessStore(service: service, now: { Fixture.now })
+        await reloaded.load()
+        #expect(reloaded.today.sleepMinutes == minutes)
+    }
+}
+
+@MainActor
 struct QuickLogParserTests {
 
     @Test(arguments: [

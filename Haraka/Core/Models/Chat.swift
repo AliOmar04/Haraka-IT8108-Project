@@ -54,6 +54,8 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
     /// Member id → when that member last opened the chat. Drives "Seen".
     var reads: [String: Date]
     var createdAt: Date
+    /// The group or challenge it belonged to is gone, so nobody can open it again.
+    var isClosed: Bool
 
     init(
         id: String,
@@ -69,7 +71,8 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
         lastMessageAt: Date? = nil,
         unread: [String: Int] = [:],
         reads: [String: Date] = [:],
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        isClosed: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -85,11 +88,12 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
         self.unread = unread
         self.reads = reads
         self.createdAt = createdAt
+        self.isClosed = isClosed
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, kind, title, memberIDs, memberNames, adminIDs, pinned
-        case lastText, lastSenderID, lastSenderName, lastMessageAt, unread, reads, createdAt
+        case lastText, lastSenderID, lastSenderName, lastMessageAt, unread, reads, createdAt, isClosed
     }
 
     init(from decoder: Decoder) throws {
@@ -108,6 +112,7 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
         unread = try values.decodeIfPresent([String: Int].self, forKey: .unread) ?? [:]
         reads = try values.decodeIfPresent([String: Date].self, forKey: .reads) ?? [:]
         createdAt = try values.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
+        isClosed = try values.decodeIfPresent(Bool.self, forKey: .isClosed) ?? false
     }
 
     /// The name this member sees: a direct chat is named after the other person.
