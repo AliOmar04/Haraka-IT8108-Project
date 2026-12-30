@@ -62,7 +62,7 @@ This is the final feature list. Each member develops two features and tests two 
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
 | Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)); the other screens still have to use it | Mohammed | 🟡 Service done, used by post photos (F11) and form videos (F13) |
 | Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | 🟡 Published on 28 Dec 2026, with the ban, habits and badges rules. The rules added on 29 Dec (bookings, coach programs, notifications) are still to publish |
-| Branded launch screen (required by the brief) | **Needs an owner** | ⬜ Not started |
+| Branded launch screen (required by the brief): logo and name on the app background, in light and dark (`Resources/LaunchScreen.storyboard`) | Mohammed | ✅ Done |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
