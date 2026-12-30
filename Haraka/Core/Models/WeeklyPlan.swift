@@ -217,7 +217,7 @@ enum WeeklyPlanRules {
             ))
         }
 
-        let reason = draft.why.flatMap { AIGuard.checkedReply($0) }.flatMap { shortReason($0) }
+        let reason = draft.why.flatMap { AIGuard.checkedReply($0) }.flatMap { shortReason($0) }.flatMap { praises($0) ? nil : $0 }
         return WeeklyPlan(
             days: withEnoughRest(days.map { safe($0, input: input) }),
             calories: clamp(draft.calories ?? fallback.calories, calories(for: input)),
@@ -226,6 +226,13 @@ enum WeeklyPlanRules {
             reason: reason ?? fallback.reason,
             source: source
         )
+    }
+
+    /// Whether the reason praises the member. The model sometimes does, even when nothing was logged,
+    /// so the app's own reason is shown instead.
+    static func praises(_ text: String) -> Bool {
+        let words = #"\b(fantastic|great|amazing|excellent|awesome|impressive|well done|good job|good start|keep it up|congratulations|proud)\b"#
+        return text.range(of: words, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The first two sentences of the model's reason, or only the first when two are too long. Nil when
