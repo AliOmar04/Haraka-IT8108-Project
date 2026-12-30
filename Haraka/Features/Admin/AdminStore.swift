@@ -33,17 +33,23 @@ final class AdminStore {
     }
 
     /// Loads everything from the service. Safe to call again, e.g. to retry after a failure.
+    ///
+    /// Only the queues the admin works through (reports, applications, suspensions and bans) make
+    /// the load fail. The numbers, flagged groups and the account list keep what they had if
+    /// they can't be read, so one refused read doesn't hide every admin screen.
     func load() async {
         do {
-            stats = try await service.platformStats()
             reports = try await service.reports()
             applications = try await service.applications()
-            flaggedGroups = try await service.flaggedGroups()
             sanctions = try await service.sanctions().sorted { $0.startedAt > $1.startedAt }
-            users = try await service.users().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             didFailToLoad = false
         } catch {
             didFailToLoad = true
+        }
+        if let stats = try? await service.platformStats() { self.stats = stats }
+        if let groups = try? await service.flaggedGroups() { flaggedGroups = groups }
+        if let users = try? await service.users() {
+            self.users = users.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         hasLoaded = true
     }

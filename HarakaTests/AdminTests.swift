@@ -311,6 +311,19 @@ struct AdminStoreTests {
         #expect(store.application(id: "application-reem")?.status == .pending)
     }
 
+    /// A refused read of the platform numbers (for example a rule that isn't published yet) must
+    /// not hide the reports, applications and other admin screens.
+    @Test func numbersThatCantBeReadDontHideTheQueues() async {
+        let store = await loadedStore(service: StatsFailingAdminService())
+
+        #expect(!store.didFailToLoad)
+        #expect(store.stats == .empty)
+        #expect(store.reports.count == 7)
+        #expect(store.applications.count == 6)
+        #expect(store.flaggedGroups.count == 2)
+        #expect(!store.users.isEmpty)
+    }
+
     @Test func failedLoadIsReported() async {
         let store = AdminStore(service: FailingAdminService(), now: { now })
         await store.load()
@@ -436,6 +449,20 @@ private final class LiveAdminService: AdminService {
         }
         #expect(isApplied(), "The store never reloaded")
     }
+}
+
+/// The sample admin data, but the platform numbers can't be read.
+private final class StatsFailingAdminService: AdminService {
+    struct ReadError: Error {}
+    private let sample = MockAdminService(now: { Date(timeIntervalSince1970: 1_800_000_000) })
+
+    func platformStats() async throws -> PlatformStats { throw ReadError() }
+    func reports() async throws -> [ModerationReport] { try await sample.reports() }
+    func applications() async throws -> [ExpertApplication] { try await sample.applications() }
+    func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
+    func users() async throws -> [AdminUser] { try await sample.users() }
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {}
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
 }
 
 /// The sample admin data, with two accounts that share a name and so a handle.
