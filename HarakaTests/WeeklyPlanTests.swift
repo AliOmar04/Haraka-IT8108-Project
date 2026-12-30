@@ -58,6 +58,7 @@ struct WeeklyPlanMakerTests {
             #expect(training >= 3)
             #expect(plan.calories >= 1_500)
             #expect(!plan.reason.isEmpty)
+            #expect(plan.reason.count <= WeeklyPlanRules.maximumReasonLength)
         }
     }
 
@@ -125,6 +126,18 @@ struct WeeklyPlanRulesTests {
         #expect(plan.days[0].name == "Upper Body")
         #expect(plan.reason == "You want to move more.")
         #expect(!plan.isAccepted)
+    }
+
+    @Test func onlyTheFirstSentenceOfTheReasonIsShown() throws {
+        let json = PlanFixture.json(why: "You slept 6.5 hours, so this week is easier. Your steps were great and you ate well!")
+        let plan = try #require(PlanFixture.checked(json, PlanFixture.input()))
+        #expect(plan.reason == "You slept 6.5 hours, so this week is easier.")
+    }
+
+    @Test func aReasonThatIsTooLongIsReplacedWithAShortOne() throws {
+        let long = "Since it feels like 41 degrees outside, we scheduled all your workouts for the evening to keep you safe and well"
+        let plan = try #require(PlanFixture.checked(PlanFixture.json(why: long), PlanFixture.input(feelsLike: 41)))
+        #expect(plan.reason == "Evening workouts, because of the heat.")
     }
 
     @Test func sevenTrainingDaysBecomeAtMostFive() throws {

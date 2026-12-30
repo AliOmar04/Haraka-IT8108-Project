@@ -186,7 +186,8 @@ enum WeeklyPlanRules {
     static let protein = 50...180
     static let water = 6...14
     static let maximumNameLength = 40
-    static let maximumReasonLength = 320
+    /// "Why this plan?" is one short line, so members read it.
+    static let maximumReasonLength = 90
 
     /// Never a very low-calorie plan, and a higher minimum for members who are still growing.
     static func calories(for input: WeeklyPlanInput) -> ClosedRange<Int> {
@@ -216,7 +217,7 @@ enum WeeklyPlanRules {
             ))
         }
 
-        let reason = draft.why.flatMap { AIGuard.checkedReply($0) }.map { String($0.prefix(maximumReasonLength)) }
+        let reason = draft.why.flatMap { AIGuard.checkedReply($0) }.flatMap(shortReason)
         return WeeklyPlan(
             days: withEnoughRest(days.map { safe($0, input: input) }),
             calories: clamp(draft.calories ?? fallback.calories, calories(for: input)),
@@ -225,6 +226,15 @@ enum WeeklyPlanRules {
             reason: reason ?? fallback.reason,
             source: source
         )
+    }
+
+    /// The first sentence of the model's reason, or nil when even that is too long to read at a glance.
+    static func shortReason(_ text: String) -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A full stop inside a number, such as "6.5 hours", doesn't end the sentence.
+        let end = text.range(of: #"[.!?](?=\s|$)"#, options: .regularExpression)?.upperBound ?? text.endIndex
+        let sentence = String(text[..<end])
+        return sentence.isEmpty || sentence.count > maximumReasonLength ? nil : sentence
     }
 
     /// One day inside the limits. Also used when the member edits a day.
@@ -399,27 +409,18 @@ enum WeeklyPlanMaker {
         return calories
     }
 
+    /// One short line with the fact that shaped the week most.
     static func reason(for input: WeeklyPlanInput) -> String {
-        let goals = WellnessGoal.allCases.filter(input.profile.goals.contains)
-            .prefix(2).map { String(localized: $0.title).lowercased() }
-        var sentences = [
-            goals.isEmpty
-                ? "This is a balanced week with training, easy days and rest."
-                : "Your goals are to \(goals.joined(separator: " and "))."
-        ]
-        if input.needsLowImpact { sentences.append("Workouts are low-impact, as you asked.") }
-        if let steps = input.averageSteps {
-            sentences.append("You averaged \(steps.formatted()) steps last week, so your steps grow in small jumps.")
-        }
+        if input.isHot { return "Evening workouts, because of the heat." }
+        if input.profile.ramadanMode { return "Workouts are after sunset for Ramadan." }
+        if input.needsLowImpact { return "Low-impact workouts, as you asked." }
         if let sleep = input.averageSleepMinutes, sleep < input.targets.sleepMinutes {
-            sentences.append("You slept \(HarakaAICoach.hoursAndMinutes(sleep)) on average, so easy days help you recover.")
+            return "Easy days, to help you catch up on sleep."
         }
-        if input.isHot {
-            sentences.append("Workouts are in the evening because of the heat.")
-        } else if input.profile.ramadanMode {
-            sentences.append("Workouts are after sunset for Ramadan.")
+        guard let goal = WellnessGoal.allCases.first(where: input.profile.goals.contains) else {
+            return "A balanced week of training and rest."
         }
-        return sentences.joined(separator: " ")
+        return "Made to help you \(String(localized: goal.title).lowercased())."
     }
 
     private static func name(of activity: PlanActivity, index: Int, variation: Int) -> String {
