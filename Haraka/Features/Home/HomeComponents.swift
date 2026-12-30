@@ -183,7 +183,7 @@ enum HomeDestination: Hashable {
     case habits
     /// Screen 2.1 AI Coach Chat (Feature 2).
     case aiCoach
-    /// Notifications. Not a screen in the Design Document yet.
+    /// The list behind the bell, the same one as on Profile.
     case notifications
 
     @ViewBuilder
@@ -196,7 +196,7 @@ enum HomeDestination: Hashable {
         case .aiCoach:
             AICoachChatView()
         case .notifications:
-            PlaceholderScreen(title: "Notifications")
+            NotificationsView()
         }
     }
 }

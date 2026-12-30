@@ -9,12 +9,16 @@ import SwiftUI
 struct QuickLogSheet: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(NutritionStore.self) private var nutritionStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var typedEntry = ""
     @State private var didNotUnderstand = false
     @State private var isAskingMood = false
     @State private var isAskingSleep = false
+    /// Meal Scan and food search (Screens 7.2 and 7.3), opened by the Meal tile.
+    @State private var isLoggingMeal = false
+    @State private var didFailToOpenDiary = false
     @State private var destination: QuickLogDestination?
     /// The workout started from the Workout tile (Feature 4's Active Workout flow).
     @State private var activeWorkout: WorkoutPlan?
@@ -58,6 +62,8 @@ struct QuickLogSheet: View {
         .task {
             if !store.hasLoaded { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
+            // Ready before the Meal tile is tapped.
+            if !nutritionStore.isLoaded(.now) { await nutritionStore.load() }
         }
         .onAppear {
             // A toast from an earlier visit shouldn't come back.
@@ -82,6 +88,17 @@ struct QuickLogSheet: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        .sheet(isPresented: $isLoggingMeal) {
+            NutritionLoggingView(
+                store: nutritionStore, date: .now, slot: .suggested(ramadan: nutritionStore.ramadan),
+                startsWithScan: true, onSave: { confirm(tile: "meal") }
+            )
+        }
+        .alert("Couldn't open your diary", isPresented: $didFailToOpenDiary) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your internet connection and try again.")
+        }
         .fullScreenCover(item: $activeWorkout, onDismiss: { dismiss() }) { plan in
             ActiveWorkoutFlow(plan: plan)
         }
@@ -103,7 +120,7 @@ struct QuickLogSheet: View {
             spacing: Spacing.tileGap
         ) {
             tile("water", .water, "Water", "+1 glass", tint: Pillar.mind) { log(.water(glasses: 1)) }
-            tile("meal", .camera, "Meal", "Scan or search", tint: Pillar.eat) { destination = .mealScan }
+            tile("meal", .camera, "Meal", "Scan or search", tint: Pillar.eat) { openMealLogging() }
             tile("workout", .train, "Workout", "Start now", tint: Pillar.move) { startWorkout() }
             tile("mood", .mind, "Mood", "How do you feel?", tint: Pillar.mind) { isAskingMood = true }
             tile("sleep", .rest, "Sleep", "Last night", tint: Pillar.rest) { isAskingSleep = true }
@@ -333,26 +350,41 @@ struct QuickLogSheet: View {
         Task {
             do {
                 try await store.log(QuickLogEntry(kind: kind))
-                confirm(tile: kind)
+                if let tile = tileID(for: kind) { confirm(tile: tile) }
             } catch {
                 errorMessage = "Your entry couldn't be saved. Try again."
             }
         }
     }
 
-    /// Shows the green tick on the tile that matches what was just logged.
-    private func confirm(tile kind: QuickLogEntry.Kind) {
-        let id: String
+    /// The tile that matches what was just logged, if there is one.
+    private func tileID(for kind: QuickLogEntry.Kind) -> String? {
         switch kind {
-        case .water: id = "water"
-        case .mood: id = "mood"
-        case .sleep: id = "sleep"
-        default: return
+        case .water: "water"
+        case .mood: "mood"
+        case .sleep: "sleep"
+        default: nil
         }
+    }
+
+    /// Shows the green tick on a tile for a moment.
+    private func confirm(tile id: String) {
         confirmedTile = id
         Task {
             try? await Task.sleep(for: .seconds(1.2))
             if confirmedTile == id { confirmedTile = nil }
+        }
+    }
+
+    /// Opens Meal Scan. A meal can only be saved once the diary has loaded, so this waits for it.
+    private func openMealLogging() {
+        Task {
+            if !nutritionStore.isLoaded(.now) { await nutritionStore.load() }
+            if nutritionStore.isLoaded(.now) {
+                isLoggingMeal = true
+            } else {
+                didFailToOpenDiary = true
+            }
         }
     }
 
@@ -362,11 +394,8 @@ struct QuickLogSheet: View {
     }
 }
 
-/// Screens pushed inside the Quick Log sheet. Both belong to other features and are placeholders
-/// until those features are built.
+/// Screens pushed inside the Quick Log sheet.
 enum QuickLogDestination: Hashable, Identifiable {
-    /// Screen 7.2 AI Meal Scan (Feature 7).
-    case mealScan
     /// Screen 2.1 AI Coach Chat (Feature 2).
     case aiCoach
 
@@ -375,8 +404,6 @@ enum QuickLogDestination: Hashable, Identifiable {
     @ViewBuilder
     var screen: some View {
         switch self {
-        case .mealScan:
-            PlaceholderScreen(title: "Scan Meal", screen: "7.2 AI Meal Scan", feature: "F7", owner: "Ali")
         case .aiCoach:
             HomeDestination.aiCoach.screen
         }
@@ -391,4 +418,5 @@ enum QuickLogDestination: Hashable, Identifiable {
         .environment(WellnessStore())
         .environment(HarakaAIStore())
         .environment(WorkoutStore())
+        .environment(NutritionStore())
 }

@@ -357,6 +357,27 @@ final class HarakaUITests: XCTestCase {
 
     // MARK: - Home, Wellness Score & Quick Log (Feature 3)
 
+    /// Quick Log → Meal opens Meal Scan (Feature 7), and Cancel goes back to Quick Log.
+    @MainActor
+    func testQuickLogMealOpensMealScan() throws {
+        signIn(as: "member")
+        element("quickLog.button").tap()
+        element("quickLog.tile.meal").tap()
+
+        let slot = element("nutrition.slot")
+        app.navigationBars["Log Meal"].buttons["Cancel"].tap()
+        XCTAssertTrue(slot.waitForNonExistence(timeout: 5), "Cancel closes Meal Scan")
+        XCTAssertTrue(element("quickLog.tile.meal").isHittable)
+    }
+
+    /// The bell on Home opens the notifications list.
+    @MainActor
+    func testHomeBellOpensNotifications() throws {
+        signIn(as: "member")
+        element("home.notifications").tap()
+        XCTAssertTrue(element("notifications.markAll").exists)
+    }
+
     /// Quick Log → Water: a toast confirms the glass, and Undo takes it back.
     @MainActor
     func testQuickLogWaterAndUndo() throws {
