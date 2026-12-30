@@ -46,7 +46,7 @@ struct AdminOverviewRootView: View {
             AdaptiveColumns {
                 VStack(spacing: Spacing.cardGap) {
                     statTiles
-                    DailyActiveUsersCard(days: store.stats.dailyActiveUsers)
+                    DailySignUpsCard(days: store.stats.dailySignUps)
                 }
             } trailing: {
                 VStack(alignment: .leading, spacing: Spacing.cardGap) {
@@ -62,7 +62,7 @@ struct AdminOverviewRootView: View {
     /// Two tiles per row, or one per row when the text is large.
     private var statTiles: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinimumWidth), spacing: Spacing.tileGap)], spacing: Spacing.tileGap) {
-            StatTile(symbol: .community, tint: .indigoStrong, label: "Active users", value: store.stats.activeUsers.formatted())
+            StatTile(symbol: .community, tint: .indigoStrong, label: "Total users", value: store.stats.totalUsers.formatted())
             StatTile(symbol: .addUser, tint: .igniteStrong, label: "New this week", value: "+\(store.stats.newThisWeek.formatted())")
             StatTile(symbol: .reports, tint: .coralStrong, label: "Open reports", value: store.openReports.count.formatted())
             StatTile(symbol: .verify, tint: .success, label: "Pending experts", value: store.pendingApplications.count.formatted())

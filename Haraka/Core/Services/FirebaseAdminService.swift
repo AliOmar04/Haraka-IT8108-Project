@@ -16,9 +16,7 @@ import Foundation
 /// - **Flagged groups.** Reports with `targetType` "group", shown as one flagged group per group.
 /// - **Expert applications.** Coach and advisor accounts: `users/{uid}.verification` is "pending" from
 ///   sign-up until an admin approves or rejects it.
-/// - **Platform numbers.** Counted from `users` (`createdAt`, `lastActiveAt`) and from
-///   `dailyActivity/{yyyy-MM-dd}/members/{uid}`, which each account writes when it opens the app
-///   (`recordActivity()`).
+/// - **Platform numbers.** Counted from the accounts in `users` and their `createdAt`.
 ///
 /// Everything comes from the sample data when nobody is signed in with Firebase (the Debug role
 /// picker signs in as an offline sample admin).
@@ -55,40 +53,25 @@ final class FirebaseAdminService: AdminService {
 
     // MARK: Platform numbers
 
-    /// Active users are accounts that opened the app in the last 7 days; new ones signed up in the
-    /// last 7 days. The chart counts the accounts that opened the app on each day of this week.
+    /// Counted from the accounts in `users`: all of them, those created in the last 7 days, and
+    /// those created on each day of this week (`createdAt`, saved at sign-up).
     func platformStats() async throws -> PlatformStats {
         guard isSignedIn else { return try await sample.platformStats() }
         let current = now()
-        let weekAgo = Timestamp(date: current.addingTimeInterval(-7 * 86_400))
         let users = database.collection("users")
-        let activity = database.collection("dailyActivity")
+        let weekAgo = Timestamp(date: current.addingTimeInterval(-7 * 86_400))
         return try await withDeadline(Self.timeout) {
-            let active = try await Self.count(users.whereField("lastActiveAt", isGreaterThanOrEqualTo: weekAgo))
+            let total = try await Self.count(users)
             let new = try await Self.count(users.whereField("createdAt", isGreaterThanOrEqualTo: weekAgo))
-            var days: [DailyActiveUsers] = []
+            var days: [DailySignUps] = []
             for (weekday, day) in Self.week(containing: current) {
                 // Days still to come have nobody yet, so they aren't read.
-                let count = day > current ? 0 : try await Self.count(activity.document(Self.dayKey(day)).collection("members"))
-                days.append(DailyActiveUsers(weekday: weekday, count: count))
+                let count = day.start > current ? 0 : try await Self.count(users
+                    .whereField("createdAt", isGreaterThanOrEqualTo: Timestamp(date: day.start))
+                    .whereField("createdAt", isLessThan: Timestamp(date: day.end)))
+                days.append(DailySignUps(weekday: weekday, count: count))
             }
-            return PlatformStats(activeUsers: active, newThisWeek: new, dailyActiveUsers: days)
-        }
-    }
-
-    /// Notes that the signed-in account opened the app today, for the admin's numbers. Called at
-    /// launch and after each sign-in; does nothing without a Firebase account.
-    static func recordActivity(at date: Date = .now) async {
-        guard let uid = Auth.auth().currentUser?.uid else { return }
-        let database = Firestore.firestore()
-        let user = database.collection("users").document(uid)
-        let today = database.collection("dailyActivity").document(dayKey(date)).collection("members").document(uid)
-        // Saved one by one, so one refused write doesn't lose the other.
-        _ = try? await withDeadline(FirebaseSessionService.timeout) {
-            try await user.setData(["lastActiveAt": FieldValue.serverTimestamp()], merge: true)
-        }
-        _ = try? await withDeadline(FirebaseSessionService.timeout) {
-            try await today.setData(["at": FieldValue.serverTimestamp()])
+            return PlatformStats(totalUsers: total, newThisWeek: new, dailySignUps: days)
         }
     }
 
@@ -368,7 +351,8 @@ final class FirebaseAdminService: AdminService {
                 startedAt: (stored["startedAt"] as? Timestamp)?.dateValue() ?? now(),
                 endsAt: (stored["endsAt"] as? Timestamp)?.dateValue(),
                 reportID: stored["reportID"] as? Int,
-                isLifted: stored["isLifted"] as? Bool ?? false
+                isLifted: stored["isLifted"] as? Bool ?? false,
+                userID: document.documentID
             )
         }
         sanctionOwners = owners
@@ -377,8 +361,9 @@ final class FirebaseAdminService: AdminService {
 
     func save(_ sanction: UserSanction) async throws {
         guard isSignedIn else { return try await sample.save(sanction) }
-        // The person is found from the report that was open, or from the handle shown earlier.
-        let owner = sanction.reportID.flatMap { reportAuthors[$0] } ?? userIDs[sanction.userHandle]
+        // The account chosen on the Users tab, else the author of the report that was open, else
+        // the person with that handle.
+        let owner = sanction.userID ?? sanction.reportID.flatMap { reportAuthors[$0] } ?? userIDs[sanction.userHandle]
         guard let owner, !owner.isEmpty else { return try await sample.save(sanction) }
         var stored: [String: Any] = [
             "id": sanction.id.uuidString,
@@ -401,6 +386,28 @@ final class FirebaseAdminService: AdminService {
         guard isSignedIn, let owner = sanctionOwners[sanctionID] else { return try await sample.lift(sanctionID) }
         try await withDeadline(Self.timeout) {
             try await self.database.collection("users").document(owner).updateData(["sanction.isLifted": true])
+        }
+    }
+
+    // MARK: Accounts
+
+    /// Every account in `users`, with its name and role, for the Users tab.
+    func users() async throws -> [AdminUser] {
+        guard isSignedIn else { return try await sample.users() }
+        let snapshot = try await withDeadline(Self.timeout) {
+            try await self.database.collection("users").getDocuments()
+        }
+        return snapshot.documents.map { document in
+            let data = document.data()
+            let name = data["name"] as? String ?? String(localized: "No name")
+            let handle = Self.handle(forName: data["name"] as? String ?? document.documentID)
+            userIDs[handle] = document.documentID
+            return AdminUser(
+                id: document.documentID,
+                name: name,
+                handle: handle,
+                role: (data["role"] as? String).flatMap(UserRole.init(rawValue:)) ?? .member
+            )
         }
     }
 
@@ -447,19 +454,16 @@ final class FirebaseAdminService: AdminService {
         try await query.count.getAggregation(source: .server).count.intValue
     }
 
-    /// Monday to Sunday of the week that contains `date`, numbered 1 to 7.
-    private static func week(containing date: Date) -> [(weekday: Int, day: Date)] {
+    /// Monday to Sunday of the week that contains `date`, numbered 1 to 7, in the phone's time zone.
+    private static func week(containing date: Date) -> [(weekday: Int, day: DateInterval)] {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = .current
         guard let monday = calendar.dateInterval(of: .weekOfYear, for: date)?.start else { return [] }
         return (0..<7).compactMap { offset in
-            calendar.date(byAdding: .day, value: offset, to: monday).map { (offset + 1, $0) }
+            guard let start = calendar.date(byAdding: .day, value: offset, to: monday),
+                  let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
+            return (offset + 1, DateInterval(start: start, end: end))
         }
-    }
-
-    /// The name of a day's activity document, such as "2026-12-30", in the phone's time zone.
-    private static func dayKey(_ date: Date) -> String {
-        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
     }
 
     /// The name, handle, warnings and join date of the person who wrote the reported content.

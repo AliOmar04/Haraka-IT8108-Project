@@ -124,7 +124,7 @@ struct StaffProfileView: View {
         let sample = [
             ProfileFact(label: "Applications waiting", value: "\(admin.pendingApplications.count)"),
             ProfileFact(label: "Flagged groups", value: "\(admin.openFlaggedGroups.count)"),
-            ProfileFact(label: "Active users", value: "\(admin.stats.activeUsers)"),
+            ProfileFact(label: "Total users", value: "\(admin.stats.totalUsers)"),
             ProfileFact(label: "New this week", value: "\(admin.stats.newThisWeek)"),
         ]
         return ProfileFactsCard(title: "Platform today", facts: isRealAccount ? [reports] : [reports] + sample, identifier: "profile.platform")
