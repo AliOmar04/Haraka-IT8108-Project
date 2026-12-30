@@ -49,6 +49,8 @@ struct AdminTabView: View {
                 experts.setVerified(expertID, isApproved)
             }
         }
+        // A new report or applicant appears without reopening the app (real accounts only).
+        .task { await admin.listen() }
     }
 
     @ViewBuilder

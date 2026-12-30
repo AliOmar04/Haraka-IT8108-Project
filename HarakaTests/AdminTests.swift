@@ -277,6 +277,42 @@ struct AdminStoreTests {
         #expect(store.openReports.isEmpty)
     }
 
+    // MARK: Live updates
+
+    @Test func aNewReportAppearsWithoutReopeningTheApp() async throws {
+        let service = LiveAdminService(now: now)
+        let store = await loadedStore(service: service)
+        let listener = Task { await store.listen() }
+        defer { listener.cancel() }
+        var newReport = try #require(service.storedReports.first)
+        newReport.id = 9_999
+
+        service.storedReports.append(newReport)
+        await service.announceChange(until: { store.report(id: 9_999) != nil })
+
+        #expect(store.report(id: 9_999)?.status == .open)
+    }
+
+    /// The admin's own decision changes the database, which reloads the list while the decision is
+    /// still saving. The decision must still land on the report it was made for.
+    @Test func aReloadWhileDecidingStillClosesTheRightReport() async throws {
+        let service = LiveAdminService(now: now)
+        let store = await loadedStore(service: service)
+        let listener = Task { await store.listen() }
+        defer { listener.cancel() }
+        let target = try #require(store.openReports.first)
+        let others = store.reports.filter { $0.id != target.id }
+        service.whileSaving = {
+            service.storedReports.reverse()
+            await service.announceChange(until: { store.reports.first?.id == service.storedReports.first?.id })
+        }
+
+        try await store.resolve(target.id, with: .dismiss)
+
+        #expect(store.report(id: target.id)?.status == .dismissed)
+        for other in others { #expect(store.report(id: other.id)?.status == other.status) }
+    }
+
     /// Runs `action` and checks that it throws the expected verification error.
     private func expectVerificationFailure(_ expected: VerificationError, _ action: () async throws -> Void) async {
         do {
@@ -321,6 +357,42 @@ private final class SaveFailingAdminService: AdminService {
     func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
     func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws { throw SaveError() }
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws { throw SaveError() }
+}
+
+/// The sample admin data with a live signal the test drives, like the Firestore listener.
+private final class LiveAdminService: AdminService {
+    private let sample: MockAdminService
+    private let feed = AsyncStream.makeStream(of: Void.self)
+    var storedReports: [ModerationReport]
+    /// Runs in the middle of saving a decision, like a database update that arrives first.
+    var whileSaving: (@MainActor () async -> Void)?
+
+    init(now: Date) {
+        sample = MockAdminService(now: { now })
+        storedReports = SampleAdmin.reports(now: now)
+    }
+
+    func platformStats() async throws -> PlatformStats { try await sample.platformStats() }
+    func reports() async throws -> [ModerationReport] { storedReports }
+    func applications() async throws -> [ExpertApplication] { try await sample.applications() }
+    func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
+    func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {}
+    func changes() -> AsyncStream<Void>? { feed.stream }
+
+    func resolve(_ reportID: ModerationReport.ID, with action: ModerationAction) async throws {
+        await whileSaving?()
+    }
+
+    /// Signals a change, then waits until the store shows it.
+    @MainActor func announceChange(until isApplied: @MainActor () -> Bool) async {
+        feed.continuation.yield()
+        var waited = 0
+        while !isApplied(), waited < 1_000 {
+            await Task.yield()
+            waited += 1
+        }
+        #expect(isApplied(), "The store never reloaded")
+    }
 }
 
 private final class FailingAdminService: AdminService {
