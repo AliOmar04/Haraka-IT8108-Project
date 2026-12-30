@@ -36,7 +36,8 @@ final class CommunityStore {
             reportedPostIDs = try await service.reportedPostIDs()
             didFailToLoad = false
         } catch {
-            didFailToLoad = true
+            // A failed refresh keeps what is already on screen.
+            if !hasLoaded { didFailToLoad = true }
         }
         hasLoaded = true
     }
@@ -97,6 +98,10 @@ final class CommunityStore {
         return post
     }
 
+    func edit(_ post: CommunityPost, text: String) async throws {
+        replace(try await service.editText(text, postID: post.id))
+    }
+
     func delete(_ post: CommunityPost) async throws {
         try await service.delete(postID: post.id)
         deletedPostIDs.insert(post.id)
@@ -128,6 +133,23 @@ final class CommunityStore {
     }
 
     // MARK: Groups
+
+    @discardableResult
+    func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup {
+        let group = try await service.createGroup(draft)
+        groups.removeAll { $0.id == group.id }
+        groups.append(group)
+        return group
+    }
+
+    func delete(_ group: CommunityGroup) async throws {
+        try await service.deleteGroup(group.id)
+        groups.removeAll { $0.id == group.id }
+    }
+
+    func isHost(of group: CommunityGroup) -> Bool {
+        group.isHosted(by: memberID)
+    }
 
     func setJoined(_ joined: Bool, in group: CommunityGroup) async throws {
         replace(try await service.setJoined(joined, groupID: group.id))

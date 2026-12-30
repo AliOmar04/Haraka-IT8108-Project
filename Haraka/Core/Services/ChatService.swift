@@ -65,6 +65,13 @@ protocol ChatService: AnyObject {
     func startDirectChat(with person: ChatPerson) async throws -> ChatConversation
     func startGroupChat(title: String, with people: [ChatPerson]) async throws -> ChatConversation
 
+    // MARK: People in a private group
+
+    /// Adds someone to a group made in New Chat. Group admins only.
+    func addPerson(_ person: ChatPerson, to chatID: String) async throws
+    /// Takes someone else out of a group made in New Chat. Group admins only.
+    func removePerson(_ person: ChatPerson, from chatID: String) async throws
+
     // MARK: Messages
 
     func send(_ content: ChatContent, in chatID: String) async throws
@@ -80,6 +87,10 @@ protocol ChatService: AnyObject {
     /// Takes the member out of a group or challenge chat for good, e.g. after they leave the group.
     /// The chat leaves their Messages list. Opening it again, as a member, joins it again.
     func leaveMembership(of chatID: String) async
+
+    /// Takes everyone out of the chat of a group or challenge that no longer exists, so it leaves
+    /// their Messages lists. Its host only.
+    func close(_ chatID: String) async
 
     // MARK: Moderation
 

@@ -132,6 +132,17 @@ struct CommunityFeedTests {
 @MainActor
 struct CreatePostTests {
 
+    @Test func aNewPostIsForEveryoneUnlessTheMemberChangesIt() async throws {
+        let store = await Fixture.store()
+        var draft = PostDraft()
+        draft.text = "Morning run done"
+
+        let post = try await store.publish(draft)
+
+        #expect(post.audience == .everyone)
+        #expect(SampleCommunity.isVisible(post, to: "anotherAccount"), "Other members see it")
+    }
+
     @Test func draftNeedsContentAndAGroupWhenPostingToOne() {
         var draft = PostDraft()
         #expect(!draft.isValid)
@@ -373,9 +384,14 @@ private final class SwitchingAccountService: CommunityService {
     func reportedPostIDs() async throws -> Set<CommunityPost.ID> { [] }
     func report(_ target: CommunityReport.Target, reason: String) async throws {}
     func delete(postID: CommunityPost.ID) async throws {}
+    func deleteGroup(_ groupID: CommunityGroup.ID) async throws {}
 
     // Not used by the test.
     func publish(_ draft: PostDraft) async throws -> CommunityPost { throw CommunityError.notFound }
+    func editText(_ text: String, postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup { throw CommunityError.notFound }
     func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost {
         throw CommunityError.notFound
     }

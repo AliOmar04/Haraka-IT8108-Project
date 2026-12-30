@@ -50,6 +50,15 @@ struct CommunityPost: Identifiable, Hashable, Sendable, Codable {
     var audience: PostAudience = .everyone
     /// Number of comments the post had before the member opened it (sample data).
     var baseCommentCount = 0
+    /// When the author last changed the text. `nil` when they never did.
+    var editedAt: Date?
+
+    /// Whether the text may become this: not too long, and never an empty post.
+    func canChangeText(to text: String) -> Bool {
+        let isEmpty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasOther = attachment != nil || !allPhotos.isEmpty
+        return text.count <= PostDraft.maxLength && (!isEmpty || hasOther)
+    }
 
     var commentCount: Int { baseCommentCount + comments.count }
 
@@ -93,7 +102,8 @@ struct PostDraft: Equatable, Sendable {
     var text = ""
     var attachment: WorkoutAttachment?
     var photos: [Data] = []
-    var audience: PostAudience = .friends
+    /// Everyone, so a new member without friends is still seen. "Friends" is one tap away.
+    var audience: PostAudience = .everyone
     var groupID: CommunityGroup.ID?
 
     static let maxLength = 500
@@ -158,6 +168,55 @@ struct CommunityGroup: Identifiable, Hashable, Sendable, Codable {
         isJoined = joined
         memberCount += joined ? 1 : -1
     }
+
+    /// The host made the group. They can delete it, but not leave it without a host.
+    func isHosted(by memberID: String) -> Bool {
+        members.contains { $0.id == memberID && $0.isHost }
+    }
+}
+
+/// The New Group form's fields before the group exists.
+struct GroupDraft: Equatable, Sendable {
+    /// The group's id, the same when creating is tried again. The prefix keeps the group's chat apart
+    /// from a private group made in New Chat (see `ChatLogic.isPrivateGroup`).
+    let id = "community-\(UUID().uuidString)"
+    var name = ""
+    var about = ""
+    var location = ""
+    var isPublic = true
+
+    static let maxNameLength = 40
+    static let maxAboutLength = 200
+
+    var isTooLong: Bool {
+        name.count > Self.maxNameLength || location.count > Self.maxNameLength || about.count > Self.maxAboutLength
+    }
+
+    var isValid: Bool { !Self.trimmed(name).isEmpty && !isTooLong }
+
+    /// The group this makes, with the member as its host and only member.
+    func makeGroup(host: GroupMember, rules: [String]) -> CommunityGroup {
+        var host = host
+        host.isHost = true
+        return CommunityGroup(
+            id: id, name: Self.trimmed(name), isPublic: isPublic, memberCount: 1, location: Self.trimmed(location),
+            about: Self.trimmed(about), rules: rules, isJoined: true, events: [], members: [host]
+        )
+    }
+
+    private static func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Why a member reports a post, a group or a message. Admin Moderation (Feature 15) reads it.
+enum ReportReasons {
+    static let all = [
+        String(localized: "Spam"),
+        String(localized: "Harassment"),
+        String(localized: "Inappropriate content"),
+        String(localized: "Something else"),
+    ]
 }
 
 /// A post or group someone reported. Admin Moderation (Feature 15) reads these.

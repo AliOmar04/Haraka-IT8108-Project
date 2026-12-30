@@ -37,6 +37,11 @@ final class ChallengeStore {
     @ObservationIgnored private let service: any ChallengeService
     @ObservationIgnored private let clock: () -> Date
 
+    /// Goes up with every change to the list, so a refresh that began earlier doesn't undo it.
+    @ObservationIgnored private var changeCount = 0
+    /// Challenges the member is leaving or cancelling right now.
+    @ObservationIgnored private var leaving: Set<Challenge.ID> = []
+
     init(service: any ChallengeService = MockChallengeService(), now: @escaping () -> Date = { .now }) {
         self.service = service
         self.clock = now
@@ -47,15 +52,25 @@ final class ChallengeStore {
     var member: Friend { service.member }
 
     func load() async {
+        let started = changeCount
         do {
-            challenges = try await service.challenges()
+            var latest = try await service.challenges()
+            // Something changed meanwhile, so this list may be older than what is on screen.
+            if changeCount != started { latest = try await service.challenges() }
+            challenges = latest
             friends = try await service.friends()
             groups = try await service.friendGroups()
             didFailToLoad = false
         } catch {
-            didFailToLoad = true
+            // A failed refresh keeps what is already on screen.
+            if !hasLoaded { didFailToLoad = true }
         }
         hasLoaded = true
+    }
+
+    /// Who can be invited, after the member added a friend while making a challenge.
+    func loadFriends() async {
+        if let latest = try? await service.friends() { friends = latest }
     }
 
     func challenge(id: Challenge.ID) -> Challenge? {
@@ -64,6 +79,15 @@ final class ChallengeStore {
 
     func isInvitation(_ challenge: Challenge) -> Bool {
         challenge.participant(id: member.id)?.hasAccepted == false
+    }
+
+    func isHost(of challenge: Challenge) -> Bool {
+        challenge.isHosted(by: member)
+    }
+
+    /// Whether the member may leave (or, as the host, cancel): only while it isn't over.
+    func canLeave(_ challenge: Challenge) -> Bool {
+        !isInvitation(challenge) && challenge.phase(at: now) != .ended
     }
 
     /// Active includes accepted challenges that haven't started yet.
@@ -91,29 +115,57 @@ final class ChallengeStore {
 
     /// The friends whose daily steps are closest to the member's, for a fair suggestion.
     func suggestedFriends(limit: Int = 3) -> [Friend] {
-        let mine = member.averageDailySteps
-        return Array(
-            friends
-                .sorted { abs($0.averageDailySteps - mine) < abs($1.averageDailySteps - mine) }
-                .prefix(limit)
-        )
+        // Friends whose steps aren't known come last, in the order they are listed.
+        func distance(_ friend: Friend) -> Int {
+            guard let theirs = friend.averageDailySteps, let mine = member.averageDailySteps else { return .max }
+            return abs(theirs - mine)
+        }
+        return Array(friends.sorted { distance($0) < distance($1) }.prefix(limit))
     }
 
     @discardableResult
     func create(_ draft: ChallengeDraft) async throws -> Challenge {
         let challenge = try await service.create(draft)
+        remove(challenge.id)
         challenges.append(challenge)
         return challenge
     }
 
     func accept(_ challenge: Challenge) async throws {
-        let updated = try await service.accept(challenge.id)
-        replace(updated)
+        do {
+            replace(try await service.accept(challenge.id))
+        } catch ChallengeError.notFound {
+            // The host cancelled it: the invitation goes, and the member is told why.
+            remove(challenge.id)
+            throw ChallengeError.notFound
+        }
     }
 
     func decline(_ challenge: Challenge) async throws {
-        try await service.decline(challenge.id)
-        challenges.removeAll { $0.id == challenge.id }
+        try await takeOut(challenge) { try await service.decline(challenge.id) }
+    }
+
+    func leave(_ challenge: Challenge) async throws {
+        try await takeOut(challenge) { try await service.leave(challenge.id) }
+    }
+
+    func cancel(_ challenge: Challenge) async throws {
+        try await takeOut(challenge) { try await service.cancel(challenge.id) }
+    }
+
+    /// Runs `action`, then takes the challenge off the list. One that is already gone counts as done.
+    private func takeOut(_ challenge: Challenge, _ action: () async throws -> Void) async throws {
+        leaving.insert(challenge.id)
+        defer { leaving.remove(challenge.id) }
+        do {
+            try await action()
+        } catch ChallengeError.notFound {}
+        remove(challenge.id)
+    }
+
+    private func remove(_ challengeID: Challenge.ID) {
+        changeCount += 1
+        challenges.removeAll { $0.id == challengeID }
     }
 
     func sendCheer(to challenge: Challenge) async throws {
@@ -123,7 +175,12 @@ final class ChallengeStore {
     /// Applies score changes while a leaderboard is open. Cancel the task to stop listening.
     func observe(_ challengeID: Challenge.ID) async {
         for await updated in service.liveUpdates(for: challengeID) {
-            apply(updated)
+            if let updated {
+                apply(updated)
+            } else if !leaving.contains(challengeID) {
+                // While the member is leaving, this may be the phone's own unconfirmed change.
+                remove(challengeID)
+            }
         }
     }
 
@@ -200,7 +257,8 @@ final class ChallengeStore {
     }
 
     private func replace(_ challenge: Challenge) {
-        if let index = challenges.firstIndex(where: { $0.id == challenge.id }) {
+        if let index = challenges.firstIndex(where: { $0.id == challenge.id }), challenges[index] != challenge {
+            changeCount += 1
             challenges[index] = challenge
         }
     }
