@@ -55,6 +55,8 @@ final class LiveSessionStore: Identifiable {
 
     private let startedAt: Date
     private var pausedAt: Date?
+    /// Set by `resume()` until the next position arrives.
+    private var hasJustResumed = false
     private var pausedTotal: TimeInterval = 0
     private var endedAt: Date?
     private var lastShared = Date.distantPast
@@ -197,7 +199,10 @@ final class LiveSessionStore: Identifiable {
 
     private func track(_ point: GeoPoint) {
         guard phase == .live else { return }
-        if let previous = position {
+        if hasJustResumed {
+            // Where the member went while paused isn't counted: measure again from here.
+            hasJustResumed = false
+        } else if let previous = position {
             let step = previous.location.distance(from: point.location)
             // Tiny movements are GPS noise, not walking.
             guard step >= LiveSessionMath.minimumStepMetres else { return }
@@ -235,6 +240,7 @@ final class LiveSessionStore: Identifiable {
         pausedTotal += now().timeIntervalSince(pausedAt)
         self.pausedAt = nil
         phase = .live
+        hasJustResumed = true
         // Back on the map straight away, even if the member is standing still.
         lastShared = .distantPast
         Task { await shareIfDue() }

@@ -48,9 +48,9 @@ final class FirestoreGroupActivityService: GroupActivityService {
         try await withDeadline(timeout) { [self] in
             var all = try await fetchActivities()
 
-            // The sample activities start at fixed times. When fewer than three are still to
-            // come, add a fresh set, so there is always something to join.
-            if upcoming(all).count < Self.minimumUpcoming {
+            // The sample activities start at fixed times. When too few are left, or no live session
+            // is open, add a fresh set, so there is always something to join and a session to open.
+            if SampleGroupActivities.needsMore(upcoming(all), now: now()) {
                 try await seedSampleActivities()
                 all = try await fetchActivities()
             }
@@ -133,8 +133,6 @@ final class FirestoreGroupActivityService: GroupActivityService {
 
     // MARK: Helpers
 
-    /// Fewest upcoming activities the app wants to show before it adds new sample ones.
-    private static let minimumUpcoming = 3
     /// How "the activity is full" travels out of a Firestore transaction.
     private static let errorDomain = "Haraka.GroupActivity"
     private static let fullCode = 1
@@ -145,13 +143,13 @@ final class FirestoreGroupActivityService: GroupActivityService {
         return snapshot.documents.compactMap { try? $0.data(as: GroupActivity.self) }
     }
 
-    /// Activities that haven't ended: started less than an hour ago, or still to come.
+    /// Activities still to come, and those whose live session can still be opened.
     private func upcoming(_ activities: [GroupActivity]) -> [GroupActivity] {
-        let cutoff = now().addingTimeInterval(-3600)
+        let cutoff = now().addingTimeInterval(-LiveSessionMath.closesAfter)
         return activities.filter { $0.startDate > cutoff }
     }
 
-    /// Adds today's set of sample activities. An activity that already exists is left alone, so
+    /// Adds the sample activities that are missing. An activity that already exists is left alone, so
     /// the spots and joins of members who already took part are never reset.
     private func seedSampleActivities() async throws {
         let collection = activitiesCollection

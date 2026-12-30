@@ -258,6 +258,21 @@ struct LiveSessionStoreTests {
         #expect(store.elapsed(at: clock.date) == 90)
     }
 
+    @Test func movingWhilePausedIsNotAddedAfterResuming() async {
+        let (store, _, _) = makeStore(clock: TestClock(start))
+        await store.receive(point(metresNorth: 0))
+        await store.receive(point(metresNorth: 100))
+
+        store.pause()
+        await store.receive(point(metresNorth: 600))
+        store.resume()
+        await store.receive(point(metresNorth: 1_100))
+        #expect(abs(store.distanceKm - 0.1) < 0.005, "The kilometre travelled while paused isn't counted")
+
+        await store.receive(point(metresNorth: 1_150))
+        #expect(abs(store.distanceKm - 0.15) < 0.005)
+    }
+
     @Test func endingSavesTheTimeAndStopsTheSession() async {
         let clock = TestClock(start)
         let (store, _, _) = makeStore(clock: clock)

@@ -34,7 +34,7 @@ struct WorkoutDetailView: View {
             } trailing: {
                 ForEach(workout.exercises) { ExerciseLogCard(log: $0) }
                 if workout.exercises.isEmpty {
-                    Text("Timed session, so there are no sets.")
+                    Text("No sets were logged.")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 }
