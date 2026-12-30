@@ -89,6 +89,7 @@ final class MockChatService: ChatService {
 
     func open(_ target: ChatTarget) async throws -> ChatConversation {
         if var chat = chats[target.id] {
+            guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
             let needsAdmin = chat.adminIDs.isEmpty
             if chat.kind != .direct, !chat.memberIDs.contains(memberID) || needsAdmin {
                 if !chat.memberIDs.contains(memberID) { chat.memberIDs.append(memberID) }
@@ -143,10 +144,46 @@ final class MockChatService: ChatService {
         return chat
     }
 
+    // MARK: People in a private group
+
+    func addPerson(_ person: ChatPerson, to chatID: String) async throws {
+        guard var chat = chats[chatID] else { throw ChatError.notFound }
+        guard ChatLogic.canManagePeople(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
+        guard !chat.memberIDs.contains(person.id) else { return }
+        chat.memberIDs.append(person.id)
+        chat.memberNames[person.id] = person.name
+        save(chat)
+        note(String(localized: "\(memberName) added \(person.name)"), in: chatID)
+    }
+
+    func removePerson(_ person: ChatPerson, from chatID: String) async throws {
+        guard var chat = chats[chatID] else { throw ChatError.notFound }
+        guard ChatLogic.canManagePeople(in: chat, viewer: memberID), person.id != memberID else {
+            throw ChatError.notAllowed
+        }
+        guard chat.memberIDs.contains(person.id) else { return }
+        chat.memberIDs.removeAll { $0 == person.id }
+        chat.adminIDs.removeAll { $0 == person.id }
+        chat.memberNames[person.id] = nil
+        chat.unread[person.id] = nil
+        chat.reads[person.id] = nil
+        save(chat)
+        note(String(localized: "\(memberName) removed \(person.name)"), in: chatID)
+    }
+
+    /// A note from the chat itself. It doesn't count as a new message.
+    private func note(_ text: String, in chatID: String) {
+        append(
+            ChatMessage(kind: .system, senderID: memberID, senderName: memberName, text: text, createdAt: now()),
+            to: chatID, countsAsActivity: false
+        )
+    }
+
     // MARK: Messages
 
     func send(_ content: ChatContent, in chatID: String) async throws {
-        guard chats[chatID] != nil else { throw ChatError.notFound }
+        guard let chat = chats[chatID] else { throw ChatError.notFound }
+        guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
         let message = try content.makeMessage(senderID: memberID, senderName: memberName, now: now())
         append(message, to: chatID)
 
@@ -192,6 +229,14 @@ final class MockChatService: ChatService {
         chat.memberNames[memberID] = nil
         chat.unread[memberID] = nil
         chat.reads[memberID] = nil
+        save(chat)
+    }
+
+    func close(_ chatID: String) async {
+        guard var chat = chats[chatID] else { return }
+        chat.memberIDs = []
+        chat.adminIDs = []
+        chat.isClosed = true
         save(chat)
     }
 

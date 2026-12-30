@@ -20,6 +20,12 @@ protocol ChallengeService {
 
     func decline(_ challengeID: Challenge.ID) async throws
 
+    /// Takes the member, who has accepted, out of a challenge. It goes on for the others.
+    func leave(_ challengeID: Challenge.ID) async throws
+
+    /// Ends a challenge for everyone. Only its host may.
+    func cancel(_ challengeID: Challenge.ID) async throws
+
     /// Replaces the member's daily scores, e.g. after they save a workout.
     func record(_ dailyScores: [Int], for challengeID: Challenge.ID) async throws -> Challenge
 
@@ -27,10 +33,13 @@ protocol ChallengeService {
     func sendCheer(to challengeID: Challenge.ID) async throws
 
     /// New versions of a challenge as scores change, until the caller stops listening.
-    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge>
+    /// `nil` means the host cancelled it.
+    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge?>
 }
 
 enum ChallengeError: Error, Equatable {
     case notFound
     case invalidDraft
+    /// Only the host may cancel, and the host can't leave.
+    case notAllowed
 }

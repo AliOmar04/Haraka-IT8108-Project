@@ -42,7 +42,8 @@ struct ChallengesView: View {
             }
         }
         .task {
-            if !store.hasLoaded { await store.load() }
+            // Every time the list opens, so an invitation a friend just sent is there.
+            await store.load()
             if !workoutStore.hasLoaded {
                 await workoutStore.load()
             } else if workoutStore.didFailToLoadHistory {
@@ -253,7 +254,7 @@ struct ChallengesView: View {
                             Text("Suggested for you")
                                 .font(.haraka.headline)
                                 .foregroundStyle(.textPrimary)
-                            Text("“10K steps weekend” with \(friends.count) friends at your level")
+                            suggestionText(friends)
                                 .font(.haraka.subheadline)
                                 .foregroundStyle(.textSecondary)
                         }
@@ -271,12 +272,24 @@ struct ChallengesView: View {
         }
     }
 
+    private func suggestionText(_ friends: [Friend]) -> Text {
+        if friends.count == 1, let friend = friends.first {
+            return Text("“10K steps weekend” with \(friend.name)")
+        }
+        // The level is only known for the sample friends.
+        return friends.allSatisfy { $0.averageDailySteps != nil }
+            ? Text("“10K steps weekend” with \(friends.count) friends at your level")
+            : Text("“10K steps weekend” with \(friends.count) of your friends")
+    }
+
     private func run(_ action: @escaping () async throws -> Void) {
         Task {
             do {
                 try await action()
             } catch {
-                errorMessage = "Please try again."
+                errorMessage = error as? ChallengeError == .notFound
+                    ? "The host cancelled this challenge."
+                    : "Please try again."
             }
         }
     }

@@ -774,6 +774,42 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "The new challenge is listed")
     }
 
+    /// Someone else's challenge → … → Leave Challenge → it leaves the list.
+    @MainActor
+    func testLeaveAChallenge() throws {
+        signIn(as: "member")
+        openChallenges()
+
+        element("challenge.card.weekly-steps-battle").tap()
+        element("leaderboard.menu").tap()
+        element("leaderboard.leave").tap()
+        // The menu's item is gone by now, so this is the confirmation's button.
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Leave Challenge' AND identifier != 'leaderboard.leave'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+
+        let card = app.descendants(matching: .any)["challenge.card.weekly-steps-battle"].firstMatch
+        XCTAssertTrue(element("challenges.create").waitForExistence(timeout: 5), "Back on the list")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+    }
+
+    /// Community → Friends → accept a request → find someone else and add them.
+    @MainActor
+    func testAcceptARequestAndAddAFriend() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+        element("community.friends").tap()
+
+        element("friends.accept.sample-noor").tap()
+        XCTAssertTrue(element("friends.menu.sample-noor").waitForExistence(timeout: 5), "Noor is a friend now")
+
+        let search = element("friends.search")
+        search.tap()
+        search.typeText("om")
+        element("friends.add.sample-omar").tap()
+        XCTAssertTrue(element("friends.withdraw.sample-omar").waitForExistence(timeout: 5), "The request is sent")
+    }
+
     /// A habit challenge → "I Did It Today" → the button is used up for the day.
     @MainActor
     func testLogAHabitForToday() throws {
@@ -831,7 +867,9 @@ final class HarakaUITests: XCTestCase {
 
         element("post.menu.fatima-first-10k").tap()
         element("post.report.fatima-first-10k").tap()
-        app.buttons["Report Post"].tap()
+        let reason = app.buttons["Spam"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), "Asks for a reason")
+        reason.tap()
 
         let card = app.descendants(matching: .any)["post.card.fatima-first-10k"].firstMatch
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The reported post leaves the feed")
@@ -903,6 +941,24 @@ final class HarakaUITests: XCTestCase {
         element("group.join").tap()
 
         XCTAssertTrue(element("group.joined").waitForExistence(timeout: 5))
+    }
+
+    /// Groups → + → name → Create → the group is listed and the member is its host.
+    @MainActor
+    func testCreateAGroup() throws {
+        signIn(as: "member")
+        openGroups()
+
+        element("groups.create").tap()
+        let name = element("createGroup.name")
+        name.tap()
+        name.typeText("Evening Walkers")
+        element("createGroup.submit").tap()
+
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Evening Walkers'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The new group is listed")
+        row.tap()
+        XCTAssertTrue(element("group.host").waitForExistence(timeout: 5), "The member is its host")
     }
 
     @MainActor

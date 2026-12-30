@@ -26,6 +26,7 @@ private enum GroupTab: String, CaseIterable, Identifiable {
 struct GroupPageView: View {
     @Environment(CommunityStore.self) private var store
     @Environment(ChatStore.self) private var chatStore
+    @Environment(\.dismiss) private var dismiss
     /// Which join button is working ("group" or an event id), and which just finished.
     /// While either is set the Join button stays on screen, so the result shows in place.
     @State private var joining: String?
@@ -77,10 +78,12 @@ struct GroupPageView: View {
                     Text(verbatim: CommunityFormat.groupInfo(group))
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
-                    Text(verbatim: group.about)
-                        .font(.haraka.body)
-                        .foregroundStyle(.textPrimary)
-                        .padding(.top, Spacing.xSmall)
+                    if !group.about.isEmpty {
+                        Text(verbatim: group.about)
+                            .font(.haraka.body)
+                            .foregroundStyle(.textPrimary)
+                            .padding(.top, Spacing.xSmall)
+                    }
                 }
 
                 actions(for: group)
@@ -113,35 +116,65 @@ struct GroupPageView: View {
                     ShareLink(item: String(localized: "Join \(group.name) on Haraka")) {
                         Label("Share group", symbol: .share)
                     }
-                    Button(role: .destructive) {
-                        isConfirmingReport = true
-                    } label: {
-                        Label("Report group", symbol: .reports)
+                    if store.isHost(of: group) {
+                        Button(role: .destructive) {
+                            isConfirmingLeave = true
+                        } label: {
+                            Label("Delete group", symbol: .delete)
+                        }
+                        .accessibilityIdentifier("group.delete")
+                    } else {
+                        Button(role: .destructive) {
+                            isConfirmingReport = true
+                        } label: {
+                            Label("Report group", symbol: .reports)
+                        }
+                        .accessibilityIdentifier("group.report")
                     }
-                    .accessibilityIdentifier("group.report")
                 } label: {
                     Label("More options", symbol: .more)
                 }
                 .accessibilityIdentifier("group.menu")
             }
         }
-        .confirmationDialog("Leave \(group.name)?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
-            Button("Leave Group", role: .destructive) {
-                run {
-                    try await store.setJoined(false, in: group)
-                    // Leaving the group also leaves its chat.
-                    await chatStore.leaveGroupChat(groupID: group.id)
+        // The host can't leave their own group, only delete it.
+        .confirmationDialog(
+            store.isHost(of: group) ? Text("Delete \(group.name)?") : Text("Leave \(group.name)?"),
+            isPresented: $isConfirmingLeave, titleVisibility: .visible
+        ) {
+            if store.isHost(of: group) {
+                Button("Delete Group", role: .destructive) {
+                    run {
+                        try await store.delete(group)
+                        dismiss()
+                        await chatStore.closeGroupChat(groupID: group.id)
+                    }
                 }
+                Button("Keep", role: .cancel) {}
+            } else {
+                Button("Leave Group", role: .destructive) {
+                    run {
+                        try await store.setJoined(false, in: group)
+                        // Leaving the group also leaves its chat.
+                        await chatStore.leaveGroupChat(groupID: group.id)
+                    }
+                }
+                Button("Stay", role: .cancel) {}
             }
-            Button("Stay", role: .cancel) {}
         } message: {
-            Text("You will also leave this group's events.")
+            if store.isHost(of: group) {
+                Text("The group and its posts disappear for everyone.")
+            } else {
+                Text("You will also leave this group's events.")
+            }
         }
-        .confirmationDialog("Report this group?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
-            Button("Report Group", role: .destructive) {
-                run {
-                    try await store.report(group)
-                    didReport = true
+        .confirmationDialog("Why are you reporting this group?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
+            ForEach(ReportReasons.all, id: \.self) { reason in
+                Button(reason) {
+                    run {
+                        try await store.report(group, reason: reason)
+                        didReport = true
+                    }
                 }
             }
             Button("Cancel", role: .cancel) {}
@@ -174,7 +207,16 @@ struct GroupPageView: View {
         HStack(spacing: Spacing.cardGap) {
             // Join Group shows a spinner, then a green "Joined" in the same place, then settles into
             // the normal Joined button.
-            if group.isJoined && justJoined != "group" {
+            if store.isHost(of: group) {
+                // Not a button: the host can't leave. Deleting the group is in the "…" menu.
+                Label("You're the Host", symbol: .done)
+                    .font(.haraka.button)
+                    .foregroundStyle(.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
+                    .background(.border, in: .capsule)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("group.host")
+            } else if group.isJoined && justJoined != "group" {
                 SecondaryButton("Joined", symbol: .done) {
                     isConfirmingLeave = true
                 }

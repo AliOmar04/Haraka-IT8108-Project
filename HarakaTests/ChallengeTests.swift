@@ -136,6 +136,88 @@ struct ChallengeStoreTests {
         #expect(store.challenge(id: invitation.id) == nil)
     }
 
+    @Test func aMemberCanLeaveSomeoneElsesChallengeButNotCancelIt() async throws {
+        let service = MockChallengeService(now: { Fixture.now }, liveDelay: nil)
+        let store = ChallengeStore(service: service, now: { Fixture.now })
+        await store.load()
+        let battle = try #require(store.challenge(id: SampleChallenges.stepsBattleID))
+        #expect(!store.isHost(of: battle))
+        #expect(store.canLeave(battle))
+
+        await #expect(throws: ChallengeError.notAllowed) { try await store.cancel(battle) }
+        #expect(store.challenge(id: battle.id) != nil, "Nothing changed")
+
+        try await store.leave(battle)
+        #expect(store.challenge(id: battle.id) == nil)
+        await store.load()
+        #expect(store.challenge(id: battle.id) == nil, "It doesn't come back")
+    }
+
+    @Test func theHostCancelsButCannotLeave() async throws {
+        let store = await Fixture.store()
+        var draft = ChallengeDraft()
+        draft.name = "Office Walk"
+        draft.friendIDs = ["ali"]
+        let created = try await store.create(draft)
+        #expect(store.isHost(of: created))
+
+        await #expect(throws: ChallengeError.notAllowed) { try await store.leave(created) }
+
+        try await store.cancel(created)
+        #expect(store.challenge(id: created.id) == nil)
+    }
+
+    @Test func invitationsAndFinishedChallengesCannotBeLeft() async throws {
+        let store = await Fixture.store()
+        let invitation = try #require(store.challenge(id: "active-week"))
+        let finished = try #require(store.challenge(id: "weekend-step-off"))
+
+        #expect(!store.canLeave(invitation), "It is declined instead")
+        #expect(!store.canLeave(finished))
+    }
+
+    @Test func aChallengeTheHostCancelledLeavesTheOpenLeaderboard() async throws {
+        let store = ChallengeStore(service: CancelledChallengeService(), now: { Fixture.now })
+        await store.load()
+        #expect(store.challenge(id: "test") != nil)
+
+        await store.observe("test")
+
+        #expect(store.challenge(id: "test") == nil)
+    }
+
+    @Test func anInvitationTheHostCancelledGoesAway() async throws {
+        let store = ChallengeStore(service: CancelledChallengeService(), now: { Fixture.now })
+        await store.load()
+        let challenge = try #require(store.challenge(id: "test"))
+
+        await #expect(throws: ChallengeError.notFound, "The member is told") { try await store.accept(challenge) }
+        #expect(store.challenges.isEmpty)
+
+        await store.load()
+        try await store.decline(challenge)
+        #expect(store.challenges.isEmpty, "Declining it is simply done")
+    }
+
+    @Test func aFailedRefreshKeepsTheList() async throws {
+        let service = CancelledChallengeService()
+        let store = ChallengeStore(service: service, now: { Fixture.now })
+        await store.load()
+
+        service.isOffline = true
+        await store.load()
+
+        #expect(!store.didFailToLoad)
+        #expect(store.challenges.count == 1)
+    }
+
+    @Test func friendsWithUnknownStepsAreSuggestedInTheirOrder() async {
+        let store = ChallengeStore(service: CancelledChallengeService(), now: { Fixture.now })
+        await store.load()
+
+        #expect(store.suggestedFriends().map(\.id) == ["b", "a"])
+    }
+
     @Test func creatingStartsTodayWithFriendsStillToAnswer() async throws {
         let store = await Fixture.store()
         var draft = ChallengeDraft()
@@ -363,6 +445,35 @@ struct ChallengeFormatTests {
     }
 }
 
+/// One challenge, which its host cancels while the leaderboard is open. Real friends, so no steps.
+@MainActor
+private final class CancelledChallengeService: ChallengeService {
+    let member = Friend(id: "me", name: "Me")
+    var isOffline = false
+
+    func challenges() async throws -> [Challenge] {
+        if isOffline { throw DeadlineError() }
+        return [Fixture.challenge(startingIn: 0, days: 3, scores: [("me", [1]), ("b", [2])])]
+    }
+    func friends() async throws -> [Friend] { [Friend(id: "b", name: "Bo"), Friend(id: "a", name: "Al")] }
+    func friendGroups() async throws -> [FriendGroup] { [] }
+    func create(_ draft: ChallengeDraft) async throws -> Challenge { throw ChallengeError.invalidDraft }
+    func accept(_ challengeID: Challenge.ID) async throws -> Challenge { throw ChallengeError.notFound }
+    func decline(_ challengeID: Challenge.ID) async throws { throw ChallengeError.notFound }
+    func leave(_ challengeID: Challenge.ID) async throws {}
+    func cancel(_ challengeID: Challenge.ID) async throws {}
+    func record(_ dailyScores: [Int], for challengeID: Challenge.ID) async throws -> Challenge {
+        throw ChallengeError.notFound
+    }
+    func sendCheer(to challengeID: Challenge.ID) async throws {}
+    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge?> {
+        AsyncStream {
+            $0.yield(nil)
+            $0.finish()
+        }
+    }
+}
+
 /// Challenge service that always fails, to check the store reports load errors.
 @MainActor
 private struct FailingChallengeService: ChallengeService {
@@ -376,7 +487,9 @@ private struct FailingChallengeService: ChallengeService {
     func create(_ draft: ChallengeDraft) async throws -> Challenge { throw LoadError() }
     func accept(_ challengeID: Challenge.ID) async throws -> Challenge { throw LoadError() }
     func decline(_ challengeID: Challenge.ID) async throws { throw LoadError() }
+    func leave(_ challengeID: Challenge.ID) async throws { throw LoadError() }
+    func cancel(_ challengeID: Challenge.ID) async throws { throw LoadError() }
     func record(_ dailyScores: [Int], for challengeID: Challenge.ID) async throws -> Challenge { throw LoadError() }
     func sendCheer(to challengeID: Challenge.ID) async throws { throw LoadError() }
-    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge> { AsyncStream { $0.finish() } }
+    func liveUpdates(for challengeID: Challenge.ID) -> AsyncStream<Challenge?> { AsyncStream { $0.finish() } }
 }
