@@ -46,7 +46,7 @@ struct FormVideoPlayer: View {
     var body: some View {
         ZStack {
             if let player {
-                VideoPlayer(player: player)
+                SystemVideoPlayer(player: player)
             } else if didFail {
                 VStack(spacing: Spacing.small) {
                     Text("Couldn't load the video.")
@@ -77,6 +77,22 @@ struct FormVideoPlayer: View {
         } else {
             didFail = true
         }
+    }
+}
+
+/// Apple's own player screen. SwiftUI's `VideoPlayer` has no full screen button on iOS; this one does.
+private struct SystemVideoPlayer: UIViewControllerRepresentable {
+    let player: AVPlayer
+
+    func makeUIViewController(context: Context) -> AVPlayerViewController {
+        let controller = AVPlayerViewController()
+        controller.player = player
+        controller.allowsPictureInPicturePlayback = false
+        return controller
+    }
+
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        if controller.player !== player { controller.player = player }
     }
 }
 
