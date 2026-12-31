@@ -317,7 +317,6 @@ final class FirebaseAdminService: AdminService {
                 photoURLs: photoURLs.isEmpty ? nil : photoURLs,
                 reason: data["reason"] as? String ?? "",
                 reporterCount: Set((waiting.isEmpty ? group : waiting).compactMap { $0.data()["reporterID"] as? String }).count,
-                aiRisk: .low,
                 authorWarnings: author.warnings,
                 authorJoinedAt: author.joinedAt,
                 status: status,

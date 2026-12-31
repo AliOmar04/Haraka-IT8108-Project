@@ -268,6 +268,57 @@ struct CoachStoreTests {
         #expect(received.first?.feedback.message == "Nice work")
     }
 
+    @Test func aFormVideoIsUploadedAndSavedOnTheWorkout() async throws {
+        let store = await loadedStore()
+        let workout = try #require(store.workouts(forMember: CoachStore.demoMemberClientID).first)
+
+        try await store.share(workout.id, video: Data([1, 2, 3]), of: "Goblet Squat", uploads: MockMediaUploadService())
+
+        let saved = try #require(store.clientWorkout(id: workout.id))
+        #expect(saved.formVideoExercise == "Goblet Squat")
+        #expect(saved.formVideoURL?.scheme == "https")
+        let item = try #require(store.attentionItems.first { $0.kind == .reviewWorkout(workout.id) })
+        #expect(item.hasFormVideo)
+        #expect(item.detail == "Goblet Squat")
+    }
+
+    @Test func aVideoThatIsTooBigIsNotSaved() async throws {
+        let store = await loadedStore()
+        let workout = try #require(store.workouts(forMember: CoachStore.demoMemberClientID).first)
+        let tooBig = Data(count: MediaKind.video.maxBytes + 1)
+
+        await #expect(throws: MediaUploadError.fileTooLarge(maxBytes: MediaKind.video.maxBytes)) {
+            try await store.share(workout.id, video: tooBig, of: "Goblet Squat", uploads: MockMediaUploadService())
+        }
+        #expect(store.clientWorkout(id: workout.id)?.formVideoURL == nil)
+    }
+
+    @Test func nothingIsUploadedForAMemberWithoutACoach() async throws {
+        let uploads = CountingUploads()
+        let store = CoachStore(service: NoCoachService(), now: { now })
+        await #expect(throws: CoachServiceError.noCoach) {
+            try await store.share(UUID(), video: Data([1]), of: "Goblet Squat", uploads: uploads)
+        }
+        #expect(await uploads.count == 0)
+    }
+
+    @Test func aVideoSentAfterTheFeedbackNeedsANewReview() {
+        var workout = SampleCoaching.clientWorkouts(endingAt: now)[0]
+        workout.feedback = CoachFeedback(cues: [], message: "Good", sentAt: now)
+        #expect(workout.isReviewed)
+        let url = URL(string: "https://res.cloudinary.com/sample/video/upload/squat.mp4")!
+        workout.attach(FormVideo(url: url, exercise: "Goblet Squat", sentAt: now.addingTimeInterval(60)))
+        #expect(!workout.isReviewed)
+    }
+
+    /// A workout saved by an older version of the app has no video date.
+    @Test func aWorkoutSavedWithoutAVideoStillLoads() throws {
+        let workout = SampleCoaching.clientWorkouts(endingAt: now)[0]
+        let loaded = try JSONDecoder().decode(ClientWorkout.self, from: JSONEncoder().encode(workout))
+        #expect(loaded.formVideoURL == nil)
+        #expect(!loaded.isReviewed)
+    }
+
     @Test func failedLoadIsReported() async {
         let store = CoachStore(service: FailingCoachService())
         await store.load()
@@ -276,6 +327,29 @@ struct CoachStoreTests {
         #expect(store.didFailToLoad)
         #expect(store.attentionItems.isEmpty)
     }
+}
+
+/// Counts what is uploaded.
+private actor CountingUploads: MediaUploadService {
+    var count = 0
+    func upload(_ data: Data, kind: MediaKind, filename: String) async throws -> UploadedMedia {
+        count += 1
+        throw MediaUploadError.unexpectedResponse
+    }
+}
+
+/// A member who has not booked a coach yet.
+private final class NoCoachService: CoachService {
+    func checkHasCoach() async throws { throw CoachServiceError.noCoach }
+    func clients() async throws -> [Client] { [] }
+    func programs() async throws -> [CoachProgram] { [] }
+    func clientWorkouts() async throws -> [ClientWorkout] { [] }
+    func sessions() async throws -> [CoachSession] { [] }
+    func exerciseLibrary() async throws -> [Exercise] { [] }
+    func save(_ program: CoachProgram) async throws {}
+    func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws {}
+    func share(_ workoutID: ClientWorkout.ID, video: FormVideo?) async throws {}
+    func nudge(_ clientID: Client.ID) async throws {}
 }
 
 /// A coach service whose loads always fail, to check the error state.
@@ -289,6 +363,6 @@ private final class FailingCoachService: CoachService {
     func exerciseLibrary() async throws -> [Exercise] { throw LoadError() }
     func save(_ program: CoachProgram) async throws { throw LoadError() }
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws { throw LoadError() }
-    func share(_ workoutID: ClientWorkout.ID) async throws { throw LoadError() }
+    func share(_ workoutID: ClientWorkout.ID, video: FormVideo?) async throws { throw LoadError() }
     func nudge(_ clientID: Client.ID) async throws { throw LoadError() }
 }

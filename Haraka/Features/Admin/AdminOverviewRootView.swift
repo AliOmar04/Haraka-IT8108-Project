@@ -108,9 +108,7 @@ struct AdminOverviewRootView: View {
             title: reportsTitle(count),
             subtitle: count == 0
                 ? Text("Nothing is waiting for review")
-                : store.highRiskCount == 0
-                    ? Text("None marked high-risk by AI")
-                    : Text("\(store.highRiskCount) marked high-risk by AI")
+                : Text("Waiting for your decision")
         ) {
             trailingAction("Review", route: .reportQueue, isNeeded: count > 0, identifier: "admin.action.reports")
         }

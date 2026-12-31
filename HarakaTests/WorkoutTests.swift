@@ -561,6 +561,7 @@ struct ExerciseLibraryTests {
         var program = CoachProgram(name: "Strong Start")
         program.weeks[0].days[0].exercises = [ProgramExercise(exercise: SampleWorkouts.gobletSquat, sets: 3, target: 10)]
         let assigned = try #require(Program(program, coachName: "Coach", completed: []))
-        #expect(assigned.plan == program)
+        let isSamePlan = assigned.plan == program
+        #expect(isSamePlan)
     }
 }

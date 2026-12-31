@@ -75,16 +75,15 @@ struct AdminStoreTests {
         let store = await loadedStore()
 
         #expect(store.openReports.count == 7)
-        #expect(store.highRiskCount == 3)
         #expect(store.pendingApplications.count == 6)
         #expect(store.oldestPendingDays == 2)
     }
 
-    @Test func reportsAreOrderedByRiskThenReportersThenNewest() async {
+    @Test func reportsAreOrderedByReportersThenNewest() async {
         let store = await loadedStore()
 
-        // High risk first (5, 4 and 3 reporters), then medium (3 and 2), then low (2 and 1).
-        #expect(store.openReports.map(\.id) == [2041, 2040, 2031, 2038, 2037, 2034, 2035])
+        // 5, 4, 3, 3, 2, 2 and 1 reporters; the newer report first when they are equal.
+        #expect(store.openReports.map(\.id) == [2041, 2040, 2038, 2031, 2037, 2034, 2035])
     }
 
     @Test func applicationsAreOrderedOldestFirst() async {
@@ -101,7 +100,7 @@ struct AdminStoreTests {
 
         #expect(store.report(id: 2041)?.status == .removed)
         #expect(!store.openReports.contains { $0.id == 2041 })
-        #expect(store.highRiskCount == 2)
+        #expect(store.openReports.count == 6)
     }
 
     @Test func removingContentRecordsTheReasonTheAuthorIsSent() async throws {
@@ -400,11 +399,6 @@ struct VerificationRulesTests {
         #expect(VerificationRules.canReject(note: "Please upload a clearer photo"))
         #expect(!VerificationRules.canReject(note: ""))
         #expect(!VerificationRules.canReject(note: " \n "))
-    }
-
-    @Test func riskLevelsAreOrdered() {
-        #expect(AIRiskLevel.low < .medium)
-        #expect(AIRiskLevel.medium < .high)
     }
 }
 

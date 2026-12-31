@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Screen 15.2 Review Report · Feature F15 · Owner: Tariq.
 ///
-/// Lets the admin review one reported post or message: the AI risk level and how many people reported
+/// Lets the admin review one reported post or message: how many people reported
 /// it, the content exactly as other members saw it, the reason and the author's history, and the
 /// actions in order of severity. Removing content needs a confirmation, because it affects another member.
 struct ReviewReportView: View {
@@ -83,11 +83,10 @@ struct ReviewReportView: View {
 
     // MARK: Sections
 
-    /// AI risk level, number of reporters and the type of content.
+    /// Number of reporters and the type of content.
     private func labels(for report: ModerationReport) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: Spacing.small) {
-                ReportPill(text: report.aiRisk.pillText, style: report.aiRisk.pillStyle)
                 ReportPill(text: report.reportersText)
                 ReportPill(text: Text(report.kindTitle))
             }
