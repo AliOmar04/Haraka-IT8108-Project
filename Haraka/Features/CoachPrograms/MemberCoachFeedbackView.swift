@@ -5,6 +5,7 @@ import SwiftUI
 /// and read the feedback the coach sent back. Reached from the Train tab.
 struct MemberCoachFeedbackView: View {
     @Environment(CoachStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var memberID: Client.ID { store.memberClientID }
 
@@ -124,10 +125,20 @@ struct MemberCoachFeedbackView: View {
             .foregroundStyle(.textPrimary)
         if received.isEmpty {
             HarakaCard {
-                Text("No feedback yet. Your coach reviews your workouts and replies here.")
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if sizeClass == .regular {
+                    // One small line looks lost on an iPad.
+                    ContentUnavailableView {
+                        Label("No feedback yet", symbol: .messages)
+                    } description: {
+                        Text("Your coach reviews your workouts and replies here.")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 520)
+                } else {
+                    Text("No feedback yet. Your coach reviews your workouts and replies here.")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .accessibilityIdentifier("memberFeedback.empty")
         } else {

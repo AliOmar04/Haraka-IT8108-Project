@@ -9,6 +9,7 @@ struct HabitsView: View {
     @Environment(HabitStore.self) private var store
     @Environment(WellnessStore.self) private var wellness
     @Environment(ChatStore.self) private var chat
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// What Undo reverses: the last wellness entry, or a count.
     private enum LoggedAction: Equatable {
@@ -100,22 +101,32 @@ struct HabitsView: View {
                 Button("Try Again") { Task { await store.load() } }
             }
         } else {
-            AdaptiveColumns {
-                pills
-                WeekStrip(
-                    days: HabitMath.week(of: store.now), today: store.now,
-                    selection: $selectedDay, progress: store.progress
-                )
-                habitList
-                notDueList
-                pausedList
-            } trailing: {
-                moodCard
-                buddyCard
-                Text("Your streak grows on every day you complete at least one habit. Days off and paused goals don't break it.")
-                    .font(.haraka.caption)
-                    .foregroundStyle(.textSecondary)
-                    .accessibilityIdentifier("habits.streakRule")
+            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                AdaptiveColumns {
+                    pills
+                    WeekStrip(
+                        days: HabitMath.week(of: store.now), today: store.now,
+                        selection: $selectedDay, progress: store.progress
+                    )
+                    habitList
+                    notDueList
+                    pausedList
+                } trailing: {
+                    moodCard
+                    buddyCard
+                    Text("Your streak grows on every day you complete at least one habit. Days off and paused goals don't break it.")
+                        .font(.haraka.caption)
+                        .foregroundStyle(.textSecondary)
+                        .accessibilityIdentifier("habits.streakRule")
+                }
+                // iPad: the mood and weight charts from the history screen, where there is room.
+                if sizeClass == .regular {
+                    AdaptiveColumns {
+                        MoodHistoryCard()
+                    } trailing: {
+                        WeightHistoryCard()
+                    }
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import SwiftUI
 /// Advisor Clients (Screen 8.1): the members who chose this advisor, from Nutrition → Choose an Advisor.
 struct AdvisorClientsRootView: View {
     @Environment(AdvisorHubStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var query = ""
     @State private var filter: Filter = .all
@@ -59,6 +60,9 @@ struct AdvisorClientsRootView: View {
                             } else if client.isNew() {
                                 Text("New client").font(.haraka.caption).foregroundStyle(.textSecondary)
                             }
+                            if sizeClass == .regular, client.sharesMeals {
+                                ClientWeekPreview(client: client)
+                            }
                         }
                     }
                 }
@@ -72,6 +76,58 @@ struct AdvisorClientsRootView: View {
         // Each time the tab opens, because a member can choose this advisor at any moment.
         .task { await store.load() }
         .refreshable { await store.load() }
+    }
+}
+
+/// Calories of the last seven days against the client's own target.
+private struct CaloriesWeekChart: View {
+    let diary: ClientDiary
+
+    var body: some View {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let dates = (0..<7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+
+        Chart {
+            ForEach(dates, id: \.self) { date in
+                BarMark(x: .value("Date", date, unit: .day),
+                        y: .value("Calories", diary.calories(on: date)))
+                    .foregroundStyle(Color.igniteStrong)
+            }
+            RuleMark(y: .value("Daily target", diary.targets.calories))
+                .lineStyle(StrokeStyle(dash: [5, 4]))
+                .foregroundStyle(Color.textSecondary)
+        }
+        .chartXAxis {
+            // Seven full dates don't fit on an iPhone, so show the weekday only.
+            AxisMarks(values: .stride(by: .day)) {
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
+            }
+        }
+    }
+}
+
+/// iPad: the client's week in the list, so the advisor sees how each client is doing before opening
+/// one. Nothing is shown for a client who logged no meals, or if the meals can't be loaded.
+private struct ClientWeekPreview: View {
+    let client: AdvisorClient
+    @Environment(AdvisorHubStore.self) private var store
+    @State private var diary: ClientDiary?
+
+    var body: some View {
+        // Not a Group: an empty one never appears, so its task wouldn't run.
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            if let diary, !diary.entries.isEmpty {
+                Text("Calories this week")
+                    .font(.haraka.subheadline).foregroundStyle(.textSecondary)
+                    .padding(.top, Spacing.small)
+                CaloriesWeekChart(diary: diary)
+                    .chartHeight(Size.advisorChartHeight)
+            }
+        }
+        .allowsHitTesting(false)
+        .task(id: client.id) { diary = try? await store.diary(for: client) }
     }
 }
 
@@ -141,28 +197,8 @@ private struct AdvisorClientReviewView: View {
     /// The last seven days: calories against the client's own target, and the latest foods.
     @ViewBuilder
     private func week(_ diary: ClientDiary) -> some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let dates = (0..<7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
-
         Section("Calories this week") {
-            Chart {
-                ForEach(dates, id: \.self) { date in
-                    BarMark(x: .value("Date", date, unit: .day),
-                            y: .value("Calories", diary.calories(on: date)))
-                        .foregroundStyle(Color.igniteStrong)
-                }
-                RuleMark(y: .value("Daily target", diary.targets.calories))
-                    .lineStyle(StrokeStyle(dash: [5, 4]))
-                    .foregroundStyle(Color.textSecondary)
-            }
-            .chartXAxis {
-                // Seven full dates don't fit on an iPhone, so show the weekday only.
-                AxisMarks(values: .stride(by: .day)) {
-                    AxisGridLine()
-                    AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
-                }
-            }
+            CaloriesWeekChart(diary: diary)
             .chartHeight(Size.advisorChartHeight)
             Text("Daily target · \(diary.targets.calories, format: .number) kcal")
                 .font(.haraka.caption)
