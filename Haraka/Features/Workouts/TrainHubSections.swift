@@ -466,7 +466,7 @@ struct HistorySection: View {
     }
 }
 
-private struct HistoryRow: View {
+struct HistoryRow: View {
     let workout: CompletedWorkout
 
     var body: some View {

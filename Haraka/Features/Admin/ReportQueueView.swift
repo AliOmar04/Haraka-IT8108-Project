@@ -87,7 +87,7 @@ struct ReportQueueView: View {
 }
 
 /// One report in the queue: risk and type, the start of the content, and who wrote it.
-private struct ReportRow: View {
+struct ReportRow: View {
     let report: ModerationReport
 
     var body: some View {

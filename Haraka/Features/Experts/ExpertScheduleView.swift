@@ -39,8 +39,12 @@ struct ExpertScheduleView: View {
                             .foregroundStyle(.textSecondary)
                             .accessibilityIdentifier("schedule.pending")
                     }
-                    requestsCard
-                    sessionsCard
+                    // iPad: side by side, so a short row isn't stretched over the full width.
+                    AdaptiveColumns {
+                        requestsCard
+                    } trailing: {
+                        sessionsCard
+                    }
                     ExpertAvailabilityCard(expertID: expertID)
                 }
             }

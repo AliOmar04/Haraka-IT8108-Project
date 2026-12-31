@@ -56,6 +56,7 @@ struct AdminOverviewRootView: View {
                     gymHoursCard
                 }
             }
+            if sizeClass == .regular { topReports }
         }
     }
 
@@ -161,6 +162,26 @@ struct AdminOverviewRootView: View {
             Image(symbol: .done)
                 .foregroundStyle(.success)
                 .accessibilityLabel("All done")
+        }
+    }
+
+    /// iPad: the first open reports, riskiest first, as in the Reports tab.
+    @ViewBuilder
+    private var topReports: some View {
+        let reports = store.openReports.prefix(4)
+        if !reports.isEmpty {
+            Text("Reports to review")
+                .font(.haraka.title)
+                .foregroundStyle(.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(reports) { report in
+                    NavigationLink(value: AdminRoute.report(report.id)) { ReportRow(report: report) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("admin.report.\(report.id)")
+                }
+            }
         }
     }
 

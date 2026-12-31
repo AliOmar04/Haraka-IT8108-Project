@@ -118,6 +118,18 @@ final class WellnessStore {
         }
     }
 
+    /// One pillar's score of each day in the range, counted the same way as the Wellness Score.
+    func trend(
+        of pillar: Pillar, _ range: ScoreRange, including workouts: [CompletedWorkout], meals: [NutritionEntry]
+    ) -> [ScorePoint] {
+        days.suffix(range.dayCount).map { day in
+            let isToday = calendar.isDate(day.date, inSameDayAs: now)
+            let active = isToday ? WellnessMath.including(workouts, in: day, calendar: calendar) : day
+            let counted = WellnessMath.including(meals: meals, in: active, calendar: calendar)
+            return ScorePoint(date: day.date, score: scores(for: counted)[pillar])
+        }
+    }
+
     // MARK: Quick Log
 
     /// Adds an entry to today and saves it. The entry can be undone until the next one.
