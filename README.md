@@ -79,7 +79,7 @@ The app uses MVVM with SwiftUI and `@Observable`:
 | Mohammed Jaffar | 3 ★, 4 | 11 / 11 | 100% | Liquid Glass tab bar, dark mode, iPad support and layouts, Firebase setup |
 | Ali Salem | 5, 6 | 6 / 6 | 100% | Created the GitHub repository |
 | Khalid Albuainain | 7, 8 ★ | 8 / 8 | 100% | Chat symbols in `AppSymbol`, and `hidesFloatingTabBar()` so a screen with its own bottom bar (a chat) can hide the tab bar |
-| Tariq Ahmed | 9, 10, and the two additional features | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
+| Tariq Ahmed Guthyan | 9, 10, and the two additional features | 9 / 9 | 100% | The app's whole foundation: Xcode project, design system, navigation for all four roles, tests (see his section) |
 | **Team** | 10 features | **44 / 44** | **100%** | |
 
 ★ = advanced feature.
@@ -181,7 +181,7 @@ F10 and F11 share the Community tab, with the sections Feed, Challenges and Grou
 
 **Left:** photos, voice messages and locations in chat, push notifications for new messages (Firebase Cloud Messaging). Chats with a real coach, advisor or client reach them; the sample ones (sample-data runs only) have no account, so nobody answers. F11's posts, likes, comments, groups, events and reports are saved in Firestore (the feed and groups are shared by every phone), post photos are in Cloudinary, and "Friends" posts are only shown to the author's friends, and a new post is for Everyone unless the member changes it. F10's challenges are saved in Firestore and shared by the people in them (see Firebase below), and its challenge chat button and the group chat tab open that challenge's or group's chat (F12). The Workout Summary's "Share to Community feed" choice becomes a feed post.
 
-### Tariq Ahmed: features 9 and 10 (9 / 9)
+### Tariq Ahmed Guthyan: features 9 and 10 (9 / 9)
 
 | Feature | Screens | Status |
 |---|---|---|
@@ -375,14 +375,14 @@ The Design Document allows the design to evolve as long as every change is docum
 | Verified badge (14.1, 14.2) | Shield shown for experts an Admin has verified | Same: an Admin approves the account in Expert Verification (15.3), and unverified experts are not listed. Sample experts carry a verified flag | Members only see experts someone has checked |
 | Expert pricing (14.1, 14.3) | Price shown per expert | Price is per 60-minute session, in Bahraini dinars (BD) | The app's currency for Bahrain; one fixed session length keeps booking simple |
 | Time slots (14.3) | Time slot grid with unavailable slots dashed | Hourly slots from 08:00 to 20:00 over the next seven days. Past hours, the expert's busy hours and booked hours are dashed and disabled | Matches the prototype; members can't book a time that is already taken |
-| Booking saved in the app (14.3) | Booking added to the calendar and the coach's schedule | The booking is on the member's upcoming sessions and in the expert's Schedule tab, with a reminder before it. It isn't added to the iPhone's Calendar | Calendar is not in the final feature list |
+| Booking saved in the app (14.3) | Booking added to the calendar and the coach's schedule | The booking is on the member's upcoming sessions and in the expert's Schedule tab. The member is reminded one hour before a confirmed session. It isn't added to the iPhone's Calendar | Calendar is not in the final feature list |
 | Message button (14.2) | Message opens a chat with the expert | Opens the two-person chat with the expert (12.2), the same one New Chat starts | The expert sees it in Messages and can reply |
 | New Chat (12.1) | A pencil that starts a direct or group conversation | A pencil in the navigation bar. One person starts a direct chat, two or more make a group (with a name, and you are its admin). It never lists everyone: before anything is typed it shows the people you already chat with, and a search (two letters or more) finds anyone else by the start of their name, 20 at a time. People you pick stay chosen while you search again | The standard iOS place for it. Real accounts are the only people who can answer |
 | Search and filters (12.1) | A search field with a microphone, and four chips | The system search field and the same four chips. Search looks at the chat name and its latest message | Searching every old message would need a search service. Voice input isn't part of the app yet |
 | Chat header (12.2) | Group icon, name, "6 members · 3 online" and a video-call button | The same, without the video-call button. "Online" means seen in the chat in the last 45 seconds | Online needs no extra service. A button that does nothing is worse than none, and video calls are not in the final feature list |
 | Pinned banner (12.2) | A pinned announcement | Same. A group admin pins a message from its long-press menu and unpins from the banner. The member who first opens a group or challenge chat is its admin (until groups know their hosts by account id, which needs Feature 1 ids in Feature 11) | The long-press menu is where iOS puts message actions |
 | Message bubbles (12.2) | Own messages in solid blue with white text | Own messages on Indigo Tint with dark text and an indigo border | White text on a Strong colour fails the contrast check in dark mode (see the colour notes) |
-| Shared walk (12.2) | A shared walk card with distance and route | A shared workout card (name, minutes, calories, personal record) from the member's saved workouts | The app records workouts, not walks with a route and a distance |
+| Shared walk (12.2) | A shared walk card with distance and route | A shared workout card (name, minutes, calories, personal record) from the member's saved workouts | A saved walk has its distance, but not its route |
 | Attachments (12.2) | `+` attaches a photo, workout, poll or location, and a microphone sits in the field | `+` offers Poll and Share a workout. No photo, location or voice | Photos can use the Cloudinary service later, location sharing needs Core Location in chat, and voice needs recording |
 | Typing indicator and Seen (12.2) | Typing dots | Dots with "Ali is typing…", and "Seen" under the member's latest message once someone else has opened the chat | The words help VoiceOver users, and Seen is the read status the Design Document describes |
 | Remove and report (12.2) | Group admins remove messages, members report them | Same, from the long-press menu, with a confirmation first. A removed message stays as "Message removed". A report is saved in `reports` for Admin Moderation | Confirmation before a destructive action is a Design Document rule |
