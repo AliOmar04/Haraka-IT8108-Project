@@ -17,11 +17,16 @@ struct ProgramsRootView: View {
 /// The program library, shown as the Programs tab and when "My programs" is tapped on the
 /// dashboard. Doesn't register destinations itself, so it works inside either tab.
 struct ProgramLibraryView: View {
+    @Environment(\.expertVerification) private var verification
     @Environment(CoachStore.self) private var store
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                // Only a verified coach creates and assigns programs (Feature 15).
+                if !verification.isVerified {
+                    VerificationRequiredNote(action: "create and assign programs")
+                }
                 if !store.hasLoaded {
                     ProgressView()
                         .frame(maxWidth: .infinity)
@@ -56,6 +61,7 @@ struct ProgramLibraryView: View {
                 NavigationLink(value: CoachRoute.newProgram) {
                     Label("New Program", symbol: .add)
                 }
+                .disabled(!verification.isVerified)
                 .accessibilityIdentifier("programs.new")
             }
         }

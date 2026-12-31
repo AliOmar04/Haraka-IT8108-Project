@@ -132,6 +132,7 @@ private struct ClientWeekPreview: View {
 }
 
 private struct AdvisorClientReviewView: View {
+    @Environment(\.expertVerification) private var verification
     let client: AdvisorClient
     @Environment(AdvisorHubStore.self) private var store
 
@@ -178,6 +179,7 @@ private struct AdvisorClientReviewView: View {
                 NavigationLink("Create Meal Plan") {
                     AdvisorMealPlanBuilder(client: client)
                 }
+                .disabled(!verification.isVerified)
             }
         }
         .tint(.primaryAction)

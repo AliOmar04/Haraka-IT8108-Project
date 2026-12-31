@@ -70,9 +70,17 @@ service cloud.firestore {
         && (request.resource.data.role == 'member' && !('verification' in request.resource.data)
           || request.resource.data.role in ['coach', 'advisor'] && request.resource.data.verification == 'pending');
       allow update: if isAdmin()
-        || (isOwner(uid) && !changedFields().hasAny(['role', 'verification', 'sanction', 'warnings']));
+        || (isOwner(uid) && !changedFields().hasAny(['role', 'verification', 'verificationNote', 'verificationDecidedAt', 'sanction', 'warnings']));
       // Not while banned: deleting the document and making it again would remove the ban.
       allow delete: if isAdmin() || (isOwner(uid) && !isSanctioned());
+    }
+
+    // Feature 15. The ID and certificates of a coach or advisor: only they and the admins see them.
+    // They can't be changed once an admin has approved them.
+    match /verificationDocuments/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid) && isExpertAccount() && !isVerifiedExpert();
+      allow delete: if isOwner(uid) || isAdmin();
     }
 
     // What belongs to one member.
@@ -111,11 +119,12 @@ service cloud.firestore {
     match /mealPlans/{planID} {
       allow read: if signedIn()
         && (resource.data.advisorID == request.auth.uid || resource.data.clientID == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.advisorID == request.auth.uid
+      allow create: if isVerifiedExpert() && request.resource.data.advisorID == request.auth.uid
         && (!('clientID' in request.resource.data) || advises(request.resource.data.clientID));
       allow update: if signedIn() && resource.data.advisorID == request.auth.uid
         && request.resource.data.advisorID == request.auth.uid
-        && (!('clientID' in request.resource.data) || advises(request.resource.data.clientID));
+        // Taking a plan off a client is always allowed.
+        && (!('clientID' in request.resource.data) || isVerifiedExpert() && advises(request.resource.data.clientID));
       allow delete: if signedIn() && resource.data.advisorID == request.auth.uid;
     }
 
@@ -241,6 +250,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['coach', 'advisor'];
     }
 
+    // Feature 15. An admin approved them. Accounts made before verification existed count as approved,
+    // as in the app (`ExpertVerification`).
+    function isVerifiedExpert() {
+      return isExpertAccount()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('verification', 'approved') == 'approved';
+    }
+
     // Feature 14. A booking is seen by the member who made it and by the coach or advisor it is with
     // (an expert's id is their account id). Only the member creates one, as themselves; the expert
     // answers it (status) and either side cancels it.
@@ -254,11 +270,11 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
     }
 
-    // Feature 13. A coach's programs. Only coach accounts write them; a member reads the ones assigned to them.
+    // Feature 13. A coach's programs. Only verified coaches write them; a member reads the ones assigned to them.
     match /coachPrograms/{programID} {
       allow read: if isExpertAccount()
         || (signedIn() && request.auth.uid in resource.data.assignedClientIDs);
-      allow write: if isExpertAccount();
+      allow write: if isVerifiedExpert();
     }
 
     // Feature 13. A workout a member shared with their coach by sending a form video. The member
