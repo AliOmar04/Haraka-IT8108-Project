@@ -74,16 +74,14 @@ final class FirestoreCommunityService: CommunityService {
 
     func posts() async throws -> [CommunityPost] {
         try await withDeadline(timeout) { [self] in
-            var all = try await fetchPosts()
-            if SampleCommunity.needsSamplePosts(existing: all, now: now()) {
-                // The rules refuse this for a banned member, who can still read the other posts.
-                try? await seedSamplePosts()
-                all = try await fetchPosts()
-            }
+            let all = try await fetchPosts()
             let liked = try await ids(in: memberCollection("likedPosts"))
             let friends = try await loadFriendIDs()
             let member = memberID
             return all
+                // Earlier versions of the app saved sample posts in the database, and a phone that
+                // still has one can add them again. They are never shown.
+                .filter { !SampleCommunity.samplePostIDs.contains($0.id) }
                 .filter { SampleCommunity.isVisible($0, to: member, friendIDs: friends) }
                 .map { post in
                     var post = post
@@ -95,17 +93,7 @@ final class FirestoreCommunityService: CommunityService {
 
     func groups() async throws -> [CommunityGroup] {
         try await withDeadline(timeout) { [self] in
-            var all = try await fetchGroups()
-            let missing = SampleCommunity.missingSampleGroups(in: all)
-            if !missing.isEmpty {
-                try await seedSampleGroups(missing)
-                all = try await fetchGroups()
-            }
-            let stale = SampleCommunity.groupsNeedingNewEvents(in: all, now: now())
-            if !stale.isEmpty {
-                try await renewEvents(of: stale)
-                all = try await fetchGroups()
-            }
+            let all = try await fetchGroups()
             let joined = try await ids(in: memberCollection("joinedGroups"))
             let going = try await ids(in: memberCollection("goingEvents"))
             return all.map { memberView(of: $0, joined: joined.contains($0.id), going: going) }
@@ -529,44 +517,5 @@ final class FirestoreCommunityService: CommunityService {
             }
             return try Self.value(result, as: CommunityGroup.self)
         }
-    }
-
-    // MARK: Sample data
-
-    /// Adds the sample posts, dated from now. One that is already there only gets the new date, so
-    /// the likes and comments of real members stay.
-    private func seedSamplePosts() async throws {
-        let batch = database.batch()
-        for post in SampleCommunity.posts(around: now()) {
-            let reference = postsCollection.document(post.id)
-            if try await reference.getDocument().exists {
-                batch.updateData(["createdAt": Timestamp(date: post.createdAt)], forDocument: reference)
-            } else {
-                batch.setData(try Firestore.Encoder().encode(post), forDocument: reference)
-                batch.deleteDocument(memberCollection("likedPosts").document(post.id))
-            }
-        }
-        try await batch.commit()
-    }
-
-    /// Adds sample groups that are missing. A group that exists is left alone, so members who
-    /// joined are never reset.
-    private func seedSampleGroups(_ ids: [CommunityGroup.ID]) async throws {
-        let batch = database.batch()
-        for group in SampleCommunity.storedGroups(around: now(), calendar: calendar) where ids.contains(group.id) {
-            batch.setData(try Firestore.Encoder().encode(group), forDocument: groupsCollection.document(group.id))
-        }
-        try await batch.commit()
-    }
-
-    /// Gives sample groups that have no event left a fresh set, keeping their members.
-    private func renewEvents(of groupIDs: [CommunityGroup.ID]) async throws {
-        let fresh = SampleCommunity.storedGroups(around: now(), calendar: calendar)
-        let batch = database.batch()
-        for group in fresh where groupIDs.contains(group.id) {
-            let fields = try Firestore.Encoder().encode(group)
-            batch.updateData(["events": fields["events"] ?? []], forDocument: groupsCollection.document(group.id))
-        }
-        try await batch.commit()
     }
 }
