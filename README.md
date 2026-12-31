@@ -35,7 +35,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 ## Run the project
 
-**You need:** a Mac with Xcode 27 or later, and an iOS 26 or later simulator (iPhone or iPad).
+**You need:** an Apple silicon Mac (M1 or later) with Xcode 27 or later, and an iOS 26 or later simulator (iPhone or iPad).
 
 1. Clone the repository and open `Haraka.xcodeproj`.
 2. Wait until Xcode has downloaded the Firebase package. The first build takes a few minutes.
@@ -93,7 +93,7 @@ The app uses MVVM with SwiftUI and `@Observable`:
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
 | Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)) | Mohammed | ✅ Done, used by post photos (F11) |
-| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | ✅ Published on 30 Dec 2026, with the rules for bookings, coach programs, notifications, AI plan approval, friends and shared challenges |
+| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | ✅ Published on 31 Dec 2026, with the rules for bookings, coach programs, notifications, AI plan approval, friends and shared challenges |
 | Branded launch screen (required by the brief): logo and name on the app background, in light and dark (`Resources/LaunchScreen.storyboard`) | Mohammed | ✅ Done |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | ✅ Done |
