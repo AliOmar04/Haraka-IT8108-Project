@@ -25,7 +25,8 @@ struct BookSessionSheet: View {
     init(expert: Expert, firstDay: Date, rescheduling: Booking? = nil) {
         self.expert = expert
         self.rescheduling = rescheduling
-        _mode = State(initialValue: rescheduling?.mode ?? expert.modes.sorted { $0.rawValue < $1.rawValue }.first ?? .online)
+        // Every session is in person.
+        _mode = State(initialValue: .inPerson)
         _day = State(initialValue: firstDay)
     }
 
@@ -62,9 +63,6 @@ struct BookSessionSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                    if expert.modes.count > 1 && rescheduling == nil {
-                        sessionTypePicker
-                    }
                     dateStrip
                     timeGrid
                     if rescheduling == nil {
@@ -127,16 +125,6 @@ struct BookSessionSheet: View {
     }
 
     // MARK: Sections
-
-    private var sessionTypePicker: some View {
-        Picker("Session type", selection: $mode) {
-            ForEach(expert.modes.sorted { $0.rawValue < $1.rawValue }, id: \.self) { mode in
-                Text(mode == .online ? "Online video" : "In person").tag(mode)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("book.mode")
-    }
 
     /// Seven days starting today.
     private var dateStrip: some View {
@@ -246,7 +234,7 @@ struct BookSessionSheet: View {
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                 if let start {
-                    Text(verbatim: "\(mode == .online ? "Online video" : "In person") · 60 min")
+                    Text("In person · 60 min")
                     Text(verbatim: start.formatted(date: .complete, time: .shortened))
                 } else {
                     Text("Choose a time to see the summary.")

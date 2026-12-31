@@ -24,7 +24,7 @@ struct ExpertDetailsView: View {
 
     /// The numbers are readable and there is at least one kind of session to book.
     private var isValid: Bool {
-        Self.number(price, in: 0...200) != nil && Self.number(years, in: 0...60) != nil && !expert.modes.isEmpty
+        Self.number(price, in: 0...200) != nil && Self.number(years, in: 0...60) != nil 
     }
 
     var body: some View {
@@ -64,12 +64,10 @@ struct ExpertDetailsView: View {
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("expertDetails.price")
                     }
-                    modeToggle("Online video", .online)
-                    modeToggle("In person", .inPerson)
                 } header: {
                     Text("Sessions")
                 } footer: {
-                    Text("A price of 0 shows as Free. Choose at least one kind of session.")
+                    Text("A price of 0 shows as Free. Sessions are in person.")
                 }
             }
             .navigationTitle("Expert Profile")
@@ -92,15 +90,6 @@ struct ExpertDetailsView: View {
         }
     }
 
-    private func modeToggle(_ title: LocalizedStringKey, _ mode: CoachSession.Mode) -> some View {
-        Toggle(title, isOn: Binding(
-            get: { expert.modes.contains(mode) },
-            set: { isOn in
-                if isOn { expert.modes.insert(mode) } else { expert.modes.remove(mode) }
-            }
-        ))
-    }
-
     private func save() {
         guard !isSaving, let price = Self.number(price, in: 0...200), let years = Self.number(years, in: 0...60) else { return }
         // Only the details: hours the expert changed on the Schedule stay as they are in the store.
@@ -108,7 +97,7 @@ struct ExpertDetailsView: View {
         edited.bio = expert.bio.trimmingCharacters(in: .whitespacesAndNewlines)
         edited.specialties = Self.list(specialties)
         edited.languages = expert.languages
-        edited.modes = expert.modes
+        edited.modes = [.inPerson]
         edited.isFemale = expert.isFemale
         edited.pricePerSession = price
         edited.yearsExperience = years

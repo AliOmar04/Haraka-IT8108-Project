@@ -197,9 +197,9 @@ struct ClientWorkout: Identifiable, Hashable, Sendable, Codable {
     var plannedSets: Int
     /// Heart rate across the session (from Apple Watch in the full app).
     var heartRate: [HeartRateSample]
-    /// Exercise the client recorded a form-check video for, if any.
+    /// A form-check video from an older version of the app. Videos are no longer sent; these stay
+    /// so workouts saved with one still load.
     var formVideoExercise: String?
-    /// Where the client's form-check video is stored online (Cloudinary), once it is uploaded.
     var formVideoURL: URL?
     var feedback: CoachFeedback?
 
@@ -253,10 +253,8 @@ struct AttentionItem: Identifiable, Hashable, Sendable {
 
     var client: Client
     var kind: Kind
-    /// For reviews: the exercise with a form-check video, or the workout name.
+    /// For reviews: the workout name.
     var detail: String
-    /// For reviews: the client uploaded a form-check video (`detail` is then the exercise).
-    var hasFormVideo = false
 
     var id: String {
         switch kind {
