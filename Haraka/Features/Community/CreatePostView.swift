@@ -153,6 +153,8 @@ struct CreatePostView: View {
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFill()
+                                // The cropped part would still catch taps meant for the rows above.
+                                .allowsHitTesting(false)
                         }
                         .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
                         .overlay(alignment: .topTrailing) {

@@ -402,6 +402,8 @@ struct PostPhotos: View {
     private func photo(_ photo: PostPhoto, ratio: CGFloat) -> some View {
         // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
         // wide photo can't change the size of the card, and the card doesn't jump when it loads.
+        // Cropping only hides the rest of the picture, which would still catch taps meant for the
+        // controls above the card, so the pictures don't take taps.
         Color.clear
             .aspectRatio(ratio, contentMode: .fit)
             .frame(maxWidth: .infinity)
@@ -412,6 +414,7 @@ struct PostPhotos: View {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
+                            .allowsHitTesting(false)
                             .accessibilityLabel("Photo from \(author)")
                     }
                 case .online(let url):
@@ -438,6 +441,7 @@ private struct OnlinePhoto: View {
                 image
                     .resizable()
                     .scaledToFill()
+                    .allowsHitTesting(false)
                     .accessibilityLabel("Photo from \(author)")
             case .failure:
                 placeholder {
