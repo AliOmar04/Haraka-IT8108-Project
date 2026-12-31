@@ -202,7 +202,7 @@ private struct AIIntroCard: View {
 
     private var engineText: LocalizedStringKey {
         switch engine {
-        case .cloud: "Your wellness coach · Powered by Gemini"
+        case .cloud: "Your wellness coach"
         case .onDevice: "Your wellness coach · Runs on your iPhone"
         case .offline, .guarded, .safety: "Your wellness coach · Works offline"
         }
