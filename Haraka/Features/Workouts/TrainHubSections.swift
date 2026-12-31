@@ -89,7 +89,7 @@ struct ForYouSection: View {
                 symbol: .verify,
                 tint: .success,
                 title: "Work with a coach or advisor",
-                subtitle: "Verified experts · online or in person"
+                subtitle: "Verified experts · in person"
             )
         }
         .buttonStyle(.plain)
@@ -97,10 +97,10 @@ struct ForYouSection: View {
 
         NavigationLink(value: TrainDestination.coachFeedback) {
             LinkCard(
-                symbol: .video,
+                symbol: .messages,
                 tint: .igniteStrong,
                 title: "Coach feedback",
-                subtitle: "Send a form video · read your coach's replies"
+                subtitle: "Send a workout · read your coach's replies"
             )
         }
         .buttonStyle(.plain)

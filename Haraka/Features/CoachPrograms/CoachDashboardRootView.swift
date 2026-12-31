@@ -10,7 +10,6 @@ struct CoachDashboardRootView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @State private var isShowingJoinNote = false
 
     /// The dashboard shows the most urgent tasks; "See all" shows the rest.
     private let attentionLimit = 3
@@ -24,22 +23,17 @@ struct CoachDashboardRootView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .clearsFloatingTabBar()
-        // Pull down for clients' new form videos and bookings.
+        // Pull down for clients' newly sent workouts and bookings.
         .refreshable { await store.load() }
         .background(.appBackground)
         .navigationTitle("Clients")
         .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.large)
         .task {
-            // Every time, so a plan or video that arrived since the last visit is here.
+            // Every time, so a plan or workout that arrived since the last visit is here.
             await store.load()
         }
         .coachDestinations()
-        .alert("Video sessions are coming soon", isPresented: $isShowingJoinNote) {
-            Button("OK") {}
-        } message: {
-            Text("Join will open the video call once video sessions are added to Haraka.")
-        }
     }
 
     /// "Fitness Coach · Coach Sara M." confirms the user is in the Coach workspace.
@@ -74,9 +68,7 @@ struct CoachDashboardRootView: View {
                 attention
             } trailing: {
                 if let session = store.nextSession {
-                    NextSessionCard(session: session, clientName: store.client(id: session.clientID)?.name ?? "") {
-                        isShowingJoinNote = true
-                    }
+                    NextSessionCard(session: session, clientName: store.client(id: session.clientID)?.name ?? "")
                 } else {
                     HarakaCard {
                         Text("No more sessions today")

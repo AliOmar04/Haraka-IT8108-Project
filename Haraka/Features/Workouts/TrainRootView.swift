@@ -107,7 +107,7 @@ enum TrainDestination: Hashable {
     case groupActivities
     /// Screen 14.1 Find an Expert (Feature 14).
     case findExpert
-    /// Screen 13.4 Coach Feedback: form videos and the coach's replies (Feature 13).
+    /// Screen 13.4 Coach Feedback: send a workout and read the coach's replies (Feature 13).
     case coachFeedback
     /// Screen 14.2 Expert Profile (Feature 14). An activity's verified host is known only by name.
     case expertProfile(name: String, id: Expert.ID? = nil)

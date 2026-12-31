@@ -65,7 +65,7 @@ final class FirebaseGemini {
             [ModelContent(role: "user", parts: parts)],
             system: system,
             configuration: GenerationConfig(
-                temperature: 0.2, maxOutputTokens: 1_500, responseMIMEType: "application/json", responseSchema: Self.mealSchema
+                maxOutputTokens: 1_500, responseMIMEType: "application/json", responseSchema: Self.mealSchema
             ),
             timeout: Self.photoTimeout
         )
@@ -79,14 +79,14 @@ final class FirebaseGemini {
 
     /// Throws if Gemini blocked the question or the answer.
     private func send(
-        _ contents: [ModelContent], system: String, configuration: GenerationConfig, timeout: TimeInterval = FirebaseGemini.timeout
+        _ contents: [ModelContent], system: String, configuration: GenerationConfig, timeout: TimeInterval? = nil
     ) async throws -> String {
         let model = ai.generativeModel(
             modelName: Self.modelName,
             generationConfig: configuration,
             safetySettings: Self.safetySettings,
             systemInstruction: ModelContent(role: "system", parts: system),
-            requestOptions: RequestOptions(timeout: timeout)
+            requestOptions: RequestOptions(timeout: timeout ?? Self.timeout)
         )
 
         let answer: String?

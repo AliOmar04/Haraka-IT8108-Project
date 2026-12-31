@@ -108,6 +108,14 @@ struct CoachStoreTests {
         return store
     }
 
+    /// The first finished workout in "Needs attention" (Fatima's Lower Body B in the sample data).
+    private func firstWorkoutToReview(in store: CoachStore) -> ClientWorkout.ID? {
+        for item in store.attentionItems {
+            if case .reviewWorkout(let workoutID) = item.kind { return workoutID }
+        }
+        return nil
+    }
+
     @Test func loadsTheSampleData() async {
         let store = await loadedStore()
 
@@ -129,12 +137,12 @@ struct CoachStoreTests {
         #expect(store.enrolledClientCount == 8)
     }
 
-    @Test func nextSessionIsNoorasUpcomingOnlineSession() async throws {
+    @Test func nextSessionIsNoorasUpcomingSession() async throws {
         let store = await loadedStore()
         let next = try #require(store.nextSession)
 
         #expect(next.clientID == SampleCoaching.noora.id)
-        #expect(next.mode == .online)
+        #expect(next.mode == .inPerson)
         #expect(next.start > now)
         // At least 30 minutes away, on the half hour.
         #expect(next.start.timeIntervalSince(now) >= 30 * 60)
@@ -145,19 +153,17 @@ struct CoachStoreTests {
         let store = await loadedStore()
         let items = store.attentionItems
 
-        #expect(items.map(\.client.name) == ["Fatima K.", "Omar B.", "Hassan A.", "Yusuf M."])
-        #expect(items[0].detail == "Goblet squat")
-        #expect(items[0].hasFormVideo)
+        #expect(items.map(\.client.name) == ["Omar B.", "Hassan A.", "Fatima K.", "Yusuf M."])
+        #expect(items[0].kind == .missedWorkouts(3))
+        #expect(items[1].kind == .aiPlan)
+        #expect(items[2].detail == "Lower Body B")
         #expect(items[3].detail == "Full Body A")
-        #expect(!items[3].hasFormVideo)
-        #expect(items[1].kind == .missedWorkouts(3))
-        #expect(items[2].kind == .aiPlan)
     }
 
     @Test func sendingFeedbackReviewsTheWorkout() async throws {
         let store = await loadedStore()
-        guard case .reviewWorkout(let workoutID) = store.attentionItems[0].kind else {
-            Issue.record("Fatima's workout should be first")
+        guard let workoutID = firstWorkoutToReview(in: store) else {
+            Issue.record("Fatima's workout should wait for review")
             return
         }
 
@@ -173,7 +179,7 @@ struct CoachStoreTests {
 
     @Test func emptyFeedbackIsNotSent() async throws {
         let store = await loadedStore()
-        guard case .reviewWorkout(let workoutID) = store.attentionItems[0].kind else { return }
+        let workoutID = try #require(firstWorkoutToReview(in: store))
 
         try await store.sendFeedback(cues: [], message: " ", for: workoutID)
 
@@ -262,16 +268,6 @@ struct CoachStoreTests {
         #expect(received.first?.feedback.message == "Nice work")
     }
 
-    @Test func uploadedFormVideoIsSavedOnTheWorkout() async throws {
-        let store = await loadedStore()
-        let workout = try #require(store.workouts(forMember: CoachStore.demoMemberClientID).first)
-        let url = try #require(URL(string: "https://res.cloudinary.com/sample/video/upload/squat"))
-        try await store.attachFormVideo(url, exercise: "Romanian deadlift", to: workout.id)
-        let saved = try #require(store.clientWorkout(id: workout.id))
-        #expect(saved.formVideoURL == url)
-        #expect(saved.formVideoExercise == "Romanian deadlift")
-    }
-
     @Test func failedLoadIsReported() async {
         let store = CoachStore(service: FailingCoachService())
         await store.load()
@@ -293,6 +289,6 @@ private final class FailingCoachService: CoachService {
     func exerciseLibrary() async throws -> [Exercise] { throw LoadError() }
     func save(_ program: CoachProgram) async throws { throw LoadError() }
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws { throw LoadError() }
-    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws { throw LoadError() }
+    func share(_ workoutID: ClientWorkout.ID) async throws { throw LoadError() }
     func nudge(_ clientID: Client.ID) async throws { throw LoadError() }
 }

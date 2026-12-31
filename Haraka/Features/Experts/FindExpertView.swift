@@ -163,8 +163,6 @@ extension ExpertKind {
 extension ExpertFilter {
     var title: LocalizedStringKey {
         switch self {
-        case .online: "Online"
-        case .inPerson: "In person"
         case .female: "Female coach"
         case .arabic: "Arabic"
         case .beginner: "Beginner"
