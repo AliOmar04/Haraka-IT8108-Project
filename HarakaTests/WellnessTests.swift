@@ -299,7 +299,40 @@ struct QuickLogParserTests {
         #expect(minutes == 24, "About 12 minutes per kilometre")
     }
 
-    @Test(arguments: ["", "hello", "slept well", "500 glasses", "steps"])
+    @Test(arguments: [
+        ("I ran 2km", "Run · 2 km", 13),
+        ("ran 2 km", "Run · 2 km", 13),
+        ("I ran 2 km in 15 minutes", "Run · 2 km", 15),
+        ("morning run 5k", "Run · 5 km", 33),
+        ("jogged 1.5 km", "Run · 1.5 km", 10),
+        ("ran 800m", "Run · 0.8 km", 5),
+        ("went running for 20 minutes", "Run · 20 min", 20),
+        ("ran 30", "Run · 30 min", 30),
+    ])
+    func aRunIsLoggedAsARun(_ text: String, _ expectedName: String, _ expectedMinutes: Int) {
+        guard case .walk(let name, let minutes, let steps) = QuickLogParser.parse(text) else {
+            Issue.record("Expected a run")
+            return
+        }
+        #expect(name == expectedName)
+        #expect(minutes == expectedMinutes)
+        #expect(steps == expectedMinutes * QuickLogParser.stepsPerRunningMinute)
+    }
+
+    @Test(arguments: [("walked 2 km in 30 minutes", 30), ("walked 20m", 20), ("walked 2 miles", 39)])
+    func aWalkUsesItsTimeBeforeItsDistance(_ text: String, _ expectedMinutes: Int) {
+        guard case .walk(_, let minutes, _) = QuickLogParser.parse(text) else {
+            Issue.record("Expected a walk")
+            return
+        }
+        #expect(minutes == expectedMinutes)
+    }
+
+    @Test func aRunInASleepSentenceIsNotAddedToTheSleep() {
+        #expect(QuickLogParser.parse("slept 8 hours after a 2 km run") == .sleep(minutes: 480))
+    }
+
+    @Test(arguments: ["", "hello", "running late", "slept well", "500 glasses", "steps"])
     func ignoresWhatItCannotUnderstand(_ text: String) {
         // "slept well" has no number, "500 glasses" is not a realistic amount.
         #expect(QuickLogParser.parse(text) == nil)
