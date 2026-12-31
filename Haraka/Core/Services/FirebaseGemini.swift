@@ -79,7 +79,7 @@ final class FirebaseGemini {
 
     /// Throws if Gemini blocked the question or the answer.
     private func send(
-        _ contents: [ModelContent], system: String, configuration: GenerationConfig, timeout: TimeInterval = timeout
+        _ contents: [ModelContent], system: String, configuration: GenerationConfig, timeout: TimeInterval = FirebaseGemini.timeout
     ) async throws -> String {
         let model = ai.generativeModel(
             modelName: Self.modelName,
