@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// The photos of a post, shown whole: one photo, or a row to swipe through with a "1/3" counter.
+/// The photos of a post, each whole and in its own shape, like Threads and Discord show them: one
+/// photo as wide as the card allows, or several in a row to swipe through, all equally tall.
 /// Tapping a photo opens it full screen (`PhotoViewer`).
-///
-/// The frame takes the shape of the first photo, but is never taller than 3:4, so a long screenshot
-/// doesn't fill the feed. A photo of another shape is fitted inside, never cropped.
 ///
 /// The feed builds every card, so photos are only kept in memory while the card is near the screen.
 struct PostPhotos: View {
@@ -14,24 +12,27 @@ struct PostPhotos: View {
     /// The photo open full screen.
     private struct OpenPhoto: Identifiable { let id: Int }
 
-    /// Width divided by height of the first photo; 4:3 until it has loaded.
-    @State private var shape: CGFloat = 4 / 3
+    /// Width divided by height of each photo, once it has loaded. Kept when the photos are let go,
+    /// so the card doesn't change size.
+    @State private var shapes: [Int: CGFloat] = [:]
     @State private var isNearScreen = false
-    @State private var page: Int? = 0
     @State private var open: OpenPhoto?
     @Namespace private var transition
 
+    /// The narrowest space for one photo. A taller photo is as high as this, and less wide.
+    private static let tallestShape: CGFloat = 0.7
+    /// The shape of the row: low enough that a normal landscape photo fits and the next one shows.
+    private static let rowShape: CGFloat = 10 / 7
+
     var body: some View {
-        Color.border
-            .aspectRatio(max(shape, 3 / 4), contentMode: .fit)
+        Color.clear
+            .aspectRatio(photos.count == 1 ? max(shape(of: 0), Self.tallestShape) : Self.rowShape, contentMode: .fit)
             .frame(maxWidth: .infinity)
-            .overlay {
-                if isNearScreen { pages }
+            .overlay(alignment: .leading) {
+                if isNearScreen {
+                    if photos.count == 1 { tile(0) } else { row }
+                }
             }
-            .overlay(alignment: .topTrailing) {
-                if photos.count > 1 { counter }
-            }
-            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
             .onGeometryChange(for: Bool.self) { proxy in
                 // Within one screen above or below what is visible.
                 guard let screen = proxy.bounds(of: .scrollView(axis: .vertical)) else { return true }
@@ -43,50 +44,55 @@ struct PostPhotos: View {
             }
     }
 
-    private var pages: some View {
+    /// Reaches the edges of the card, so photos slide out under them instead of stopping short.
+    private var row: some View {
         ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(photos.indices, id: \.self) { index in
-                    PhotoImage(photo: photos[index]) { size in
-                        if index == 0 { shape = size.width / size.height }
-                    } picture: { image in
-                        Button {
-                            open = OpenPhoto(id: index)
-                        } label: {
-                            image
-                                .scaledToFit()
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
-                        .accessibilityHint("Opens the photo full screen")
-                        .accessibilityIdentifier("post.photo.\(index)")
-                    }
-                    .matchedTransitionSource(id: index, in: transition)
-                    .containerRelativeFrame([.horizontal, .vertical])
-                }
+            LazyHStack(spacing: Spacing.small) {
+                ForEach(photos.indices, id: \.self) { tile($0) }
             }
             .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $page)
+        .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
-        // One photo has nothing to swipe to.
-        .scrollDisabled(photos.count == 1)
+        .contentMargins(.horizontal, Spacing.cardPadding, for: .scrollContent)
+        .padding(.horizontal, -Spacing.cardPadding)
     }
 
-    private var counter: some View {
-        Text(verbatim: "\((page ?? 0) + 1)/\(photos.count)")
-            .font(.haraka.caption.weight(.semibold))
-            .monospacedDigit()
-            .foregroundStyle(.white)
-            .padding(.horizontal, Spacing.small)
-            .padding(.vertical, Spacing.xSmall)
-            .background(.black.opacity(0.6), in: .capsule)
-            .padding(Spacing.small)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    /// 3:4, the shape of most phone photos, until the photo has loaded.
+    private func shape(of index: Int) -> CGFloat { shapes[index] ?? 3 / 4 }
+
+    private func tile(_ index: Int) -> some View {
+        PhotoImage(photo: photos[index]) { size in
+            shapes[index] = size.width / size.height
+        } picture: { image in
+            Button {
+                open = OpenPhoto(id: index)
+            } label: {
+                image
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
+            .accessibilityHint("Opens the photo full screen")
+            .accessibilityIdentifier("post.photo.\(index)")
+        }
+        .postPhotoTile(shape: shape(of: index))
+        .matchedTransitionSource(id: index, in: transition)
+    }
+}
+
+extension View {
+    /// A photo's own shape with rounded corners. The thin line keeps a white photo visible on a white
+    /// card; the grey only shows while the photo loads.
+    func postPhotoTile(shape: CGFloat) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.border)
+            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                    .strokeBorder(.border)
+                    .allowsHitTesting(false)
+            }
+            .aspectRatio(shape, contentMode: .fit)
     }
 }
 

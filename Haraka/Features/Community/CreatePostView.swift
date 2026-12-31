@@ -49,10 +49,6 @@ struct CreatePostView: View {
 
                     photos
 
-                    Text("Who can see this?")
-                        .font(.haraka.subheadline.weight(.semibold))
-                        .foregroundStyle(.textSecondary)
-                        .padding(.top, Spacing.small)
                     audience
                 }
                 .frame(maxWidth: Size.controlMaxWidth)
@@ -137,7 +133,7 @@ struct CreatePostView: View {
         HStack(alignment: .top, spacing: Spacing.cardGap) {
             AvatarCircle()
             VStack(alignment: .trailing, spacing: Spacing.xSmall) {
-                TextField("Share your progress or say something positive…", text: $draft.text, axis: .vertical)
+                TextField("What's on your mind?", text: $draft.text, axis: .vertical)
                     .lineLimit(3...10)
                     .font(.haraka.body)
                     .focused($isTextFocused)
@@ -151,74 +147,73 @@ struct CreatePostView: View {
         }
     }
 
+    /// How tall the picked photos are.
+    private static let previewHeight: CGFloat = 180
+
+    /// The picked photos as the post will show them: whole, each in its own shape, in a row.
+    @ViewBuilder
     private var photos: some View {
-        HStack(spacing: Spacing.cardGap) {
-            ForEach(Array(draft.photos.enumerated()), id: \.offset) { index, data in
-                if let image = UIImage(data: data) {
-                    // Equal squares, so the row looks the same with one photo or four.
-                    Color.clear
-                        .aspectRatio(1, contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .overlay {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFit()
-                        }
-                        .background(.border)
-                        .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
-                        .overlay(alignment: .topTrailing) {
-                            Button {
-                                draft.photos.remove(at: index)
-                            } label: {
-                                Image(symbol: .close)
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 26, height: 26)
-                                    .background(.black.opacity(0.6), in: .circle)
-                                    .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
-                                    .contentShape(.rect)
-                            }
-                            .accessibilityLabel("Remove photo")
-                        }
-                }
-            }
-            if photoLoads > 0 {
-                // A photo from iCloud can take a few seconds.
-                ProgressView()
+        if draft.photos.isEmpty && photoLoads == 0 {
+            photoPicker {
+                Label("Add photo", symbol: .photo)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 90)
-                    .accessibilityLabel("Adding photo")
-            } else if draft.photos.count < Self.maxPhotos {
-                PhotosPicker(
-                    selection: $photoItems, maxSelectionCount: Self.maxPhotos - draft.photos.count, matching: .images
-                ) {
-                    addPhotoTile
-                }
-                .accessibilityIdentifier("composer.addPhoto")
+                    .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
             }
+        } else {
+            ScrollView(.horizontal) {
+                HStack(spacing: Spacing.small) {
+                    ForEach(Array(draft.photos.enumerated()), id: \.offset) { index, data in
+                        if let image = UIImage(data: data) { preview(image, at: index) }
+                    }
+                    if photoLoads > 0 {
+                        // A photo from iCloud can take a few seconds.
+                        ProgressView()
+                            .frame(width: 90)
+                            .accessibilityLabel("Adding photo")
+                    } else if draft.photos.count < Self.maxPhotos {
+                        photoPicker {
+                            Image(symbol: .photo)
+                                .font(.haraka.headline)
+                                .foregroundStyle(.textSecondary)
+                                .frame(width: 90, height: Self.previewHeight)
+                                .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
+                                .accessibilityLabel("Add photo")
+                        }
+                    }
+                }
+                .frame(height: Self.previewHeight)
+            }
+            .scrollIndicators(.hidden)
         }
     }
 
-    /// The "Add photo" tile: wide while there are no photos, a square beside them afterwards.
-    @ViewBuilder
-    private var addPhotoTile: some View {
-        if draft.photos.isEmpty {
-            Label("Add photo", symbol: .photo)
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 90)
-                .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
-        } else {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .overlay {
-                    Image(symbol: .photo)
-                        .font(.haraka.headline)
-                        .foregroundStyle(.textSecondary)
+    private func photoPicker(@ViewBuilder label: () -> some View) -> some View {
+        PhotosPicker(
+            selection: $photoItems, maxSelectionCount: Self.maxPhotos - draft.photos.count, matching: .images, label: label
+        )
+        .accessibilityIdentifier("composer.addPhoto")
+    }
+
+    private func preview(_ image: UIImage, at index: Int) -> some View {
+        Image(uiImage: image)
+            .resizable()
+            .postPhotoTile(shape: image.size.width / image.size.height)
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    draft.photos.remove(at: index)
+                } label: {
+                    Image(symbol: .close)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.6), in: .circle)
+                        .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
+                        .contentShape(.rect)
                 }
-                .background(.border, in: .rect(cornerRadius: Radius.small, style: .continuous))
-                .accessibilityLabel("Add photo")
-        }
+                .accessibilityLabel("Remove photo")
+            }
     }
 
     private var audience: some View {
@@ -233,7 +228,7 @@ struct CreatePostView: View {
 
             if draft.audience == .group {
                 if store.joinedGroups.isEmpty {
-                    Text("Join a group to post in it.")
+                    Text("Join a group first.")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 } else {
@@ -254,7 +249,7 @@ struct CreatePostView: View {
             Button {
                 draft.attachment = lastWorkout
             } label: {
-                Label("Attach last workout", symbol: .train)
+                Label("Add last workout", symbol: .train)
                     .labelStyle(.titleAndIcon)
                     .font(.haraka.pill)
                     .foregroundStyle(.textPrimary)
