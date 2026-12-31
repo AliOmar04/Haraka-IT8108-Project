@@ -114,6 +114,8 @@ struct Program: Hashable, Sendable, Codable {
     var currentWeek: Int
     var currentDay: Int
     var nextWorkout: WorkoutPlan
+    /// The whole program as the coach wrote it, for "View Full Program". Nil for the sample program.
+    var plan: CoachProgram?
 
     /// Share of the program already done, from 0 to 1.
     var progress: Double {
@@ -137,7 +139,8 @@ extension Program {
                     name: program.name, coachName: coachName,
                     totalWeeks: program.weeks.count, daysPerWeek: program.daysPerWeek,
                     currentWeek: week + 1, currentDay: day + 1,
-                    nextWorkout: WorkoutPlan(workout, id: planID, dayNumber: day + 1)
+                    nextWorkout: WorkoutPlan(workout, id: planID, dayNumber: day + 1),
+                    plan: program
                 )
                 return
             }
