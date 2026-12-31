@@ -43,12 +43,40 @@ struct ActivitySpotsTests {
 @MainActor
 struct SeededActivitiesTests {
 
-    @Test func idsAreUniqueAndEndWithTheDate() {
+    @Test func idsAreUniqueAndHaveTheDate() {
         let day = DateComponents(calendar: .current, year: 2026, month: 12, day: 2, hour: 9).date!
         let seeded = SampleGroupActivities.seeded(on: day)
 
         #expect(Set(seeded.map(\.id)).count == seeded.count)
-        #expect(seeded.allSatisfy { $0.id.hasSuffix("-20261202") })
+        #expect(seeded.allSatisfy { $0.id.contains("-20261202") })
+    }
+
+    @Test func laterTheSameDayOnlyTheActivityStartingSoonIsNew() {
+        let morning = DateComponents(calendar: .current, year: 2026, month: 12, day: 2, hour: 8).date!
+        let evening = DateComponents(calendar: .current, year: 2026, month: 12, day: 2, hour: 17).date!
+        let morningIDs = Set(SampleGroupActivities.seeded(on: morning).map(\.id))
+
+        let new = SampleGroupActivities.seeded(on: evening).filter { !morningIDs.contains($0.id) }
+
+        #expect(new.map(\.title) == ["Waterfront Walk"])
+    }
+
+    @Test func moreAreAddedWhenNoLiveSessionIsOpen() {
+        let morning = DateComponents(calendar: .current, year: 2026, month: 12, day: 2, hour: 8).date!
+        let seeded = SampleGroupActivities.seeded(on: morning)
+        #expect(!SampleGroupActivities.needsMore(seeded, now: morning))
+
+        // Four are left at 17:00, but the walk and the run of the morning are over.
+        let evening = morning.addingTimeInterval(9 * 3600)
+        let left = seeded.filter { $0.startDate > evening }
+        #expect(left.count == 4)
+        #expect(SampleGroupActivities.needsMore(left, now: evening))
+        #expect(!SampleGroupActivities.needsMore(left + SampleGroupActivities.seeded(on: evening), now: evening))
+    }
+
+    @Test func moreAreAddedWhenFewerThanThreeAreLeft() {
+        let now = Date.now
+        #expect(SampleGroupActivities.needsMore(Array(SampleGroupActivities.seeded(on: now).prefix(2)), now: now))
     }
 
     @Test func aNewDayGivesNewIDsSoOldJoinsAreNotOverwritten() {

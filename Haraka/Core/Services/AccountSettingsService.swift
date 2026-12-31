@@ -31,7 +31,7 @@ final class MockAccountSettingsService: AccountSettingsService {
             name: "Naser",
             health: HealthProfile(
                 goals: [.buildMuscle, .eatHealthier], age: 24, heightCm: 178, weightKg: 76,
-                activityLevel: .moderate, connectsAppleHealth: false, ramadanMode: false, accessibilityNeed: .none
+                activityLevel: .moderate, ramadanMode: false, accessibilityNeed: .none
             )
         ),
         privacy: PrivacySettings = PrivacySettings()

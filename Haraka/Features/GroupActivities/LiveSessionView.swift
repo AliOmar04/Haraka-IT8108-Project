@@ -18,6 +18,8 @@ struct LiveSessionFlow: View {
                 WorkoutSummaryView(workout: finished) { workout in
                     try await workouts.save(workout)
                     dismiss()
+                } onClose: {
+                    dismiss()
                 }
                 .transition(.opacity)
             } else {
@@ -69,6 +71,9 @@ struct LiveSessionView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await session.run() }
+        // A locked phone stops sending positions, so the screen stays on while the session is open.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .sheet(isPresented: $isChatOpen) {
             LiveChatSheet(session: session)
         }
@@ -98,7 +103,7 @@ struct LiveSessionView: View {
             presenting: session.sosResult
         ) { result in
             if result == .failed {
-                Button("Try Again") { sendSOS() }
+                Button("Try Again") { sendSOS(after: .milliseconds(600)) }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
@@ -117,10 +122,13 @@ struct LiveSessionView: View {
         }
     }
 
-    private func sendSOS() {
+    /// - Parameter delay: lets the "SOS not sent" alert finish closing before trying again. If the
+    ///   new try failed while it was still closing, the member would never be told.
+    private func sendSOS(after delay: Duration = .zero) {
         guard !isSendingSOS else { return }
         isSendingSOS = true
         Task {
+            try? await Task.sleep(for: delay)
             await session.sendSOS()
             isSendingSOS = false
         }
@@ -178,7 +186,7 @@ struct LiveSessionView: View {
     private var statusText: Text {
         session.phase == .paused
             ? Text("PAUSED")
-            : Text("LIVE · \(session.memberCount) members")
+            : Text("LIVE · ^[\(session.memberCount) member](inflect: true)")
     }
 
     private var statusTint: Color { session.phase == .paused ? .textSecondary : .coralStrong }
@@ -187,7 +195,8 @@ struct LiveSessionView: View {
     /// 3 · Distance, average pace and time.
     private var stats: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: Spacing.tileGap) {
+            // Stacks at accessibility sizes so labels and values aren't cut off.
+            AccessibleRow(spacing: Spacing.tileGap) {
                 LiveStat(label: "Distance", value: Text("\(session.distanceKm, format: .number.precision(.fractionLength(2))) km"))
                     .accessibilityIdentifier("live.distance")
                 if session.activity.type == .cycle {
@@ -261,7 +270,8 @@ struct LiveSessionView: View {
 
     /// 6 · SOS, Pause (or Resume) and End.
     private var controls: some View {
-        HStack(spacing: Spacing.cardGap) {
+        // Stacks at accessibility sizes so SOS, Pause and End stay readable.
+        AccessibleRow(spacing: Spacing.cardGap) {
             Button {
                 isConfirmingSOS = true
             } label: {
@@ -471,7 +481,9 @@ struct LiveChatSheet: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     if didFailToSend {
-                        Text("Message not sent. Check your internet connection and try again.")
+                        Text(session.isSuspended
+                            ? "Your account is suspended, so you can't send messages."
+                            : "Message not sent. Check your internet connection and try again.")
                             .font(.haraka.caption)
                             .foregroundStyle(.alert)
                             .accessibilityIdentifier("live.chat.failed")

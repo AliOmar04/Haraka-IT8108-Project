@@ -9,9 +9,16 @@ import SwiftUI
 struct HomeRootView: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(NutritionStore.self) private var nutritionStore
+    @Environment(HabitStore.self) private var habitStore
     @Environment(AppState.self) private var appState
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The whole screen, bars included, so it doesn't change while the large title shrinks.
+    @State private var screenSize: CGSize = .zero
     /// The workout shown in the full-screen Active Workout flow (Feature 4), if one is running.
     @State private var activeWorkout: WorkoutPlan?
 
@@ -23,6 +30,12 @@ struct HomeRootView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            CGSize(
+                width: proxy.size.width,
+                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
+        } action: { screenSize = $0 }
         .background(.appBackground)
         .clearsFloatingTabBar()
         .navigationTitle(greeting)
@@ -44,8 +57,10 @@ struct HomeRootView: View {
             }
         }
         .task {
-            if !store.hasLoaded { await store.load() }
+            if store.hasLoaded { await store.refreshContext() } else { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
+            // The Eat score counts the diary's foods.
+            if !nutritionStore.hasLoaded { await nutritionStore.load() }
         }
         .navigationDestination(for: HomeDestination.self) { destination in
             destination.screen
@@ -78,34 +93,121 @@ struct HomeRootView: View {
                     Task { await store.load() }
                 }
             }
+        } else if sizeClass == .regular && !typeSize.isAccessibilitySize {
+            wideContent
         } else {
-            // iPhone: one column, as in the prototype. iPad: the score on the left, what to do
-            // next on the right.
-            AdaptiveColumns {
-                if store.isHot, let feelsLike = store.context.feelsLikeCelsius {
-                    HeatBanner(feelsLikeCelsius: feelsLike)
+            // One column, as in the prototype.
+            heatBanner
+            scoreCard
+            stats
+            todayCard
+            AIPlanTodayCard()
+            habitsCard
+            askAICard
+        }
+    }
+
+    @ViewBuilder
+    private var heatBanner: some View {
+        if store.isHot, let feelsLike = store.context.feelsLikeCelsius {
+            HeatBanner(feelsLikeCelsius: feelsLike)
+        }
+    }
+
+    // MARK: iPad
+
+    /// The status bar, tab bar and large title above the cards, and the + button below them.
+    private static let wideBarsHeight: CGFloat = 270
+
+    /// iPad: larger cards with their details, stretched so together they fill the screen.
+    /// Upright, the score is on top. Sideways, it is beside what to do next.
+    private var wideContent: some View {
+        let isSideways = screenSize.width > screenSize.height
+        return VStack(spacing: Spacing.cardGap) {
+            heatBanner
+            if isSideways {
+                HStack(alignment: .top, spacing: Spacing.columnGap) {
+                    VStack(spacing: Spacing.cardGap) {
+                        wideScoreCard(ringSize: 200)
+                        stats
+                        askAICard
+                    }
+                    VStack(spacing: Spacing.cardGap) {
+                        AIPlanTodayCard()
+                        HStack(alignment: .top, spacing: Spacing.cardGap) {
+                            wideWorkoutCard
+                            wideHabitsCard
+                        }
+                    }
                 }
-                scoreCard
+            } else {
+                wideScoreCard(ringSize: 240)
                 stats
-            } trailing: {
-                todayCard
-                habitsCard
                 askAICard
+                AIPlanTodayCard()
+                HStack(alignment: .top, spacing: Spacing.cardGap) {
+                    wideWorkoutCard
+                    wideHabitsCard
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: screenSize == .zero)
+        .frame(minHeight: max(screenSize.height - Self.wideBarsHeight, 0), alignment: .top)
+    }
+
+    private func wideScoreCard(ringSize: CGFloat) -> some View {
+        let day = today
+        return scoreLink(store.scores(for: day)) {
+            HomeWideScoreCard(scores: store.scores(for: day), day: day, targets: store.targets, ringSize: ringSize)
+        }
+    }
+
+    @ViewBuilder
+    private var wideWorkoutCard: some View {
+        if let program = workoutStore.program {
+            HomeWideWorkoutCard(plan: program.nextWorkout, coachName: program.coachName) {
+                activeWorkout = program.nextWorkout
+            }
+        } else {
+            let kinds = WorkoutKind.allCases.filter { workoutStore.quickStart($0) != nil }
+            if !kinds.isEmpty {
+                HomeWideQuickStartCard(kinds: Array(kinds.prefix(5))) { activeWorkout = workoutStore.quickStart($0) }
             }
         }
     }
 
+    @ViewBuilder
+    private var wideHabitsCard: some View {
+        if let habits = habitStore.summary {
+            NavigationLink(value: HomeDestination.habits) {
+                HomeWideHabitsCard(
+                    title: Text("Today's habits · \(habits.done) of \(habits.total) done"),
+                    subtitle: habitsSubtitle(habits),
+                    habits: habitStore.due(on: habitStore.now),
+                    value: { $0.kind.value(in: store.today) ?? $0.counts[habitStore.todayKey] ?? 0 },
+                    isDone: { habitStore.isDone($0, on: habitStore.now) }
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.habits")
+        } else {
+            NavigationLink(value: HomeDestination.habits) { HomeWideHabitIdeasCard() }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.habits")
+        }
+    }
+
     private var today: WellnessDay {
-        store.today(including: workoutStore.history)
+        store.today(including: workoutStore.history, meals: nutritionStore.entries)
     }
 
     // MARK: Wellness Score
 
     private var scoreCard: some View {
         let scores = store.scores(for: today)
-        return NavigationLink(value: HomeDestination.wellnessScore) {
+        return scoreLink(scores) {
             HarakaCard {
-                HStack(spacing: Spacing.cardPadding) {
+                AccessibleRow(spacing: Spacing.cardPadding) {
                     WellnessRings(scores: scores)
                     VStack(spacing: Spacing.small) {
                         ForEach(Pillar.allCases) { pillar in
@@ -116,6 +218,11 @@ struct HomeRootView: View {
             }
             .contentShape(.rect)
         }
+    }
+
+    /// The score card opens Wellness Score (3.2), and VoiceOver reads it as one sentence.
+    private func scoreLink(_ scores: PillarScores, @ViewBuilder card: () -> some View) -> some View {
+        NavigationLink(value: HomeDestination.wellnessScore, label: card)
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Wellness Score \(scores.overall)")
@@ -130,9 +237,11 @@ struct HomeRootView: View {
 
     private var stats: some View {
         let day = today
-        return HStack(spacing: Spacing.tileGap) {
+        return AccessibleRow(spacing: Spacing.tileGap) {
             StatTile(symbol: .outdoorRun, tint: Pillar.move.strong, label: "Steps", value: HomeFormat.count(day.steps))
-            StatTile(symbol: .move, tint: Pillar.move.strong, label: "kcal burned", value: HomeFormat.count(day.caloriesBurned))
+            // "kcal" with the flame, as on the workout screens: "kcal burned" wrapped to two lines on
+            // narrower phones (iPhone 18 Pro) and threw the row out of line.
+            StatTile(symbol: .move, tint: Pillar.move.strong, label: "kcal", value: HomeFormat.count(day.caloriesBurned))
             StatTile(
                 symbol: .water,
                 tint: Pillar.mind.strong,
@@ -179,20 +288,26 @@ struct HomeRootView: View {
 
     // MARK: Habits and Haraka AI
 
-    @ViewBuilder
     private var habitsCard: some View {
-        if let habits = store.context.habits {
-            NavigationLink(value: HomeDestination.habits) {
+        NavigationLink(value: HomeDestination.habits) {
+            if let habits = habitStore.summary {
                 IconRowCard(
                     symbol: .habits,
                     tint: .reward,
                     title: Text("Today's habits · \(habits.done) of \(habits.total) done"),
                     subtitle: habitsSubtitle(habits)
                 )
+            } else {
+                IconRowCard(
+                    symbol: .habits,
+                    tint: .reward,
+                    title: Text("Habits & goals"),
+                    subtitle: Text("Set a daily goal and build a streak")
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home.habits")
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.habits")
     }
 
     private func habitsSubtitle(_ habits: HabitSummary) -> Text {
@@ -223,7 +338,10 @@ struct HomeRootView: View {
     }
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
+    .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
 }
 
 #Preview("Home — Dark") {
@@ -232,7 +350,10 @@ struct HomeRootView: View {
     }
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
+    .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .preferredColorScheme(.dark)
 }
 
@@ -242,7 +363,10 @@ struct HomeRootView: View {
     }
     .environment(PreviewStores.signedInMember())
     .environment(WellnessStore())
+    .environment(HarakaAIStore())
+    .environment(HabitStore())
     .environment(WorkoutStore())
+    .environment(NutritionStore())
     .environment(\.horizontalSizeClass, .regular)
 }
 

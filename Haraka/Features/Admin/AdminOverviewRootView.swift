@@ -6,6 +6,8 @@ import SwiftUI
 /// and an "Action required" list that puts pending reports and expert applications first.
 struct AdminOverviewRootView: View {
     @Environment(AdminStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var tileMinimumWidth = 150.0
 
     var body: some View {
@@ -46,7 +48,7 @@ struct AdminOverviewRootView: View {
             AdaptiveColumns {
                 VStack(spacing: Spacing.cardGap) {
                     statTiles
-                    DailyActiveUsersCard(days: store.stats.dailyActiveUsers)
+                    DailySignUpsCard(days: store.stats.dailySignUps)
                 }
             } trailing: {
                 VStack(alignment: .leading, spacing: Spacing.cardGap) {
@@ -54,6 +56,7 @@ struct AdminOverviewRootView: View {
                     gymHoursCard
                 }
             }
+            if sizeClass == .regular { topReports }
         }
     }
 
@@ -61,8 +64,12 @@ struct AdminOverviewRootView: View {
 
     /// Two tiles per row, or one per row when the text is large.
     private var statTiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinimumWidth), spacing: Spacing.tileGap)], spacing: Spacing.tileGap) {
-            StatTile(symbol: .community, tint: .indigoStrong, label: "Active users", value: store.stats.activeUsers.formatted())
+        // Two fixed columns on iPad: a wide (landscape) column would fit three and leave one tile alone.
+        let columns = sizeClass == .regular && !typeSize.isAccessibilitySize
+            ? Array(repeating: GridItem(.flexible(), spacing: Spacing.tileGap), count: 2)
+            : [GridItem(.adaptive(minimum: tileMinimumWidth), spacing: Spacing.tileGap)]
+        return LazyVGrid(columns: columns, spacing: Spacing.tileGap) {
+            StatTile(symbol: .community, tint: .indigoStrong, label: "Total users", value: store.stats.totalUsers.formatted())
             StatTile(symbol: .addUser, tint: .igniteStrong, label: "New this week", value: "+\(store.stats.newThisWeek.formatted())")
             StatTile(symbol: .reports, tint: .coralStrong, label: "Open reports", value: store.openReports.count.formatted())
             StatTile(symbol: .verify, tint: .success, label: "Pending experts", value: store.pendingApplications.count.formatted())
@@ -155,6 +162,26 @@ struct AdminOverviewRootView: View {
             Image(symbol: .done)
                 .foregroundStyle(.success)
                 .accessibilityLabel("All done")
+        }
+    }
+
+    /// iPad: the first open reports, riskiest first, as in the Reports tab.
+    @ViewBuilder
+    private var topReports: some View {
+        let reports = store.openReports.prefix(4)
+        if !reports.isEmpty {
+            Text("Reports to review")
+                .font(.haraka.title)
+                .foregroundStyle(.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(reports) { report in
+                    NavigationLink(value: AdminRoute.report(report.id)) { ReportRow(report: report) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("admin.report.\(report.id)")
+                }
+            }
         }
     }
 

@@ -1,16 +1,13 @@
 import SwiftUI
 
-// HARAKA's custom tab bar. The native iPhone tab bar fits at most five items, so it cannot
-// show the Member `+` beside five tabs; the team chose a custom bar for every role so all
-// four look like the mockups. `TabView` still hosts the tabs (each keeps its own
-// NavigationStack and state); only the system bar is hidden and replaced by `HarakaTabBar`.
+// HARAKA's tab bar is the system tab bar. On iOS 26 `TabView` draws it in Liquid Glass by
+// itself (floating capsule, translucent highlight, shrinks while you scroll), so the app only
+// supplies the tabs and the tint. Each tab keeps its own NavigationStack and state.
 //
-// The bar and the `+` use iOS 26 Liquid Glass (`glassEffect`) and copy the system tab bar's
-// measurements: 62 pt tall, 21 pt above the bottom of the screen, filled icons with 11 pt
-// labels, and a translucent highlight that slides to the selected tab. The prototype's
-// floating pill, orange selected tab and orange `+` are kept. Glass is used for this
-// navigation layer only; content (cards, lists) stays solid, as Apple's Human Interface
-// Guidelines recommend.
+// The Member `+` (Quick Log) is not a tab, so the system bar can't show it. It floats above the
+// bar's trailing end as its own Liquid Glass circle, only on the screens that ask for it
+// (`showsFloatingAction()`), so it doesn't cover every screen. Glass is used for this navigation layer
+// only; content (cards, lists) stays solid, as Apple's Human Interface Guidelines recommend.
 
 /// A tab that can appear in `HarakaTabBar`. Each role's tab enum conforms to this.
 protocol HarakaTab: Hashable, CaseIterable, Identifiable where AllCases == [Self] {
@@ -25,143 +22,46 @@ extension HarakaTab {
     var id: Self { self }
 }
 
-/// Floating Liquid Glass pill. The selected tab is orange on a translucent orange highlight;
-/// the others use Text Primary, like the system tab bar. The glass draws its own edge
-/// highlight and shadow, so there is no border.
-struct HarakaTabBar<TabValue: HarakaTab>: View {
-    @Binding var selection: TabValue
-
-    /// Lets the highlight move smoothly from the old tab to the new one.
-    @Namespace private var highlight
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TabValue.allCases) { tab in
-                TabBarButton(tab: tab, isSelected: tab == selection, highlight: highlight) {
-                    selection = tab
-                }
-            }
-        }
-        // Only the highlight slides; the screen itself still switches instantly (Design Document).
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: selection)
-        .padding(Spacing.xSmall)
-        .frame(minHeight: Size.tabBarHeight)
-        // `.interactive()` makes the glass react to touches (it flexes and brightens under the finger).
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)
-    }
-}
-
-private struct TabBarButton<TabValue: HarakaTab>: View {
-    let tab: TabValue
-    let isSelected: Bool
-    let highlight: Namespace.ID
-    let action: () -> Void
-
-    /// Same icon slot height for every tab so the labels line up.
-    @ScaledMetric(relativeTo: .title2) private var iconHeight: CGFloat = 28
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 2) {
-                Image(symbol: tab.symbol)
-                    .symbolVariant(.fill)
-                    .font(.title2)
-                    .frame(height: iconHeight)
-                    // The icon of the tab you just opened bounces.
-                    .symbolEffect(.bounce, options: .nonRepeating, value: isSelected)
-                    .accessibilityHidden(true)
-                Text(tab.title)
-                    .font(.haraka.tabLabel)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .foregroundStyle(isSelected ? Color.selectedItem : Color.textPrimary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.xSmall)
-            // Fill the bar's height (62 pt minus its 4 pt padding) so the highlight has the
-            // same 4 pt inset all round as the system tab bar's.
-            .frame(minHeight: Size.tabBarHeight - Spacing.xSmall * 2)
-            .background {
-                if isSelected {
-                    // Translucent, so the glass still shows through (unlike a solid fill).
-                    Capsule()
-                        .fill(Color.selectedItem.opacity(0.14))
-                        .matchedGeometryEffect(id: "highlight", in: highlight)
-                }
-            }
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        // A light selection tick when a tab becomes the selected one.
-        .sensoryFeedback(.selection, trigger: isSelected) { _, selected in selected }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier(tab.accessibilityIdentifier)
-        // Tab bars don't grow with Dynamic Type; long-press shows the enlarged item instead.
-        .accessibilityShowsLargeContentViewer()
-    }
-}
-
-/// The bottom bar area: `HarakaTabBar` plus an optional floating view (the Member `+`) above
-/// its trailing end, inset from the screen edges. Capped at a moderate Dynamic Type size, like the system bar.
-/// On iPad it keeps a phone-like width, centred, instead of stretching across the screen.
-struct HarakaBottomBar<TabValue: HarakaTab, Trailing: View>: View {
-    @Binding var selection: TabValue
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        // One container for all the glass shapes in the bar, so the pill and the `+` are
-        // rendered together: they share the same light and shadow, and blend into each other
-        // when they come within `spacing` of one another.
-        GlassEffectContainer(spacing: Spacing.small) {
-            // The pill takes the whole width and the `+` sits in its own row above its trailing
-            // end, `cardGap` clear of the pill, so the two glass shapes stay separate at rest.
-            // The row is part of the bar area (not an overlay), so touches on the `+` reach it.
-            VStack(alignment: .trailing, spacing: Spacing.cardGap) {
-                trailing
-                HarakaTabBar(selection: $selection)
-            }
-        }
-        .frame(maxWidth: Size.tabBarMaxWidth)
-        .padding(.horizontal, Spacing.screenMargin)
-        .padding(.bottom, Spacing.xSmall)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-}
-
-extension HarakaBottomBar where Trailing == EmptyView {
-    init(selection: Binding<TabValue>) {
-        self.init(selection: selection) { EmptyView() }
-    }
-}
-
-/// A role's tab container: a `TabView` (each tab in its own NavigationStack, system bar hidden)
-/// with `HarakaBottomBar` floating over the bottom edge.
+/// A role's tab container: a `TabView` (each tab in its own NavigationStack) drawn with the
+/// system tab bar, plus an optional floating view (the Member `+`) above the bar's trailing end.
+/// The floating view shows only while a screen that asked for it (`showsFloatingAction()`) is on screen.
 ///
-/// `safeAreaBar` (iOS 26) makes scroll views inside every tab leave room for the bar, so the
-/// last row of a list still comes to rest *above* the bar, while scrolling content passes
-/// *underneath* the glass with the same soft scroll-edge effect the system tab bar uses.
-///
-/// Screens that don't scroll (e.g. a full-screen map) don't get that room automatically, because
-/// SwiftUI safe areas stop at the NavigationStack. Those screens read `floatingTabBarHeight`
-/// from the environment and leave that much space at the bottom themselves.
+/// The system bar already makes scroll views leave room for it and lets content scroll under the
+/// glass, so screens need no extra bottom padding for the bar itself. They only need room for the
+/// floating `+`, which `floatingTabBarHeight` reports (0 when there is no `+`). Screens that pin
+/// something to the bottom (a map card, a bottom button) read it and add that much padding.
 struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View {
     @Binding var selection: TabValue
     @ViewBuilder var root: (TabValue) -> Root
     @ViewBuilder var trailing: Trailing
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Height of the home-indicator area at the bottom of the screen (0 on devices without one).
     @State private var bottomSafeArea: CGFloat = 0
-    /// Measured height of the bar (it can grow a little with Dynamic Type).
-    @State private var barHeight: CGFloat = Size.tabBarHeight
-    /// A pushed screen can hide the bar while it shows (see `hidesFloatingTabBar()`), e.g. a chat.
-    @State private var isBarHidden = false
+    /// The screens showing now that hide the bar (see `hidesFloatingTabBar()`), e.g. a chat.
+    @State private var screensHidingBar: Set<UUID> = []
+    /// The screens showing now that want the floating `+` (see `showsFloatingAction()`).
+    @State private var screensShowingTrailing: Set<UUID> = []
 
-    /// How far the bar reaches above the bottom safe area (home indicator).
-    private var heightAboveSafeArea: CGFloat {
-        max(0, barHeight - max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
+    private var isBarHidden: Bool { !screensHidingBar.isEmpty }
+
+    private var hasTrailing: Bool { Trailing.self != EmptyView.self }
+
+    private var isTrailingShown: Bool {
+        hasTrailing && !isBarHidden && !screensShowingTrailing.isEmpty
+    }
+
+    /// Room the floating `+` takes above whatever it floats over. 0 on screens without it, so
+    /// they don't keep empty space at the bottom.
+    private var trailingClearance: CGFloat {
+        isTrailingShown ? Size.quickLogButton + Spacing.cardGap : 0
+    }
+
+    /// How far above the bottom safe area the `+` floats. On iPhone the bar sits at the bottom, so
+    /// the `+` clears it; on iPad the system puts the bar at the top, so the `+` sits near the corner.
+    private var trailingBottomPadding: CGFloat {
+        guard horizontalSizeClass == .compact else { return Spacing.screenMargin }
+        return max(0, Size.tabBarHeight + Size.tabBarBottomGap - bottomSafeArea) + Spacing.cardGap
     }
 
     var body: some View {
@@ -171,32 +71,35 @@ struct HarakaTabScaffold<TabValue: HarakaTab, Root: View, Trailing: View>: View 
                     NavigationStack {
                         root(tab)
                     }
-                    .toolbar(.hidden, for: .tabBar)
+                    .toolbar(isBarHidden ? .hidden : .automatic, for: .tabBar)
+                } label: {
+                    Label {
+                        Text(tab.title)
+                    } icon: {
+                        Image(symbol: tab.symbol)
+                    }
                 }
+                .accessibilityIdentifier(tab.accessibilityIdentifier)
             }
         }
-        .environment(\.floatingTabBarHeight, isBarHidden ? 0 : heightAboveSafeArea)
-        .environment(\.tabBarIsHidden, $isBarHidden)
-        .safeAreaBar(edge: .bottom) {
-            if !isBarHidden {
-                HarakaBottomBar(selection: $selection) {
-                    trailing
-                }
-                .onGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.size.height
-                } action: { height in
-                    barHeight = height
-                }
-                // `safeAreaBar` places the bar above the home-indicator area. The system tab bar sits
-                // lower, partly inside that area, 21 pt from the bottom of the screen, so move it down.
-                .offset(y: max(0, bottomSafeArea + Spacing.xSmall - Size.tabBarBottomGap))
-            }
-        }
+        .tint(Color.selectedItem)
+        .environment(\.floatingTabBarHeight, trailingClearance)
+        .environment(\.screensHidingTabBar, $screensHidingBar)
+        .environment(\.screensShowingFloatingAction, $screensShowingTrailing)
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.safeAreaInsets.bottom
         } action: { inset in
             bottomSafeArea = inset
         }
+        .overlay(alignment: .bottomTrailing) {
+            if isTrailingShown {
+                trailing
+                    .padding(.trailing, Spacing.screenMargin)
+                    .padding(.bottom, trailingBottomPadding)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .harakaAnimation(Motion.quick, value: isTrailingShown)
         .background(.appBackground)
     }
 }
@@ -210,7 +113,11 @@ extension EnvironmentValues {
 
     /// Set by a tab scaffold so a pushed screen can hide the floating tab bar (`hidesFloatingTabBar()`).
     /// `nil` outside a tab scaffold.
-    @Entry var tabBarIsHidden: Binding<Bool>? = nil
+    @Entry var screensHidingTabBar: Binding<Set<UUID>>? = nil
+
+    /// Set by a tab scaffold so a screen can show the floating `+` (`showsFloatingAction()`).
+    /// `nil` outside a tab scaffold.
+    @Entry var screensShowingFloatingAction: Binding<Set<UUID>>? = nil
 }
 
 extension View {
@@ -225,15 +132,35 @@ extension View {
     func hidesFloatingTabBar() -> some View {
         modifier(HidesFloatingTabBarModifier())
     }
+
+    /// Shows the floating `+` (Member Quick Log) while this screen is showing. Put it on a tab's
+    /// main screen: opening a screen on top of it, or switching tab, hides the `+` again.
+    func showsFloatingAction() -> some View {
+        modifier(ShowsFloatingActionModifier())
+    }
 }
 
-private struct HidesFloatingTabBarModifier: ViewModifier {
-    @Environment(\.tabBarIsHidden) private var isHidden
+private struct ShowsFloatingActionModifier: ViewModifier {
+    @Environment(\.screensShowingFloatingAction) private var screensShowingFloatingAction
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onAppear { isHidden?.wrappedValue = true }
-            .onDisappear { isHidden?.wrappedValue = false }
+            .onAppear { _ = screensShowingFloatingAction?.wrappedValue.insert(id) }
+            .onDisappear { _ = screensShowingFloatingAction?.wrappedValue.remove(id) }
+    }
+}
+
+private struct HidesFloatingTabBarModifier: ViewModifier {
+    @Environment(\.screensHidingTabBar) private var screensHidingTabBar
+    /// Each screen adds and removes only itself. When one of these screens opens another (the AI chat
+    /// opens the week plan), the first one disappears last, and must not bring the bar back.
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { _ = screensHidingTabBar?.wrappedValue.insert(id) }
+            .onDisappear { _ = screensHidingTabBar?.wrappedValue.remove(id) }
     }
 }
 

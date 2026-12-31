@@ -35,6 +35,7 @@ private struct ChatRoomContent: View {
     let room: ChatRoomStore
 
     @Environment(WorkoutStore.self) private var workouts
+    @Environment(\.dismiss) private var dismiss
 
     /// Changing it starts listening again ("Try Again").
     @State private var attempt = 0
@@ -43,31 +44,61 @@ private struct ChatRoomContent: View {
     @State private var messageToReport: ChatMessage?
     @State private var messageToRemove: ChatMessage?
     @State private var didReport = false
+    @State private var isShowingMembers = false
+    /// The member left the group from the members sheet: the chat closes once the sheet has.
+    @State private var hasLeft = false
 
     private static let bottomID = "chat.bottom"
+    /// Whether the newest message is on screen. New messages scroll the list only then, so they
+    /// don't pull someone away from an older message they are reading.
+    @State private var isAtBottom = true
 
     var body: some View {
         VStack(spacing: 0) {
-            if let pinned = room.pinnedText {
+            if let pinned = room.pinnedText, !room.isNoLongerMember {
                 PinnedBanner(text: pinned, canUnpin: room.canPin) {
                     Task { await room.unpin() }
                 }
                 .padding(.horizontal, Spacing.screenMargin)
                 .padding(.bottom, Spacing.small)
             }
-            messageList
+            if room.isNoLongerMember {
+                ContentUnavailableView {
+                    Label("This chat isn't available", symbol: .people)
+                } description: {
+                    Text("It was closed, or you are no longer in this group.")
+                }
+                .accessibilityIdentifier("chat.notMember")
+            } else {
+                messageList
+            }
         }
         .background(.appBackground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MessageBar(room: room, onMakePoll: { isMakingPoll = true }, onShareWorkout: { isSharingWorkout = true })
+            if !room.isNoLongerMember {
+                MessageBar(room: room, onMakePoll: { isMakingPoll = true }, onShareWorkout: { isSharingWorkout = true })
+            }
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 header
             }
+            if room.kind != .direct, room.conversation != nil, !room.isNoLongerMember {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isShowingMembers = true
+                    } label: {
+                        Label("Members", symbol: .people)
+                    }
+                    .accessibilityIdentifier("chat.members")
+                }
+            }
         }
         .task(id: attempt) {
             await room.run()
+        }
+        .sheet(isPresented: $isShowingMembers, onDismiss: { if hasLeft { dismiss() } }) {
+            ChatMembersSheet(room: room) { hasLeft = true }
         }
         .sheet(isPresented: $isMakingPoll) {
             NewPollSheet(room: room)
@@ -84,11 +115,9 @@ private struct ChatRoomContent: View {
         }
         .alert("Report sent", isPresented: $didReport) {
             Button("OK") {}
-        } message: {
-            Text("Thank you. Our moderators will review this message.")
         }
         .confirmationDialog("Why are you reporting this?", isPresented: isReporting, titleVisibility: .visible, presenting: messageToReport) { message in
-            ForEach(Self.reportReasons, id: \.self) { reason in
+            ForEach(ReportReasons.all, id: \.self) { reason in
                 Button(reason) {
                     Task {
                         await room.report(message, reason: reason)
@@ -101,8 +130,6 @@ private struct ChatRoomContent: View {
             Button("Remove", role: .destructive) {
                 Task { await room.remove(message) }
             }
-        } message: { _ in
-            Text("Everyone in the chat will see that it was removed.")
         }
     }
 
@@ -110,7 +137,7 @@ private struct ChatRoomContent: View {
 
     private var header: some View {
         HStack(spacing: Spacing.small) {
-            ChatIcon(kind: room.kind, size: 32)
+            ChatIcon(kind: room.kind, title: room.title, size: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: room.title)
                     .font(.haraka.headline)
@@ -154,12 +181,19 @@ private struct ChatRoomContent: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.visibleRect.maxY >= geometry.contentSize.height - 120
+            } action: { _, isAtBottom in
+                self.isAtBottom = isAtBottom
+            }
             .onChange(of: room.messages.last?.id) {
+                guard isAtBottom || room.messages.last?.senderID == room.memberID else { return }
                 withAnimation(.smooth(duration: 0.25)) {
                     proxy.scrollTo(Self.bottomID, anchor: .bottom)
                 }
             }
             .onChange(of: room.typingText != nil) {
+                guard isAtBottom else { return }
                 withAnimation(.smooth(duration: 0.25)) {
                     proxy.scrollTo(Self.bottomID, anchor: .bottom)
                 }
@@ -185,8 +219,6 @@ private struct ChatRoomContent: View {
         } else if room.messages.isEmpty {
             ContentUnavailableView {
                 Label("No messages yet", symbol: .messages)
-            } description: {
-                Text("Say hello to start the conversation.")
             }
             .accessibilityIdentifier("chat.empty")
         }
@@ -209,22 +241,29 @@ private struct ChatRoomContent: View {
                 Task { await room.vote(for: option, on: message) }
             }
             .contextMenu { actions(for: message) }
+            seenLabel(for: message)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             HStack(spacing: 0) {
                 if isOwn { Spacer(minLength: 48) }
                 VStack(alignment: isOwn ? .trailing : .leading, spacing: Spacing.xSmall) {
                     MessageBubble(message: message, isOwn: isOwn, showsName: showsName)
                         .contextMenu { actions(for: message) }
-                    if room.seenMessageID == message.id {
-                        Text("Seen")
-                            .font(.haraka.caption)
-                            .foregroundStyle(.textSecondary)
-                            .accessibilityIdentifier("chat.seen")
-                    }
+                    seenLabel(for: message)
                 }
                 if !isOwn { Spacer(minLength: 48) }
             }
             .accessibilityIdentifier("chat.message.\(message.id)")
+        }
+    }
+
+    @ViewBuilder
+    private func seenLabel(for message: ChatMessage) -> some View {
+        if room.seenMessageID == message.id {
+            Text("Seen")
+                .font(.haraka.caption)
+                .foregroundStyle(.textSecondary)
+                .accessibilityIdentifier("chat.seen")
         }
     }
 
@@ -256,13 +295,6 @@ private struct ChatRoomContent: View {
     }
 
     // MARK: Bindings and options
-
-    private static let reportReasons = [
-        String(localized: "Spam"),
-        String(localized: "Harassment"),
-        String(localized: "Inappropriate content"),
-        String(localized: "Something else"),
-    ]
 
     private var errorIsShown: Binding<Bool> {
         Binding(
@@ -303,9 +335,15 @@ private struct NewPollSheet: View {
     @State private var question = ""
     @State private var answers = [AnswerField(), AnswerField()]
     @State private var isSending = false
+    @State private var failure: String?
 
     private var isValid: Bool {
         ChatLogic.pollOptions(question: question, answers: answers.map(\.text)) != nil
+    }
+
+    private var hasSameAnswers: Bool {
+        let filled = answers.map { ChatLogic.trimmed($0.text).lowercased() }.filter { !$0.isEmpty }
+        return Set(filled).count < filled.count
     }
 
     private func text(of id: AnswerField.ID) -> Binding<String> {
@@ -327,7 +365,7 @@ private struct NewPollSheet: View {
                         .accessibilityIdentifier("poll.question")
                 }
 
-                Section("Answers") {
+                Section {
                     ForEach(Array(answers.enumerated()), id: \.element.id) { index, answer in
                         HStack {
                             TextField("Answer \(index + 1)", text: text(of: answer.id))
@@ -350,6 +388,17 @@ private struct NewPollSheet: View {
                         }
                         .accessibilityIdentifier("poll.addAnswer")
                     }
+                } header: {
+                    Text("Answers")
+                } footer: {
+                    // Only when something is wrong, so it explains why Send is off.
+                    if question.count > ChatLogic.maxPollQuestionLength {
+                        Text("Keep the question under \(ChatLogic.maxPollQuestionLength) characters.").foregroundStyle(.alert)
+                    } else if answers.contains(where: { $0.text.count > ChatLogic.maxPollOptionLength }) {
+                        Text("Keep answers under \(ChatLogic.maxPollOptionLength) characters.").foregroundStyle(.alert)
+                    } else if hasSameAnswers {
+                        Text("Two answers are the same.").foregroundStyle(.alert)
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -371,6 +420,13 @@ private struct NewPollSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(isSending)
+        // The chat's own alert can't show while this form covers it.
+        .alert("Couldn't send the poll", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(verbatim: failure ?? "")
+        }
     }
 
     private func send() async {
@@ -378,6 +434,9 @@ private struct NewPollSheet: View {
         defer { isSending = false }
         if await room.sendPoll(question: question, answers: answers.map(\.text)) {
             dismiss()
+        } else {
+            failure = room.errorMessage
+            room.errorMessage = nil
         }
     }
 }
@@ -397,8 +456,6 @@ private struct ShareWorkoutSheet: View {
                 if workouts.isEmpty {
                     ContentUnavailableView {
                         Label("No saved workouts", symbol: .train)
-                    } description: {
-                        Text("Finish a workout in Train, then share it here.")
                     }
                 } else {
                     List(workouts) { workout in

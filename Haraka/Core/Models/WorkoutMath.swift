@@ -3,8 +3,7 @@ import Foundation
 /// Workout calculations, kept as pure functions so they are easy to unit test.
 enum WorkoutMath {
 
-    /// Body weight used for calorie estimates until the member's health profile (Feature 1)
-    /// provides the real value.
+    /// Body weight used for calorie estimates, which the app shows as estimates for a 70 kg person.
     static let defaultBodyWeightKg = 70.0
 
     /// Total weight lifted: weight × reps over every completed set.
@@ -22,13 +21,16 @@ enum WorkoutMath {
 
     /// Energy cost of each kind of workout in METs (multiples of resting energy use), from the
     /// Compendium of Physical Activities: weight lifting, vigorous effort (6.0); circuit
-    /// training, vigorous (8.0); running at 6 mph / 9.7 km/h (9.8); hatha yoga (2.5).
+    /// training, vigorous (8.0); running at 6 mph / 9.7 km/h (9.8); hatha yoga (2.5); walking at
+    /// a moderate pace (3.5); cycling at 12–13.9 mph / 19–22 km/h (8.0).
     static func met(for kind: WorkoutKind) -> Double {
         switch kind {
         case .strength: 6.0
         case .hiit: 8.0
         case .outdoorRun: 9.8
         case .yoga: 2.5
+        case .walk: 3.5
+        case .cycle: 8.0
         }
     }
 

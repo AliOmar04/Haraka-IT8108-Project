@@ -13,6 +13,8 @@ struct NutritionLoggingView: View {
     @State private var showingCamera = false
     @State private var scanStatus: String?
     @State private var scanning = false
+    @State private var isSaving = false
+    @State private var saveFailed = false
 
     let store: NutritionStore
     let date: Date
@@ -99,14 +101,14 @@ struct NutritionLoggingView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Log Meal") {
-                        store.add(servings, on: date, to: slot)
-                        onSave()
-                        dismiss()
+                        logMeal()
                     }
-                    .disabled(servings.isEmpty || scanning)
+                    .disabled(servings.isEmpty || scanning || isSaving)
                     .accessibilityIdentifier("nutrition.log")
                 }
             }
+            .interactiveDismissDisabled(isSaving)
+            .saveFailedAlert(isPresented: $saveFailed)
             .fullScreenCover(isPresented: $showingCamera) {
                 NutritionCamera { image in
                     showingCamera = false
@@ -138,7 +140,7 @@ struct NutritionLoggingView: View {
         Section("Foods to Log") {
             ForEach($servings) { $serving in
                 VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                    Stepper(value: $serving.count, in: 0.25...20, step: 0.25) {
+                    Stepper(value: $serving.count, in: NutritionServing.countRange, step: NutritionServing.countStep) {
                         Text(serving.food.name)
                         Text("\(serving.count, format: .number) × \(serving.food.portion)")
                             .font(.haraka.caption)
@@ -181,7 +183,9 @@ struct NutritionLoggingView: View {
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("nutrition.food.\(food.id)")
                     Button {
-                        store.toggleFavorite(food)
+                        Task {
+                            do { try await store.toggleFavorite(food) } catch { saveFailed = true }
+                        }
                     } label: {
                         Image(symbol: store.isFavorite(food) ? .rating : .favoriteOutline)
                             .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
@@ -230,13 +234,16 @@ struct NutritionLoggingView: View {
             if scanning {
                 ProgressView("Scanning…")
             }
-            if let scanStatus { Text(scanStatus) }
+            if let scanStatus {
+                Text(scanStatus)
+                    .accessibilityIdentifier("nutrition.scanStatus")
+            }
             Button("Add Your Own Food") { source = .custom }
                 .disabled(scanning)
         } header: {
             Text(source.title)
         } footer: {
-            Text("Photo recognition suggests one catalog food. Check the suggestion and set the portion before logging.")
+            Text("Haraka AI (Google Gemini) looks at your photo and suggests the foods. AI estimates can be wrong, so check them before logging. Haraka doesn’t save the photo.")
         }
     }
 
@@ -244,6 +251,21 @@ struct NutritionLoggingView: View {
         Text("\(values.calories, format: .number.precision(.fractionLength(0))) kcal · \(values.protein, format: .number.precision(.fractionLength(0...1))) g protein · \(values.carbs, format: .number.precision(.fractionLength(0...1))) g carbs · \(values.fat, format: .number.precision(.fractionLength(0...1))) g fat")
             .font(.haraka.caption)
             .foregroundStyle(.textSecondary)
+    }
+
+    /// Saves the meal, then closes. If it can't be saved, the sheet stays open with the foods still in it.
+    private func logMeal() {
+        isSaving = true
+        Task {
+            defer { isSaving = false }
+            do {
+                try await store.add(servings, on: date, to: slot)
+                onSave()
+                dismiss()
+            } catch {
+                saveFailed = true
+            }
+        }
     }
 
     private func add(_ food: NutritionFood) {
@@ -257,22 +279,22 @@ struct NutritionLoggingView: View {
         defer { scanning = false }
         do {
             let data = try await load()
-            let result = try await Task.detached(priority: .userInitiated) {
-                try NutritionImageScanner.scan(data)
-            }.value
+            let result = try await MealPhotoReader.shared.read(data, knownFoods: store.searchableFoods)
             guard !Task.isCancelled, source == .photo else { return }
-            for candidate in result where candidate.confidence >= 0.25 {
-                let labels = candidate.label.lowercased().components(separatedBy: ", ")
-                if let food = NutritionFood.catalog.first(where: { food in
-                    food.imageLabels.contains(where: labels.contains)
-                }) {
-                    add(food)
-                    let confidence = Double(candidate.confidence).formatted(.percent.precision(.fractionLength(0)))
-                    scanStatus = String(localized: "Suggested \(food.name) · \(confidence) confidence")
-                    return
-                }
+            switch result {
+            case .foods(let found):
+                servings += found
+                let names = found.map(\.food.name).formatted(.list(type: .and))
+                scanStatus = String(localized: "Haraka AI found \(names). Check each food and its portion before logging.")
+            case .suggestion(let food, let confidence):
+                add(food)
+                let percent = confidence.formatted(.percent.precision(.fractionLength(0)))
+                scanStatus = String(localized: "Suggested \(food.name) · \(percent) confidence")
+            case .noFood:
+                scanStatus = String(localized: "There is no food in this photo. Try another photo or use Food Search.")
+            case .noMatch:
+                scanStatus = String(localized: "No confident catalog match. Try a clearer photo or use Food Search.")
             }
-            scanStatus = String(localized: "No confident catalog match. Try a clearer photo or use Food Search.")
         } catch {
             if !Task.isCancelled, source == .photo {
                 scanStatus = String(localized: "Couldn’t scan that image. Try another photo.")
@@ -334,12 +356,12 @@ private struct CustomNutritionFoodFields: View {
 }
 
 #Preview("Food Search") {
-    NutritionLoggingView(store: NutritionStore(memberID: "preview", service: MockSnapshotService()),
+    NutritionLoggingView(store: NutritionStore(),
                          date: .now, slot: .lunch, startsWithScan: false, onSave: {})
 }
 
 #Preview("Meal Scan — Dark") {
-    NutritionLoggingView(store: NutritionStore(memberID: "preview", service: MockSnapshotService()),
+    NutritionLoggingView(store: NutritionStore(),
                          date: .now, slot: .lunch, startsWithScan: true, onSave: {})
         .preferredColorScheme(.dark)
 }

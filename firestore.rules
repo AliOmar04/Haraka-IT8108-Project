@@ -4,12 +4,20 @@ rules_version = '2';
 // when you change one, change the other and tell the team.
 //
 // Everything needs a signed-in account (Feature 1). On top of that:
-//   - `users`: nobody can make themselves an admin or approve themselves.
+//   - `users`: nobody can make themselves an admin, approve themselves or lift their own ban.
 //   - workouts, joined activities and live positions: only the member they belong to writes them.
+//   - habits, weigh-ins and badges: only their member; the buddy they chose sees today's shared count.
 //   - live messages: a member can only write as themselves.
+//   - the nutrition diary: only its member writes it, and only the advisor they chose reads it.
+//   - meal plans and advisor feedback: the advisor who wrote them, and the client they are for.
 //   - `reports`: only an admin reads them.
-// Community, challenges and chat only check that someone is signed in. Community and challenges
-// still use a phone id instead of the account id, so stricter rules would lock them out.
+//   - a suspended or banned member can read, but not post, comment or send messages. An SOS still works.
+//   - `friendships`: only the two members see it, and only the one who was asked can accept.
+//   - `challenges`: only the people in it see it, and only the host makes and cancels it. The scores
+//     are one list that everyone in it writes to, so the rules can't stop a changed copy of the app
+//     from changing someone else's score.
+// The community, chat and the sample challenges only check that someone is signed in, so a changed
+// copy of the app could still read a "Friends" post. The app itself doesn't show it.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -26,6 +34,35 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Feature 8. The member chose the signed-in advisor (`nutritionClients/{memberID}`).
+    function advises(memberID) {
+      return signedIn()
+        && get(/databases/$(database)/documents/nutritionClients/$(memberID)).data.advisorID == request.auth.uid;
+    }
+
+    // The member's choice in Privacy. Someone who never opened Privacy shares, as in the app.
+    function sharesProgress(memberID) {
+      return get(/databases/$(database)/documents/users/$(memberID)).data
+        .get(['privacy', 'sharesProgressWithExperts'], true);
+    }
+
+    // True while an admin's suspension or ban (Feature 15) is running. The same check as
+    // `FirebaseAdminService.isSanctioned` in the app.
+    function isSanctioned() {
+      let user = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(user) && 'sanction' in get(user).data && isRunning(get(user).data.sanction);
+    }
+
+    function isRunning(sanction) {
+      return sanction.get('isLifted', false) != true
+        && (!('endsAt' in sanction) || sanction.endsAt > request.time);
+    }
+
+    // The fields this update changes.
+    function changedFields() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
     // Feature 1. Any member can read the list: New Chat searches it by name.
     match /users/{uid} {
       allow read: if signedIn();
@@ -33,8 +70,9 @@ service cloud.firestore {
         && (request.resource.data.role == 'member' && !('verification' in request.resource.data)
           || request.resource.data.role in ['coach', 'advisor'] && request.resource.data.verification == 'pending');
       allow update: if isAdmin()
-        || (isOwner(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'verification']));
-      allow delete: if isOwner(uid) || isAdmin();
+        || (isOwner(uid) && !changedFields().hasAny(['role', 'verification', 'sanction', 'warnings']));
+      // Not while banned: deleting the document and making it again would remove the ban.
+      allow delete: if isAdmin() || (isOwner(uid) && !isSanctioned());
     }
 
     // What belongs to one member.
@@ -43,8 +81,53 @@ service cloud.firestore {
 
       match /{collection}/{document=**} {
         allow read, write: if isOwner(memberID)
-          || (signedIn() && !(collection in ['workouts', 'joinedActivities']));
+          || (signedIn() && !(collection in ['workouts', 'joinedActivities', 'nutrition', 'nutritionEntries',
+            'wellnessDays', 'habits', 'weights', 'buddy', 'buddyShare', 'achievements']));
       }
+
+      // Habits. Only the accountability buddy the member chose sees today's shared progress.
+      match /buddyShare/{document} {
+        allow read: if signedIn() && resource.data.buddyID == request.auth.uid;
+      }
+
+      // Feature 7. The advisor the member chose can read the diary, unless Privacy says no.
+      match /nutrition/{document} {
+        allow read: if advises(memberID) && sharesProgress(memberID);
+      }
+      match /nutritionEntries/{entryID} {
+        allow read: if advises(memberID) && sharesProgress(memberID);
+      }
+    }
+
+    // Feature 8. Who advises this member. Only the member decides, and only an advisor can be chosen.
+    match /nutritionClients/{memberID} {
+      allow read: if isOwner(memberID) || (signedIn() && resource.data.advisorID == request.auth.uid);
+      allow create, update: if isOwner(memberID)
+        && get(/databases/$(database)/documents/users/$(request.resource.data.advisorID)).data.role == 'advisor';
+      allow delete: if isOwner(memberID);
+    }
+
+    // Feature 8. An advisor writes their own plans, and assigns them only to their own clients.
+    match /mealPlans/{planID} {
+      allow read: if signedIn()
+        && (resource.data.advisorID == request.auth.uid || resource.data.clientID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.advisorID == request.auth.uid
+        && (!('clientID' in request.resource.data) || advises(request.resource.data.clientID));
+      allow update: if signedIn() && resource.data.advisorID == request.auth.uid
+        && request.resource.data.advisorID == request.auth.uid
+        && (!('clientID' in request.resource.data) || advises(request.resource.data.clientID));
+      allow delete: if signedIn() && resource.data.advisorID == request.auth.uid;
+    }
+
+    // Feature 8. Sent feedback can't be deleted. Sending a failed message again writes the same document.
+    match /nutritionFeedback/{feedbackID} {
+      allow read: if signedIn()
+        && (resource.data.advisorID == request.auth.uid || resource.data.clientID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.advisorID == request.auth.uid
+        && advises(request.resource.data.clientID);
+      allow update: if signedIn() && resource.data.advisorID == request.auth.uid
+        && request.resource.data.advisorID == request.auth.uid
+        && request.resource.data.clientID == resource.data.clientID;
     }
 
     // Feature 5.
@@ -52,7 +135,7 @@ service cloud.firestore {
       allow read, create: if signedIn();
       // Joining and leaving change the number of people by one, and never past the capacity.
       allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount'])
+        && changedFields().hasOnly(['participantCount'])
         && request.resource.data.participantCount - resource.data.participantCount in [1, -1]
         && request.resource.data.participantCount >= 0
         && request.resource.data.participantCount <= resource.data.capacity;
@@ -64,11 +147,61 @@ service cloud.firestore {
 
       match /liveMessages/{messageID} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.authorID == request.auth.uid;
+        // An SOS is never blocked, because someone may be hurt.
+        function canSend() {
+          return request.resource.data.kind == 'sos' || !isSanctioned();
+        }
+        allow create: if signedIn() && request.resource.data.authorID == request.auth.uid && canSend();
         // Sending a failed message again writes the same document.
         allow update: if signedIn()
           && resource.data.authorID == request.auth.uid
-          && request.resource.data.authorID == request.auth.uid;
+          && request.resource.data.authorID == request.auth.uid
+          && canSend();
+      }
+    }
+
+    // Friends (Features 10 and 11). One document per pair; its id is the two ids in order, so
+    // two people can't have two. `resource == null` lets the app ask whether one exists.
+    match /friendships/{friendshipID} {
+      function pair() {
+        return request.resource.data.memberIDs;
+      }
+
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIDs);
+      allow list, delete: if signedIn() && request.auth.uid in resource.data.memberIDs;
+      allow create: if signedIn()
+        && pair().size() == 2
+        && pair()[0] < pair()[1]
+        && friendshipID == pair()[0] + '_' + pair()[1]
+        && request.auth.uid in pair()
+        && request.resource.data.requesterID == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIDs
+        && resource.data.requesterID != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'accepted';
+    }
+
+    // Feature 10. Challenges between real members. `memberIDs` is everyone invited or taking part.
+    match /challenges/{challengeID} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIDs);
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIDs;
+      allow create: if signedIn()
+        && request.resource.data.hostID == request.auth.uid
+        && request.auth.uid in request.resource.data.memberIDs;
+      // Answering, scoring, and leaving (which takes out only the member themselves, never the host).
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIDs
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'memberIDs'])
+        && (request.resource.data.memberIDs == resource.data.memberIDs
+          || request.auth.uid != resource.data.hostID
+            && request.resource.data.memberIDs == resource.data.memberIDs.removeAll([request.auth.uid]));
+      allow delete: if signedIn() && request.auth.uid == resource.data.hostID;
+
+      match /cheers/{cheerID} {
+        allow read, create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/challenges/$(challengeID)).data.memberIDs;
       }
     }
 
@@ -78,10 +211,122 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
-    // Features 11 and 12, and the connection check.
-    match /communityPosts/{document=**} { allow read, write: if signedIn(); }
+    // Feature 11. Comments are saved inside the post. A banned member can still like a post.
+    match /communityPosts/{postID} {
+      allow read, delete: if signedIn();
+      allow create: if signedIn() && !isSanctioned();
+      allow update: if signedIn() && (changedFields().hasOnly(['likeCount']) || !isSanctioned());
+    }
     match /communityGroups/{document=**} { allow read, write: if signedIn(); }
-    match /chats/{document=**} { allow read, write: if signedIn(); }
+
+    // Feature 12. A banned member can still open a chat, vote, and leave.
+    match /chats/{chatID} {
+      allow read, delete: if signedIn();
+      allow create: if signedIn() && !isSanctioned();
+      allow update: if signedIn()
+        && (!changedFields().hasAny(['title', 'pinned', 'lastText']) || !isSanctioned());
+
+      match /messages/{messageID} {
+        allow read, delete: if signedIn();
+        allow create: if signedIn() && !isSanctioned();
+        allow update: if signedIn() && (changedFields().hasOnly(['votes', 'isRemoved']) || !isSanctioned());
+      }
+
+      match /presence/{memberID} { allow read, write: if signedIn(); }
+    }
+
+    // Feature 14. Coach and advisor accounts work the expert side of bookings.
+    function isExpertAccount() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['coach', 'advisor'];
+    }
+
+    // Feature 14. A booking is seen by the member who made it and by the coach or advisor it is with
+    // (an expert's id is their account id). Only the member creates one, as themselves; the expert
+    // answers it (status) and either side cancels it.
+    match /bookings/{bookingID} {
+      allow read: if signedIn()
+        && (resource.data.memberID == request.auth.uid || resource.data.expertID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.memberID == request.auth.uid;
+      allow update: if (signedIn() && resource.data.memberID == request.auth.uid
+          && changedFields().hasOnly(['reviewRating']))
+        || (signedIn() && resource.data.expertID == request.auth.uid && changedFields().hasOnly(['status']));
+      allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
+    }
+
+    // Feature 13. A coach's programs. Only coach accounts write them; a member reads the ones assigned to them.
+    match /coachPrograms/{programID} {
+      allow read: if isExpertAccount()
+        || (signedIn() && request.auth.uid in resource.data.get('assignedClientIDs', []));
+      allow write: if isExpertAccount();
+    }
+
+    // Feature 13. A workout a member shared with their coach by sending a form video. The member
+    // creates and updates it as themselves but never writes the feedback; the coach only adds feedback.
+    match /clientWorkouts/{workoutID} {
+      allow read: if signedIn() && (resource.data.clientID == request.auth.uid || isExpertAccount());
+      allow create: if signedIn() && request.resource.data.clientID == request.auth.uid
+        && !('feedback' in request.resource.data);
+      allow update: if (signedIn() && resource.data.clientID == request.auth.uid
+          && request.resource.data.clientID == request.auth.uid && !('feedback' in changedFields()))
+        || (isExpertAccount() && changedFields().hasOnly(['feedback']));
+    }
+
+    // Feature 2. A Haraka AI week plan a member sent to their coach. Only the two of them read it, and
+    // only the coach approves it.
+    match /planReviews/{planID} {
+      allow read: if signedIn()
+        && (resource.data.memberID == request.auth.uid || resource.data.coachID == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.memberID == request.auth.uid
+        && request.resource.data.status == 'sent';
+      // Sending a failed plan again writes the same document.
+      allow update: if signedIn()
+        && ((resource.data.memberID == request.auth.uid && request.resource.data.memberID == request.auth.uid
+            && request.resource.data.status == 'sent')
+          || (resource.data.coachID == request.auth.uid && changedFields().hasOnly(['status'])));
+      allow delete: if signedIn() && resource.data.memberID == request.auth.uid;
+    }
+
+    // Feature 14. One document per held expert hour, with no personal details, so every member can
+    // see which times are taken. It can't be overwritten, so two members can never hold one hour.
+    match /bookingSlots/{slotID} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if false;
+      allow delete: if signedIn();
+    }
+
+    // Feature 14. What an expert wrote about themselves and changed on their Schedule, and members'
+    // reviews. An expert changes only their own.
+    match /expertProfiles/{expertID} {
+      allow read: if signedIn();
+      allow write: if (isExpertAccount() && isOwner(expertID))
+        || (signedIn() && resource == null && request.resource.data.keys().hasOnly(['reviews']))
+        || (signedIn() && resource != null && changedFields().hasOnly(['reviews']));
+    }
+    match /gyms/{gymID} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || isExpertAccount();
+    }
+
+    // Notifications. Anyone signed in can tell someone something; only the owner reads, marks read or
+    // deletes: the account itself, coach and advisor accounts for an expert's inbox, admins for 'admins'.
+    // `pushTokens` keeps the phones of an account, for push notifications (functions/index.js).
+    match /inboxes/{inboxID} {
+      match /items/{itemID} {
+        allow create: if signedIn();
+        allow read, update, delete: if isOwner(inboxID)
+          || (inboxID == 'admins' && isAdmin())
+          || (inboxID.matches('expert-.*') && isExpertAccount());
+      }
+      match /pushTokens/{token} {
+        allow read, write: if isOwner(inboxID)
+          || (inboxID == 'admins' && isAdmin())
+          || (inboxID.matches('expert-.*') && isExpertAccount());
+      }
+    }
+
+    // The connection check.
     match /_health/{document=**} { allow read, write: if signedIn(); }
   }
 }

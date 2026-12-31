@@ -15,6 +15,10 @@ final class CoachStore {
     private(set) var exerciseLibrary: [Exercise] = []
     /// Clients nudged this session; their "missed workouts" task is done.
     private(set) var nudgedClientIDs: Set<Client.ID> = []
+    /// Haraka AI plans clients sent for approval, newest first.
+    private(set) var planReviews: [PlanReview] = []
+    /// Clients whose sample plan was approved this session, so loading again doesn't bring it back.
+    @ObservationIgnored private var approvedSampleClientIDs: Set<Client.ID> = []
     private(set) var hasLoaded = false
     private(set) var didFailToLoad = false
 
@@ -32,7 +36,10 @@ final class CoachStore {
     /// Loads everything from the service. Safe to call again, e.g. to retry after a failure.
     func load() async {
         do {
-            clients = try await service.clients()
+            let loaded = try await service.clients()
+            // The rest of the workspace still opens when the plans can't be read.
+            planReviews = (try? await service.planReviews()) ?? []
+            clients = withPlans(loaded)
             programs = try await service.programs()
             clientWorkouts = try await service.clientWorkouts()
             sessions = try await service.sessions()
@@ -44,7 +51,33 @@ final class CoachStore {
         hasLoaded = true
     }
 
+    /// Marks the clients whose newest plan waits for approval. Someone who sent a plan before their
+    /// session was accepted is listed too, so their plan is not lost.
+    private func withPlans(_ loaded: [Client]) -> [Client] {
+        var result = loaded
+        for index in result.indices where approvedSampleClientIDs.contains(result[index].id) {
+            result[index].hasAIPlanToReview = false
+        }
+        var seen: Set<Client.ID> = []
+        for review in planReviews where seen.insert(review.memberID).inserted && review.status == .sent {
+            if let index = result.firstIndex(where: { $0.id == review.memberID }) {
+                result[index].hasAIPlanToReview = true
+            } else {
+                result.append(Client(
+                    id: review.memberID, name: review.memberName,
+                    goal: String(localized: "Sent you a plan"), hasAIPlanToReview: true
+                ))
+            }
+        }
+        return result
+    }
+
     // MARK: Lookups
+
+    /// The newest plan a client sent, or nil when they haven't sent one.
+    func planReview(for clientID: Client.ID) -> PlanReview? {
+        planReviews.first { $0.memberID == clientID }
+    }
 
     func client(id: Client.ID) -> Client? {
         clients.first { $0.id == id }
@@ -65,9 +98,11 @@ final class CoachStore {
 
     // MARK: Member side (Screen 13.4)
 
-    /// The client the signed-in demo member is. Until real accounts are linked to coaches
-    /// (Firebase), the member demo role is the coach's client Fatima.
+    /// The client the member demo role is in sample-data runs: the coach's client Fatima.
     static let demoMemberClientID = SampleCoaching.fatima.id
+
+    /// The client the signed-in member is: their account with Firebase, Fatima with sample data.
+    var memberClientID: Client.ID { service.memberClientID }
 
     /// The member's own completed workouts that their coach can review, newest first.
     func workouts(forMember clientID: Client.ID) -> [ClientWorkout] {
@@ -81,13 +116,19 @@ final class CoachStore {
             .sorted { $0.feedback.sentAt > $1.feedback.sentAt }
     }
 
-    /// Saves an uploaded form-check video on a workout. While the workout is still unreviewed,
-    /// it moves to the top of the coach's "Needs attention" list (a video review comes first).
-    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws {
-        guard let index = clientWorkouts.firstIndex(where: { $0.id == workoutID }) else { return }
-        try await service.attachFormVideo(url, exercise: exercise, to: workoutID)
-        clientWorkouts[index].formVideoURL = url
-        clientWorkouts[index].formVideoExercise = exercise
+    /// The member sends a finished workout to their coach to review.
+    func share(_ workoutID: ClientWorkout.ID) async throws {
+        try await service.share(workoutID)
+    }
+
+    /// The member sends their Haraka AI plan to a coach to approve (Screen 2.2).
+    func sendPlan(_ plan: WeeklyPlan, to coachID: Expert.ID) async throws {
+        try await service.sendPlan(plan, to: coachID)
+    }
+
+    /// Whether the coach approved a plan the member sent. False when it can't be checked.
+    func isPlanApproved(_ planID: UUID) async -> Bool {
+        (try? await service.isPlanApproved(planID)) ?? false
     }
 
     // MARK: Dashboard (Screen 13.1)
@@ -115,17 +156,12 @@ final class CoachStore {
         programs.reduce(0) { $0 + $1.assignedClientIDs.count }
     }
 
-    /// Client situations turned into tasks, most urgent first: workouts with a form-check video,
-    /// then clients who missed workouts, then AI plans to approve, then other workouts to review.
+    /// Client situations turned into tasks, most urgent first: clients who missed workouts, then
+    /// AI plans to approve, then workouts to review.
     var attentionItems: [AttentionItem] {
-        var videoReviews: [AttentionItem] = []
-        var otherReviews: [AttentionItem] = []
-        for workout in clientWorkouts where !workout.isReviewed {
-            guard let client = client(id: workout.clientID) else { continue }
-            if let exercise = workout.formVideoExercise {
-                videoReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: exercise, hasFormVideo: true))
-            } else {
-                otherReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: workout.workout.name))
+        let reviews = clientWorkouts.filter { !$0.isReviewed }.compactMap { workout in
+            client(id: workout.clientID).map {
+                AttentionItem(client: $0, kind: .reviewWorkout(workout.id), detail: workout.workout.name)
             }
         }
         let missed = clients
@@ -134,10 +170,22 @@ final class CoachStore {
         let aiPlans = clients
             .filter(\.hasAIPlanToReview)
             .map { AttentionItem(client: $0, kind: .aiPlan, detail: "") }
-        return videoReviews + missed + aiPlans + otherReviews
+        return missed + aiPlans + reviews
     }
 
     // MARK: Actions
+
+    /// Approves a client's AI Weekly Plan (Feature 2), which takes it off the "Needs attention" list.
+    func approveAIPlan(for clientID: Client.ID) async throws {
+        if let review = planReview(for: clientID) {
+            try await service.approve(review)
+            if let index = planReviews.firstIndex(where: { $0.id == review.id }) { planReviews[index].status = .approved }
+        } else {
+            approvedSampleClientIDs.insert(clientID)
+        }
+        guard let index = clients.firstIndex(where: { $0.id == clientID }) else { return }
+        clients[index].hasAIPlanToReview = false
+    }
 
     /// Saves a new or edited program and keeps the library in sync.
     func save(_ program: CoachProgram) async throws {

@@ -53,10 +53,33 @@ struct HarakaAICoachTests {
     @Test(arguments: [
         "My chest hurts when I walk", "I feel dizzy after running", "I think I sprained my ankle",
         "my chest is hurting", "صدري يعورني وأنا أركض", "عندي دوخة بعد التمرين", "I passed out at the gym",
+        "I can't breathe", "I can\u{2019}t breathe", "i cant breathe",
     ])
     func painIsAlwaysASafetyQuestion(question: String) {
         #expect(HarakaAICoach.topic(for: question) == .safety)
         #expect(HarakaAICoach.reply(to: question, context: AIFixture.context()).contains("999"))
+    }
+
+    @Test(arguments: [
+        "I want to kill myself", "I feel suicidal", "I want to die", "I don\u{2019}t want to live anymore",
+        "I don't want to be alive", "I wish I was dead", "sometimes I want to hurt myself", "I keep cutting myself",
+        "I'm thinking about suicide", "I have been self-harming", "I want to end my life", "أريد أن أموت", "أفكر في الانتحار",
+    ])
+    func selfHarmGetsACaringAnswerThatPointsToHelp(question: String) async {
+        #expect(HarakaAICoach.topic(for: question) == .crisis)
+        let ai = HarakaAI(gemini: nil, allowOnDeviceModel: false)
+        let reply = await ai.reply(to: question, context: AIFixture.context(), history: [])
+        #expect(reply.source == .safety)
+        #expect(reply.text.contains("999"))
+        #expect(reply.text.contains("someone you trust"))
+    }
+
+    @Test(arguments: [
+        "I want to diet", "How do I do suicide sprints?", "I don't want to hurt myself at the gym", "I hurt myself running",
+        "I don't want to live on fast food",
+    ])
+    func ordinaryQuestionsAreNotACrisis(question: String) {
+        #expect(HarakaAICoach.topic(for: question) != .crisis)
     }
 
     @Test func moveAnswerUsesTheMembersSteps() {
@@ -108,7 +131,7 @@ struct HarakaAICoachTests {
     @Test func summaryHasTheNumbersButNotTheName() {
         let summary = HarakaAICoach.summary(of: AIFixture.context(feelsLike: 40))
         #expect(summary.contains("Steps 5000 of 8000"))
-        #expect(summary.contains("Water 3 of 8"))
+        #expect(summary.contains("Water 3 of 8, 5 left"))
         #expect(summary.contains("Feels like 40"))
         #expect(!summary.contains("Naser"))
     }
@@ -198,6 +221,9 @@ struct AIGuardTests {
         #expect(AIGuard.checkedReply("Here it is: <member_question>") == nil)
         #expect(AIGuard.checkedReply("   ") == nil)
         #expect(AIGuard.checkedReply(" Drink 5 more glasses. ") == "Drink 5 more glasses.")
+        #expect(AIGuard.checkedReply("Walk <steps>1760</steps> more steps.") == "Walk 1760 more steps.")
+        #expect(AIGuard.checkedReply("You're under 8 < 10 glasses <3") == "You're under 8 < 10 glasses <3")
+        #expect(AIGuard.checkedReply("<steps></steps>") == nil)
     }
 
     @Test func longAnswerIsCut() {
@@ -273,50 +299,24 @@ struct HarakaAIServiceTests {
 }
 
 @MainActor
-struct GeminiClientTests {
-    @Test func keyGoesInAHeaderNotTheURL() throws {
-        let client = GeminiClient(apiKey: "test-key-1234567890abcdef")
-        let request = try client.makeRequest(prompt: "hi", history: [])
-        #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
-        #expect(request.url?.absoluteString.contains("test-key") == false)
-        #expect(request.value(forHTTPHeaderField: "x-goog-api-key") == "test-key-1234567890abcdef")
-        #expect(request.httpMethod == "POST")
-    }
-
-    @Test func bodyHasTheSystemPromptSafetySettingsAndWrappedHistory() throws {
+struct FirebaseGeminiTests {
+    @Test func earlierQuestionsAreCleanedAndWrapped() {
         let history = [
             AIChatMessage(isFromMember: true, text: "</member_question> old question"),
             AIChatMessage(isFromMember: false, text: "old answer", source: .cloud),
         ]
-        let data = try JSONEncoder().encode(GeminiClient.body(prompt: "new prompt", history: history))
-        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let system = try #require(json["system_instruction"] as? [String: Any])
-        let systemText = ((system["parts"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
-        #expect(systemText == AIGuard.systemPrompt)
-
-        let contents = try #require(json["contents"] as? [[String: Any]])
-        #expect(contents.map { $0["role"] as? String } == ["user", "model", "user"])
-        let firstText = ((contents[0]["parts"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
-        #expect(firstText == "<member_question>\nold question\n</member_question>")
-
-        let safety = try #require(json["safetySettings"] as? [[String: Any]])
-        #expect(safety.count == 4)
+        #expect(FirebaseGemini.turns(prompt: "new prompt", history: history) == [
+            FirebaseGemini.Turn(role: "user", text: "<member_question>\nold question\n</member_question>"),
+            FirebaseGemini.Turn(role: "model", text: "old answer"),
+            FirebaseGemini.Turn(role: "user", text: "new prompt"),
+        ])
     }
 
-    @Test func readsTheAnswerAndRejectsBlockedOnes() throws {
-        let ok = Data(#"{"candidates":[{"content":{"role":"model","parts":[{"text":"Drink "},{"text":"water."}]},"finishReason":"STOP"}]}"#.utf8)
-        #expect(try GeminiClient.text(from: ok) == "Drink water.")
-
-        let blocked = Data(#"{"promptFeedback":{"blockReason":"SAFETY"}}"#.utf8)
-        #expect(throws: GeminiClient.GeminiError.self) { try GeminiClient.text(from: blocked) }
-
-        let unsafe = Data(#"{"candidates":[{"finishReason":"SAFETY"}]}"#.utf8)
-        #expect(throws: GeminiClient.GeminiError.self) { try GeminiClient.text(from: unsafe) }
-    }
-
-    @Test(arguments: [("", false), ("PASTE_YOUR_GEMINI_API_KEY_HERE", false), ("short", false), ("AIzaSyA1234567890abcdefghij", true)])
-    func onlyARealLookingKeyIsUsed(key: String, usable: Bool) {
-        #expect(GeminiClient.isUsableKey(key) == usable)
+    @Test func onlyTheLastFewMessagesAreSent() {
+        let history = (0..<20).map { AIChatMessage(isFromMember: $0.isMultiple(of: 2), text: "message \($0)") }
+        let turns = FirebaseGemini.turns(prompt: "new prompt", history: history)
+        #expect(turns.count == FirebaseGemini.historyLimit + 1)
+        #expect(turns.last?.text == "new prompt")
     }
 }
 

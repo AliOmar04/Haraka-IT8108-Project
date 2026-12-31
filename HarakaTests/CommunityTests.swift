@@ -132,6 +132,17 @@ struct CommunityFeedTests {
 @MainActor
 struct CreatePostTests {
 
+    @Test func aNewPostIsForEveryoneUnlessTheMemberChangesIt() async throws {
+        let store = await Fixture.store()
+        var draft = PostDraft()
+        draft.text = "Morning run done"
+
+        let post = try await store.publish(draft)
+
+        #expect(post.audience == .everyone)
+        #expect(SampleCommunity.isVisible(post, to: "anotherAccount"), "Other members see it")
+    }
+
     @Test func draftNeedsContentAndAGroupWhenPostingToOne() {
         var draft = PostDraft()
         #expect(!draft.isValid)
@@ -168,6 +179,19 @@ struct CreatePostTests {
         #expect(store.feed.first?.id == post.id)
         #expect(post.text == "Leg day!")
         #expect(post.authorName == store.memberName)
+    }
+
+    @Test func postingTheSameDraftAgainDoesNotMakeASecondPost() async throws {
+        let store = await Fixture.store()
+        var draft = PostDraft()
+        draft.text = "Leg day!"
+
+        let first = try await store.publish(draft)
+        let second = try await store.publish(draft)
+
+        #expect(first.id == second.id)
+        #expect(store.feed.filter { $0.id == first.id }.count == 1)
+        #expect(PostDraft().id != draft.id, "A new draft is a new post")
     }
 
     @Test func invalidDraftIsRejected() async {
@@ -325,9 +349,61 @@ struct SharedWorkoutPostTests {
         #expect(store.posts.count == before)
     }
 
+    @Test func sharingStopsWhenAnotherAccountSignsInHalfway() async {
+        let service = SwitchingAccountService()
+        let store = CommunityStore(service: service, now: { Fixture.now })
+
+        await store.publishSharedWorkouts([Fixture.workout(shared: true), Fixture.workout(shared: true)])
+
+        // The first one belongs to A. B signed in while it was being saved, so the second isn't sent.
+        #expect(service.published.map(\.authorID) == ["A"])
+    }
+
     @Test func attachmentSummarisesTheWorkout() {
         let attachment = CommunityStore.attachment(for: Fixture.workout(shared: false, record: true))
 
         #expect(CommunityFormat.workoutDetails(attachment) == "42 min · 312 kcal · PR: Bench 40 kg")
+    }
+}
+
+/// Account A is signed in until the first post is saved, then account B.
+@MainActor
+private final class SwitchingAccountService: CommunityService {
+    private(set) var memberID = "A"
+    var memberName: String { memberID }
+    private(set) var published: [CommunityPost] = []
+
+    func publish(_ post: CommunityPost) async throws -> CommunityPost {
+        published.append(post)
+        memberID = "B"
+        return post
+    }
+
+    func posts() async throws -> [CommunityPost] { [] }
+    func groups() async throws -> [CommunityGroup] { [] }
+    func reportedPostIDs() async throws -> Set<CommunityPost.ID> { [] }
+    func report(_ target: CommunityReport.Target, reason: String) async throws {}
+    func delete(postID: CommunityPost.ID) async throws {}
+    func deleteGroup(_ groupID: CommunityGroup.ID) async throws {}
+
+    // Not used by the test.
+    func publish(_ draft: PostDraft) async throws -> CommunityPost { throw CommunityError.notFound }
+    func editText(_ text: String, postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup { throw CommunityError.notFound }
+    func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func addComment(_ text: String, id: PostComment.ID, to postID: CommunityPost.ID) async throws -> CommunityPost {
+        throw CommunityError.notFound
+    }
+    func setJoined(_ joined: Bool, groupID: CommunityGroup.ID) async throws -> CommunityGroup {
+        throw CommunityError.notFound
+    }
+    func setGoing(
+        _ going: Bool, eventID: GroupEvent.ID, groupID: CommunityGroup.ID
+    ) async throws -> CommunityGroup {
+        throw CommunityError.notFound
     }
 }

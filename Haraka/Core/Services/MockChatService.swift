@@ -88,13 +88,23 @@ final class MockChatService: ChatService {
     // MARK: Opening and starting chats
 
     func open(_ target: ChatTarget) async throws -> ChatConversation {
+        if let personID = target.personID {
+            return try await startDirectChat(with: ChatPerson(id: personID, name: target.title))
+        }
         if var chat = chats[target.id] {
+            guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
             let needsAdmin = chat.adminIDs.isEmpty
             if chat.kind != .direct, !chat.memberIDs.contains(memberID) || needsAdmin {
-                if !chat.memberIDs.contains(memberID) { chat.memberIDs.append(memberID) }
+                let isNew = !chat.memberIDs.contains(memberID)
+                if isNew { chat.memberIDs.append(memberID) }
                 if needsAdmin { chat.adminIDs = [memberID] }
                 chat.memberNames[memberID] = memberName
                 save(chat)
+                if isNew {
+                    let note = ChatMessage.joined(ChatPerson(id: memberID, name: memberName), at: now())
+                    storedMessages[chat.id]?.removeAll { $0.id == note.id }
+                    append(note, to: chat.id, countsAsActivity: false)
+                }
             }
             return chat
         }
@@ -143,10 +153,46 @@ final class MockChatService: ChatService {
         return chat
     }
 
+    // MARK: People in a private group
+
+    func addPerson(_ person: ChatPerson, to chatID: String) async throws {
+        guard var chat = chats[chatID] else { throw ChatError.notFound }
+        guard ChatLogic.canManagePeople(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
+        guard !chat.memberIDs.contains(person.id) else { return }
+        chat.memberIDs.append(person.id)
+        chat.memberNames[person.id] = person.name
+        save(chat)
+        note(String(localized: "\(memberName) added \(person.name)"), in: chatID)
+    }
+
+    func removePerson(_ person: ChatPerson, from chatID: String) async throws {
+        guard var chat = chats[chatID] else { throw ChatError.notFound }
+        guard ChatLogic.canManagePeople(in: chat, viewer: memberID), person.id != memberID else {
+            throw ChatError.notAllowed
+        }
+        guard chat.memberIDs.contains(person.id) else { return }
+        chat.memberIDs.removeAll { $0 == person.id }
+        chat.adminIDs.removeAll { $0 == person.id }
+        chat.memberNames[person.id] = nil
+        chat.unread[person.id] = nil
+        chat.reads[person.id] = nil
+        save(chat)
+        note(String(localized: "\(memberName) removed \(person.name)"), in: chatID)
+    }
+
+    /// A note from the chat itself. It doesn't count as a new message.
+    private func note(_ text: String, in chatID: String) {
+        append(
+            ChatMessage(kind: .system, senderID: memberID, senderName: memberName, text: text, createdAt: now()),
+            to: chatID, countsAsActivity: false
+        )
+    }
+
     // MARK: Messages
 
     func send(_ content: ChatContent, in chatID: String) async throws {
-        guard chats[chatID] != nil else { throw ChatError.notFound }
+        guard let chat = chats[chatID] else { throw ChatError.notFound }
+        guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
         let message = try content.makeMessage(senderID: memberID, senderName: memberName, now: now())
         append(message, to: chatID)
 
@@ -192,6 +238,14 @@ final class MockChatService: ChatService {
         chat.memberNames[memberID] = nil
         chat.unread[memberID] = nil
         chat.reads[memberID] = nil
+        save(chat)
+    }
+
+    func close(_ chatID: String) async {
+        guard var chat = chats[chatID] else { return }
+        chat.memberIDs = []
+        chat.adminIDs = []
+        chat.isClosed = true
         save(chat)
     }
 
@@ -314,6 +368,10 @@ enum SampleChat {
     static let drMaryam = ChatPerson(id: "sample-maryam", name: "Dr. Maryam (Nutrition)", role: .advisor)
 
     /// People New Chat lists in sample mode.
+    /// A friend in the sample Friends list.
+    static let fatima = ChatPerson(id: "fatima", name: "Fatima K.", role: .member)
+    static let coachIDs: Set<String> = [coachSara.id, drMaryam.id]
+
     static let people = [coachSara, drMaryam, ali, khalid, ahmed]
 
     private static let replies = [
@@ -346,20 +404,22 @@ enum SampleChat {
             votes: ["v1": "option0", "v2": "option0", "v3": "option0", "v4": "option0", "v5": "option1", "v6": "option1"],
             createdAt: ago(hours: 1, minutes: 20)
         )
+        // The sample Steps Battle ends three days from now.
+        let lastDay = now.addingTimeInterval(3 * 86_400).formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US")))
         let stepsMessages = [
             text("steps-1", khalid, "Who is up for the evening walk at Arad Fort?", ago(hours: 2)),
             text("steps-2", ChatPerson(id: memberID, name: memberName, role: .member), "I'm in! 7 PM?", ago(hours: 1, minutes: 50)),
             walk,
             poll,
-            text("steps-3", ali, "2k more steps and I pass you !", ago(minutes: 12)),
+            text("steps-3", ali, "2k more steps and I pass you!", ago(minutes: 12)),
         ]
         let steps = ChatConversation(
             id: stepsID, kind: .challenge, title: "Steps Battle",
             memberIDs: [memberID, ali.id, khalid.id, ahmed.id, "sample-noor", "sample-omar"],
             memberNames: [memberID: memberName, ali.id: ali.name, khalid.id: khalid.name, ahmed.id: ahmed.name,
                           "sample-noor": "Noor", "sample-omar": "Omar"],
-            adminIDs: [memberID], pinned: "Challenge ends Saturday 11:59 PM",
-            lastText: "2k more steps and I pass you !", lastSenderID: ali.id, lastSenderName: ali.name,
+            adminIDs: [memberID], pinned: "Challenge ends \(lastDay) 11:59 PM",
+            lastText: "2k more steps and I pass you!", lastSenderID: ali.id, lastSenderName: ali.name,
             lastMessageAt: ago(minutes: 12), unread: [memberID: 3], reads: [:], createdAt: ago(days: 4)
         )
 
@@ -382,9 +442,9 @@ enum SampleChat {
             lastMessageAt: ago(hours: 3), unread: [memberID: 12], createdAt: ago(days: 30)
         )
 
-        // Sunset Walk · Live (the chat of a live group activity, Feature 5).
+        // Waterfront Walk · Live (the chat of a live group activity, Feature 5).
         let sunset = ChatConversation(
-            id: "live_sunset-walk", kind: .live, title: "Sunset Walk · Live",
+            id: "live_sunset-walk", kind: .live, title: "Waterfront Walk · Live",
             memberIDs: [memberID, ali.id], memberNames: [memberID: memberName, ali.id: ali.name],
             lastText: "Location sharing ended", lastSenderID: ali.id, lastSenderName: ali.name,
             lastMessageAt: ago(days: 1), createdAt: ago(days: 1, hours: 2)
@@ -399,7 +459,17 @@ enum SampleChat {
             lastMessageAt: ago(days: 3), createdAt: ago(days: 20)
         )
 
+        // Fatima K., a friend.
+        let fatimaID = ChatLogic.directID(memberID, fatima.id)
+        let friend = ChatConversation(
+            id: fatimaID, kind: .direct, title: fatima.name,
+            memberIDs: [memberID, fatima.id], memberNames: [memberID: memberName, fatima.id: fatima.name],
+            lastText: "Same time tomorrow?", lastSenderID: fatima.id, lastSenderName: fatima.name,
+            lastMessageAt: ago(hours: 5), createdAt: ago(days: 12)
+        )
+
         let messages: [String: [ChatMessage]] = [
+            fatimaID: [text("fatima-1", fatima, "Same time tomorrow?", ago(hours: 5))],
             stepsID: stepsMessages,
             saraID: [
                 text("sara-1", ChatPerson(id: memberID, name: memberName, role: .member), "Finished the upper body session.", ago(hours: 1)),
@@ -409,6 +479,6 @@ enum SampleChat {
             maryamID: [text("maryam-1", drMaryam, "Sent you a new meal plan", ago(days: 3))],
             "live_sunset-walk": [text("sunset-1", ali, "Location sharing ended", ago(days: 1))],
         ]
-        return ([steps, sara, runners, sunset, maryam], messages)
+        return ([steps, sara, runners, friend, sunset, maryam], messages)
     }
 }

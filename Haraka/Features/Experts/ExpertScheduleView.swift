@@ -33,8 +33,18 @@ struct ExpertScheduleView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, Spacing.cardGap * 3)
                 } else {
-                    requestsCard
-                    sessionsCard
+                    if store.allExperts.contains(where: { $0.id == expertID && !$0.isVerified }) {
+                        Text("Members can find and book you once an admin approves your account.")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityIdentifier("schedule.pending")
+                    }
+                    // iPad: side by side, so a short row isn't stretched over the full width.
+                    AdaptiveColumns {
+                        requestsCard
+                    } trailing: {
+                        sessionsCard
+                    }
                     ExpertAvailabilityCard(expertID: expertID)
                 }
             }
@@ -46,7 +56,7 @@ struct ExpertScheduleView: View {
         .navigationTitle("Schedule")
         .navigationBarTitleDisplayMode(.large)
         .task {
-            if !store.hasLoaded { await store.load() }
+            await store.refresh()
         }
         .harakaAnimation(Motion.standard, value: requestRows.map(\.id))
         .confirmationDialog(
@@ -103,7 +113,13 @@ struct ExpertScheduleView: View {
                 Text(verbatim: booking.start.formatted(date: .complete, time: .shortened))
                     .font(.haraka.subheadline.weight(.semibold))
                     .foregroundStyle(.textPrimary)
-                Text("\(String(localized: booking.mode == .online ? "Online video" : "In person")) · \(booking.price) BD")
+                if !booking.memberName.isEmpty {
+                    Text(verbatim: booking.memberName)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textPrimary)
+                        .accessibilityIdentifier("schedule.request.member.\(index)")
+                }
+                Text("In person · \(booking.price) BD")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
                 if !booking.note.isEmpty {
@@ -172,7 +188,12 @@ struct ExpertScheduleView: View {
                             Text(verbatim: booking.start.formatted(date: .abbreviated, time: .shortened))
                                 .font(.haraka.subheadline.weight(.semibold))
                                 .foregroundStyle(.textPrimary)
-                            Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
+                            if !booking.memberName.isEmpty {
+                                Text(verbatim: booking.memberName)
+                                    .font(.haraka.caption)
+                                    .foregroundStyle(.textPrimary)
+                            }
+                            Text("In person")
                                 .font(.haraka.caption)
                                 .foregroundStyle(.textSecondary)
                         }

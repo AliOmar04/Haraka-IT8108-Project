@@ -14,42 +14,51 @@ import Foundation
 ///   `.../deletedPosts/{postID}`: what this member did, so "Liked", "Joined" and "Going" survive
 ///   closing the app, a reported post stays hidden, and a deleted workout post isn't made again.
 ///
-/// `memberID` is this phone's member id (`DeviceMemberID`) until real sign-in (Feature 1) exists,
-/// and then the Firebase user id. Nothing else in this file has to change.
+/// `memberID` and `memberName` are the signed-in account's (its Firebase user id and name).
 ///
-/// Until there are real friends, "Friends" posts of other phones are not shown (see
-/// `SampleCommunity.isVisible`). Photos are stored inside the post, so they are kept small; media
-/// storage (Cloudinary) replaces that.
+/// "Friends" posts are only shown to the author's friends (see `SampleCommunity.isVisible`). Photos are uploaded to Cloudinary first and the post keeps their
+/// addresses. Deleting a post doesn't delete its photos there: that needs a secret key, which an app
+/// must not hold.
 final class FirestoreCommunityService: CommunityService {
 
     private let database: Firestore
     private let memberIDProvider: () -> String
+    private let memberNameProvider: () -> String
+    private let loadFriendIDs: () async throws -> Set<String>
+    private let media: any MediaUploadService
     private let now: () -> Date
     private let calendar: Calendar
     private let timeout: Duration
 
     /// - Parameters:
     ///   - memberID: the member's id, read each time it is needed (it changes on sign-in).
+    ///   - memberName: the member's name, shown on their posts and comments.
+    ///   - friendIDs: the member's friends, whose "Friends" posts are shown.
+    ///   - media: where a post's photos are uploaded.
     ///   - now: the current date (injectable for tests).
     ///   - timeout: how long to wait for the database before giving up (e.g. no internet).
     init(
         database: Firestore = .firestore(),
         memberID: @escaping () -> String,
+        memberName: @escaping () -> String,
+        friendIDs: @escaping () async throws -> Set<String> = { [] },
+        media: any MediaUploadService = MediaUploads.makeService(),
         now: @escaping () -> Date = { .now },
         calendar: Calendar = .current,
         timeout: Duration = .seconds(10)
     ) {
         self.database = database
         self.memberIDProvider = memberID
+        self.memberNameProvider = memberName
+        self.loadFriendIDs = friendIDs
+        self.media = media
         self.now = now
         self.calendar = calendar
         self.timeout = timeout
     }
 
     var memberID: String { memberIDProvider() }
-
-    /// The same sample member as `MockCommunityService`, so "You" matches the rest of the app.
-    var memberName: String { MockSessionService.sampleUser(for: .member).name }
+    var memberName: String { memberNameProvider() }
 
     // MARK: Collections
 
@@ -65,15 +74,15 @@ final class FirestoreCommunityService: CommunityService {
 
     func posts() async throws -> [CommunityPost] {
         try await withDeadline(timeout) { [self] in
-            var all = try await fetchPosts()
-            if SampleCommunity.needsSamplePosts(existing: all, now: now()) {
-                try await seedSamplePosts()
-                all = try await fetchPosts()
-            }
+            let all = try await fetchPosts()
             let liked = try await ids(in: memberCollection("likedPosts"))
+            let friends = try await loadFriendIDs()
             let member = memberID
             return all
-                .filter { SampleCommunity.isVisible($0, to: member) }
+                // Earlier versions of the app saved sample posts in the database, and a phone that
+                // still has one can add them again. They are never shown.
+                .filter { !SampleCommunity.samplePostIDs.contains($0.id) }
+                .filter { SampleCommunity.isVisible($0, to: member, friendIDs: friends) }
                 .map { post in
                     var post = post
                     post.isLikedByMember = liked.contains(post.id)
@@ -84,17 +93,7 @@ final class FirestoreCommunityService: CommunityService {
 
     func groups() async throws -> [CommunityGroup] {
         try await withDeadline(timeout) { [self] in
-            var all = try await fetchGroups()
-            let missing = SampleCommunity.missingSampleGroups(in: all)
-            if !missing.isEmpty {
-                try await seedSampleGroups(missing)
-                all = try await fetchGroups()
-            }
-            let stale = SampleCommunity.groupsNeedingNewEvents(in: all, now: now())
-            if !stale.isEmpty {
-                try await renewEvents(of: stale)
-                all = try await fetchGroups()
-            }
+            let all = try await fetchGroups()
             let joined = try await ids(in: memberCollection("joinedGroups"))
             let going = try await ids(in: memberCollection("goingEvents"))
             return all.map { memberView(of: $0, joined: joined.contains($0.id), going: going) }
@@ -111,9 +110,9 @@ final class FirestoreCommunityService: CommunityService {
 
     func publish(_ draft: PostDraft) async throws -> CommunityPost {
         guard draft.isValid else { throw CommunityError.invalidDraft }
-        guard draft.photos.reduce(0, { $0 + $1.count }) <= Self.maxPhotoBytes else {
-            throw CommunityError.photosTooLarge
-        }
+        try await checkNotSuspended()
+        // Read before the upload, which takes a while: the post belongs to whoever tapped Post.
+        let author = GroupMember(id: memberID, name: memberName)
 
         let group = try await withDeadline(timeout) { [self] in
             guard draft.audience == .group else { return nil as CommunityGroup? }
@@ -124,27 +123,47 @@ final class FirestoreCommunityService: CommunityService {
             return group
         }
 
+        let photoURLs = try await withDeadline(Self.photoTimeout) { [media] in
+            try await PostPhotoUploads.upload(draft.photos, with: media)
+        }
+
         let post = CommunityPost(
-            id: UUID().uuidString,
-            authorID: memberID,
-            authorName: memberName,
+            id: draft.id,
+            authorID: author.id,
+            authorName: author.name,
             groupID: group?.id,
             groupName: group?.name,
             createdAt: now(),
             text: draft.trimmedText,
             attachment: draft.attachment,
-            photos: draft.photos,
+            photoURLs: photoURLs,
             likeCount: 0,
             audience: draft.audience
         )
-        let fields = try Firestore.Encoder().encode(post)
         let reference = postsCollection.document(post.id)
 
-        try await withDeadline(timeout) { try await reference.setData(fields) }
-        return post
+        return try await withDeadline(timeout) { [database] in
+            let result = try await database.runTransaction { transaction, errorPointer -> Any? in
+                do {
+                    let snapshot = try transaction.getDocument(reference)
+                    var saved = post
+                    // An earlier try did arrive: its likes and comments stay.
+                    if snapshot.exists, let earlier = try? snapshot.data(as: CommunityPost.self) {
+                        saved = post.keepingReactions(of: earlier)
+                    }
+                    transaction.setData(try Firestore.Encoder().encode(saved), forDocument: reference)
+                    return saved
+                } catch {
+                    errorPointer?.pointee = error as NSError
+                    return nil
+                }
+            }
+            return try Self.value(result, as: CommunityPost.self)
+        }
     }
 
     func publish(_ post: CommunityPost) async throws -> CommunityPost {
+        try await checkNotSuspended()
         let reference = postsCollection.document(post.id)
         let deleted = memberCollection("deletedPosts").document(post.id)
         let fields = try Firestore.Encoder().encode(post)
@@ -160,7 +179,12 @@ final class FirestoreCommunityService: CommunityService {
                     }
                     let snapshot = try transaction.getDocument(reference)
                     if snapshot.exists, let existing = try? snapshot.data(as: CommunityPost.self) {
-                        return existing
+                        // Shared before posts belonged to accounts: it becomes this account's post.
+                        guard let updated = SampleCommunity.handedOver(existing, to: post) else { return existing }
+                        transaction.updateData(
+                            ["authorID": updated.authorID, "authorName": updated.authorName], forDocument: reference
+                        )
+                        return updated
                     }
                     transaction.setData(fields, forDocument: reference)
                     return post
@@ -170,6 +194,30 @@ final class FirestoreCommunityService: CommunityService {
                 }
             }
             return try Self.value(result, as: CommunityPost.self)
+        }
+    }
+
+    func editText(_ text: String, postID: CommunityPost.ID) async throws -> CommunityPost {
+        try await checkNotSuspended()
+        let reference = postsCollection.document(postID)
+        let likedRef = memberCollection("likedPosts").document(postID)
+        let member = memberID
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let date = now()
+
+        return try await withDeadline(timeout) {
+            let snapshot = try await reference.getDocument()
+            // Members may only change their own posts.
+            guard snapshot.exists, var post = try? snapshot.data(as: CommunityPost.self),
+                  post.authorID == member else { throw CommunityError.notFound }
+            guard post.canChangeText(to: text) else { throw CommunityError.invalidDraft }
+
+            // Only these two fields, so a like or a comment at the same moment is kept.
+            try await reference.updateData(["text": trimmed, "editedAt": Timestamp(date: date)])
+            post.text = trimmed
+            post.editedAt = date
+            post.isLikedByMember = try await likedRef.getDocument().exists
+            return post
         }
     }
 
@@ -226,18 +274,30 @@ final class FirestoreCommunityService: CommunityService {
         }
     }
 
-    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
+    /// A suspended or banned member can still read, but not post or comment.
+    private func checkNotSuspended() async throws {
+        if await FirebaseAdminService.isSanctioned(memberID) { throw CommunityError.suspended }
+    }
+
+    func addComment(_ text: String, id: PostComment.ID, to postID: CommunityPost.ID) async throws -> CommunityPost {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CommunityError.emptyComment }
+        guard trimmed.count <= PostComment.maxLength else { throw CommunityError.commentTooLong }
+        try await checkNotSuspended()
 
-        let comment = PostComment(id: UUID().uuidString, authorName: memberName, text: trimmed, createdAt: now())
+        let comment = PostComment(id: id, authorName: memberName, text: trimmed, createdAt: now())
         let encoded = try Firestore.Encoder().encode(comment)
         let reference = postsCollection.document(postID)
         let likedRef = memberCollection("likedPosts").document(postID)
 
         return try await withDeadline(timeout) {
-            guard try await reference.getDocument().exists else { throw CommunityError.notFound }
-            try await reference.updateData(["comments": FieldValue.arrayUnion([encoded])])
+            let before = try await reference.getDocument()
+            guard before.exists else { throw CommunityError.notFound }
+            // An earlier try that seemed to fail may have arrived after all.
+            let saved = try? before.data(as: CommunityPost.self)
+            if saved?.comments.contains(where: { $0.id == id }) != true {
+                try await reference.updateData(["comments": FieldValue.arrayUnion([encoded])])
+            }
 
             let snapshot = try await reference.getDocument()
             guard var post = try? snapshot.data(as: CommunityPost.self) else { throw CommunityError.notFound }
@@ -248,10 +308,42 @@ final class FirestoreCommunityService: CommunityService {
 
     // MARK: CommunityService: groups
 
+    func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup {
+        guard draft.isValid else { throw CommunityError.invalidDraft }
+        try await checkNotSuspended()
+
+        let group = draft.makeGroup(
+            host: GroupMember(id: memberID, name: memberName), rules: SampleCommunity.defaultRules
+        )
+        // "Joined" is each member's own record, so the shared document doesn't say it.
+        var stored = group
+        stored.isJoined = false
+        let batch = database.batch()
+        batch.setData(try Firestore.Encoder().encode(stored), forDocument: groupsCollection.document(group.id))
+        batch.setData(["joinedAt": Timestamp(date: now())], forDocument: memberCollection("joinedGroups").document(group.id))
+        try await withDeadline(timeout) { try await batch.commit() }
+        return group
+    }
+
+    func deleteGroup(_ groupID: CommunityGroup.ID) async throws {
+        let reference = groupsCollection.document(groupID)
+        let joined = memberCollection("joinedGroups").document(groupID)
+        let member = memberID
+        let batch = database.batch()
+        batch.deleteDocument(reference)
+        batch.deleteDocument(joined)
+        try await withDeadline(timeout) {
+            let snapshot = try await reference.getDocument()
+            guard snapshot.exists, let group = try? snapshot.data(as: CommunityGroup.self),
+                  group.isHosted(by: member) else { throw CommunityError.notFound }
+            try await batch.commit()
+        }
+    }
+
     func setJoined(_ joined: Bool, groupID: CommunityGroup.ID) async throws -> CommunityGroup {
         let member = GroupMember(id: memberID, name: memberName)
         return try await changeGroup(groupID) { group, wasJoined, goingFlags in
-            guard wasJoined != joined else { return }
+            guard wasJoined != joined, !group.isHosted(by: member.id) else { return }
             group.setJoined(joined)
             group.members.removeAll { $0.id == member.id }
             if joined { group.members.append(member) }
@@ -305,13 +397,19 @@ final class FirestoreCommunityService: CommunityService {
             try await reportReference.setData(fields)
             try await reportedRef?.setData(["reportedAt": Timestamp(date: Date())])
         }
+        // Admins are told straight away (Feature 15).
+        await FirestoreNotificationSender().send(AppNotification(
+            kind: .moderation,
+            title: String(localized: "New report"),
+            message: { if case .post = target { String(localized: "A member reported a post: \(reason)") } else { String(localized: "A member reported a group: \(reason)") } }(),
+            date: now()
+        ), to: .admins)
     }
 
     // MARK: Helpers
 
-    /// Largest total size of a post's photos. A Firestore document holds 1 MiB, and the rest of the
-    /// post needs room too.
-    private static let maxPhotoBytes = 700_000
+    /// How long a post's photos (four at most) may take to upload, longer than a database call.
+    private static let photoTimeout: Duration = .seconds(60)
     /// How "the document doesn't exist" travels out of a Firestore transaction.
     private static let errorDomain = "Haraka.Community"
     private static let notFoundCode = 1
@@ -419,39 +517,5 @@ final class FirestoreCommunityService: CommunityService {
             }
             return try Self.value(result, as: CommunityGroup.self)
         }
-    }
-
-    // MARK: Sample data
-
-    /// Adds the sample posts, dated from now. They are written over the earlier sample posts, and
-    /// the member's own likes of them are cleared so the counts and the "liked" marks agree.
-    private func seedSamplePosts() async throws {
-        let batch = database.batch()
-        for post in SampleCommunity.posts(around: now()) {
-            batch.setData(try Firestore.Encoder().encode(post), forDocument: postsCollection.document(post.id))
-            batch.deleteDocument(memberCollection("likedPosts").document(post.id))
-        }
-        try await batch.commit()
-    }
-
-    /// Adds sample groups that are missing. A group that exists is left alone, so members who
-    /// joined are never reset.
-    private func seedSampleGroups(_ ids: [CommunityGroup.ID]) async throws {
-        let batch = database.batch()
-        for group in SampleCommunity.storedGroups(around: now(), calendar: calendar) where ids.contains(group.id) {
-            batch.setData(try Firestore.Encoder().encode(group), forDocument: groupsCollection.document(group.id))
-        }
-        try await batch.commit()
-    }
-
-    /// Gives sample groups that have no event left a fresh set, keeping their members.
-    private func renewEvents(of groupIDs: [CommunityGroup.ID]) async throws {
-        let fresh = SampleCommunity.storedGroups(around: now(), calendar: calendar)
-        let batch = database.batch()
-        for group in fresh where groupIDs.contains(group.id) {
-            let fields = try Firestore.Encoder().encode(group)
-            batch.updateData(["events": fields["events"] ?? []], forDocument: groupsCollection.document(group.id))
-        }
-        try await batch.commit()
     }
 }

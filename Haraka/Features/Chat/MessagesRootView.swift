@@ -8,6 +8,8 @@ import SwiftUI
 struct MessagesRootView: View {
     @Environment(ChatStore.self) private var store
     @Environment(AppState.self) private var appState
+    @Environment(FriendStore.self) private var friendStore
+    @Environment(ExpertStore.self) private var expertStore
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
 
     @State private var isStartingChat = false
@@ -60,6 +62,19 @@ struct MessagesRootView: View {
         .task(id: appState.currentUser?.id) {
             await store.watchInbox()
         }
+        // Who is a friend and who is a coach, for the filter chips.
+        .task(id: appState.currentUser?.id) {
+            guard filters.contains(.friends) else { return }
+            await expertStore.refresh()
+            await friendStore.watch()
+        }
+    }
+
+    private var filters: [ChatFilter] { ChatFilter.options(for: appState.currentUser?.role) }
+
+    private var coachIDs: Set<String> {
+        // The sample chats have their own coaches, who aren't in Find an Expert.
+        Set(expertStore.allExperts.map(\.id)).union(SampleChat.coachIDs)
     }
 
     // MARK: Filter chips
@@ -67,7 +82,7 @@ struct MessagesRootView: View {
     private var filterChips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: Spacing.small) {
-                ForEach(ChatFilter.allCases) { filter in
+                ForEach(filters) { filter in
                     SelectableChip(Text(filter.title), isSelected: store.filter == filter) {
                         store.filter = filter
                     }
@@ -82,14 +97,14 @@ struct MessagesRootView: View {
 
     @ViewBuilder
     private var content: some View {
-        let chats = store.visibleConversations
+        let chats = store.visibleConversations(friendIDs: friendStore.friendIDs ?? [], coachIDs: coachIDs)
 
         if !store.hasLoaded {
             if store.didFailToLoad {
                 ContentUnavailableView {
                     Label("Can't load your chats", symbol: .warning)
                 } description: {
-                    Text("Check your internet connection. New messages appear here when you're back online.")
+                    Text("Check your internet connection.")
                 }
             } else {
                 ProgressView()
@@ -119,17 +134,13 @@ struct MessagesRootView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if store.searchText.isEmpty, store.filter == .all {
+        if store.searchText.isEmpty {
             ContentUnavailableView {
                 Label("No chats yet", symbol: .messages)
-            } description: {
-                Text("Start a chat with the pencil, or open the chat of a group or a challenge.")
             }
         } else {
             ContentUnavailableView {
                 Label("No chats found", symbol: .search)
-            } description: {
-                Text("Try another filter or another search.")
             }
         }
     }
@@ -144,7 +155,7 @@ private struct ConversationRow: View {
         let unread = conversation.unreadCount(for: memberID)
 
         HStack(spacing: Spacing.cardGap) {
-            ChatIcon(kind: conversation.kind)
+            ChatIcon(kind: conversation.kind, title: conversation.title)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: conversation.displayTitle(for: memberID))
@@ -161,10 +172,10 @@ private struct ConversationRow: View {
             if unread > 0 {
                 Text(verbatim: unread > 99 ? "99+" : "\(unread)")
                     .font(.haraka.caption)
-                    .foregroundStyle(.textPrimary)
+                    .foregroundStyle(.textOnAction)
                     .padding(.horizontal, Spacing.small + 2)
                     .padding(.vertical, Spacing.xSmall)
-                    .background(.border, in: .capsule)
+                    .background(.primaryAction, in: .capsule)
                     .accessibilityLabel("\(unread) unread")
             } else if conversation.lastMessageAt != nil {
                 Text(verbatim: ChatLogic.timeLabel(for: conversation.activityDate, now: .now))
@@ -186,5 +197,7 @@ private struct ConversationRow: View {
     }
     .environment(AppState())
     .environment(ChatStore())
+    .environment(FriendStore())
+    .environment(ExpertStore())
     .environment(WorkoutStore())
 }

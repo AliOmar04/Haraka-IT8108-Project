@@ -160,7 +160,7 @@ struct UpcomingSessionsCard: View {
                 Text(verbatim: booking.start.formatted(date: .abbreviated, time: .shortened))
                     .font(.haraka.subheadline)
                     .foregroundStyle(expertID == nil ? Color.textSecondary : Color.textPrimary)
-                Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
+                Text("In person")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
                 statusLabel(for: booking)
@@ -252,7 +252,7 @@ private struct UpcomingSessionsPreview: View {
             for (id, hour) in [("expert-lina", 15), ("expert-yousef", 17)] {
                 guard let expert = store.expert(id: id),
                       let start = Calendar.current.date(byAdding: .hour, value: hour, to: tomorrow) else { continue }
-                try? await store.book(expert, start: start, mode: .online, note: "")
+                _ = try? await store.book(expert, start: start, mode: .inPerson, note: "")
             }
         }
     }

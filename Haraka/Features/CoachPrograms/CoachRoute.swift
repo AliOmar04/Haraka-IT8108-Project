@@ -16,7 +16,7 @@ enum CoachRoute: Hashable {
     /// Screen 13.5 Enrolled Clients: each client's progress, and removing a client from a program.
     case enrolledClients(CoachProgram.ID)
     /// Screen 2.2 AI Weekly Plan (Feature 2) for a client's AI plan.
-    case aiPlan(clientName: String)
+    case aiPlan(clientID: Client.ID)
     /// Screen 12.2 chat with a client (Feature 12).
     case chat(ChatTarget)
 
@@ -35,8 +35,8 @@ enum CoachRoute: Hashable {
             ProgramBuilderView(programID: nil)
         case .enrolledClients(let programID):
             EnrolledClientsView(programID: programID)
-        case .aiPlan(let clientName):
-            PlaceholderScreen(title: "\(clientName)", screen: "2.2 AI Weekly Plan", feature: "F2", owner: "Naser")
+        case .aiPlan(let clientID):
+            ClientAIPlanView(clientID: clientID)
         case .chat(let target):
             ChatRoomView(target: target)
         }

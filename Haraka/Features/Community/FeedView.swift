@@ -61,8 +61,6 @@ struct FeedView: View {
         if posts.isEmpty {
             ContentUnavailableView {
                 Label("No posts yet", symbol: .community)
-            } description: {
-                Text("Share a workout or say something positive to get things started.")
             }
         }
         MasonryGrid {

@@ -61,20 +61,39 @@ struct ReportQueueView: View {
         .background(.appBackground)
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.large)
+        // Pull down, or tap Refresh, for reports sent since the list was loaded.
+        .refreshable { await store.load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Refresh", systemImage: "arrow.clockwise") {
+                    Task { await refresh() }
+                }
+                .disabled(isRefreshing)
+                .accessibilityIdentifier("reports.refresh")
+            }
+        }
         .task {
             if !store.hasLoaded { await store.load() }
         }
     }
+
+    @State private var isRefreshing = false
+
+    private func refresh() async {
+        isRefreshing = true
+        await store.load()
+        isRefreshing = false
+    }
 }
 
 /// One report in the queue: risk and type, the start of the content, and who wrote it.
-private struct ReportRow: View {
+struct ReportRow: View {
     let report: ModerationReport
 
     var body: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.small) {
-                HStack(spacing: Spacing.small) {
+                AccessibleRow(spacing: Spacing.small) {
                     ReportPill(text: report.aiRisk.pillText, style: report.aiRisk.pillStyle)
                     ReportPill(text: Text(report.kindTitle))
                     Spacer(minLength: 0)
@@ -83,12 +102,18 @@ private struct ReportRow: View {
                         .foregroundStyle(.textSecondary)
                         .accessibilityHidden(true)
                 }
-                Text(verbatim: report.text)
-                    .font(.haraka.body)
-                    .foregroundStyle(.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
-                Text("\(report.authorHandle) · \(report.reporterCount) reports · \(report.postedAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))")
+                Group {
+                    if report.text.isEmpty && report.hasPhoto {
+                        Label("Photo post", symbol: .photo)
+                    } else {
+                        Text(verbatim: report.text)
+                    }
+                }
+                .font(.haraka.body)
+                .foregroundStyle(.textPrimary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+                Text("\(report.authorHandle) · \(reporterCountText(report)) · \(report.postedAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
                     .lineLimit(1)
@@ -114,4 +139,11 @@ private struct ReportRow: View {
     }
     .environment(AdminStore())
     .preferredColorScheme(.dark)
+}
+
+private extension ReportRow {
+    /// "1 report" or "3 reports".
+    func reporterCountText(_ report: ModerationReport) -> String {
+        report.reporterCount == 1 ? String(localized: "1 report") : String(localized: "\(report.reporterCount) reports")
+    }
 }

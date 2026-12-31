@@ -153,21 +153,6 @@ struct DevLauncherView: View {
     }
 }
 
-/// DEBUG-only button that signs out and returns to the role picker.
-/// Place it on each role's Profile / Settings placeholder.
-struct SwitchRoleButton: View {
-    @Environment(AppState.self) private var appState
-
-    var body: some View {
-        PillButton("Switch role") {
-            Task {
-                try? await appState.signOut()
-            }
-        }
-        .accessibilityIdentifier("devLauncher.switchRole")
-    }
-}
-
 #Preview("DevLauncher") {
     DevLauncherView()
         .environment(AppState())

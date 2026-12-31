@@ -31,10 +31,9 @@ enum MemberTab: HarakaTab {
 }
 
 /// Member tab bar: Home · Train · Nutrition · Community · Profile, plus the separate orange
-/// `+` (Quick Log) button. Each tab owns its own NavigationStack, so its back stack survives
+/// `+` (Quick Log) button on Home's main screen. Each tab owns its own NavigationStack, so its back stack survives
 /// tab switches. Quick Log opens as a sheet over whichever tab is showing.
 struct MemberTabView: View {
-    var nutritionService: (any HarakaSnapshotService)? = nil
     /// The selected tab and the Quick Log sheet. Shared with the screens through the
     /// environment, so a screen can send the member to another tab (see `MemberTabRouter`).
     @State private var router = MemberTabRouter()
@@ -52,15 +51,17 @@ struct MemberTabView: View {
         .sheet(isPresented: $router.isQuickLogPresented) {
             QuickLogSheet()
         }
+        .tracksProgress()
         .environment(router)
     }
 
     @ViewBuilder
     private func root(for tab: MemberTab) -> some View {
         switch tab {
-        case .home: HomeRootView()
+        // Quick Log records Home's wellness data, so the `+` shows on Home's main screen only.
+        case .home: HomeRootView().showsFloatingAction()
         case .train: TrainRootView()
-        case .nutrition: NutritionRootView(service: nutritionService)
+        case .nutrition: NutritionRootView()
         case .community: CommunityRootView()
         case .profile: ProfileRootView()
         }
@@ -85,7 +86,7 @@ final class MemberTabRouter {
 }
 
 /// Orange Liquid Glass circle with a white `+`, floating above the tab bar (Member only).
-/// It sits in the same `GlassEffectContainer` as the tab bar (see `HarakaBottomBar`).
+/// `HarakaTabScaffold` floats it above the trailing end of the system tab bar.
 private struct QuickLogButton: View {
     let action: () -> Void
 
@@ -116,11 +117,17 @@ private struct QuickLogButton: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(FriendStore())
         .environment(ChallengeStore())
         .environment(WellnessStore())
+        .environment(HarakaAIStore())
         .environment(CommunityStore())
         .environment(ChatStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
         .environment(ExpertStore())
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
 }
 
 #Preview("Member — RTL") {
@@ -128,10 +135,16 @@ private struct QuickLogButton: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(FriendStore())
         .environment(ChallengeStore())
         .environment(WellnessStore())
+        .environment(HarakaAIStore())
         .environment(CommunityStore())
         .environment(ChatStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
         .environment(ExpertStore())
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
         .environment(\.layoutDirection, .rightToLeft)
 }

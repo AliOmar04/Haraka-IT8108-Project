@@ -134,7 +134,9 @@ final class ActiveWorkoutViewModel {
             duration: duration,
             calories: WorkoutMath.calories(kind: plan.kind, duration: duration),
             exercises: completed,
-            personalRecords: WorkoutMath.personalRecords(in: completed, previousBest: previousBest)
+            personalRecords: WorkoutMath.personalRecords(in: completed, previousBest: previousBest),
+            // A day of a coach's program counts once at least one set is done.
+            planID: completed.isEmpty && !plan.isTimedSession ? nil : plan.id
         )
     }
 }

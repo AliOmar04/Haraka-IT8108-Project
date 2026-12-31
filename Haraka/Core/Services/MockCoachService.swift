@@ -7,6 +7,7 @@ final class MockCoachService: CoachService {
     private var storedPrograms: [CoachProgram]
     private var storedWorkouts: [ClientWorkout]
     private let storedSessions: [CoachSession]
+    private var storedReviews: [PlanReview] = []
 
     /// - Parameter now: the reference date for the sample workouts and sessions (injectable for tests).
     init(now: Date = .now) {
@@ -48,13 +49,32 @@ final class MockCoachService: CoachService {
         storedWorkouts[index].feedback = feedback
     }
 
-    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws {
-        guard let index = storedWorkouts.firstIndex(where: { $0.id == workoutID }) else { return }
-        storedWorkouts[index].formVideoURL = url
-        storedWorkouts[index].formVideoExercise = exercise
-    }
+    /// With sample data the coach already sees the member's workouts, so there is nothing to send.
+    func share(_ workoutID: ClientWorkout.ID) async throws {}
 
     func nudge(_ clientID: Client.ID) async throws {}
+
+    func planReviews() async throws -> [PlanReview] {
+        storedReviews.sorted { $0.sentAt > $1.sentAt }
+    }
+
+    func approve(_ review: PlanReview) async throws {
+        guard let index = storedReviews.firstIndex(where: { $0.id == review.id }) else { return }
+        storedReviews[index].status = .approved
+    }
+
+    /// One phone plays both roles, so the plan comes from the client the member role is.
+    func sendPlan(_ plan: WeeklyPlan, to coachID: Expert.ID) async throws {
+        storedReviews.removeAll { $0.id == plan.id }
+        storedReviews.append(PlanReview(
+            plan: plan, memberID: SampleCoaching.fatima.id, memberName: SampleCoaching.fatima.name,
+            coachID: coachID, sentAt: .now
+        ))
+    }
+
+    func isPlanApproved(_ planID: UUID) async throws -> Bool {
+        storedReviews.contains { $0.id == planID && $0.status == .approved }
+    }
 }
 
 /// Sample clients, programs, workouts and sessions for the demo and previews.
@@ -199,8 +219,7 @@ enum SampleCoaching {
                 ]),
                 plannedSets: 9,
                 // Eight readings across 48 minutes, averaging 132 bpm as on the mockup.
-                heartRate: heartRate([118, 127, 131, 134, 130, 139, 136, 141], every: 48.0 / 7),
-                formVideoExercise: "Goblet squat"
+                heartRate: heartRate([118, 127, 131, 134, 130, 139, 136, 141], every: 48.0 / 7)
             ),
             ClientWorkout(
                 clientID: yusuf.id,
@@ -240,8 +259,8 @@ enum SampleCoaching {
 
         return [
             CoachSession(clientID: layla.id, start: now.addingTimeInterval(-3 * 3600), minutes: 60, mode: .inPerson),
-            CoachSession(clientID: ahmed.id, start: now.addingTimeInterval(-90 * 60), minutes: 45, mode: .online),
-            CoachSession(clientID: noora.id, start: next, minutes: 45, mode: .online),
+            CoachSession(clientID: ahmed.id, start: now.addingTimeInterval(-90 * 60), minutes: 45, mode: .inPerson),
+            CoachSession(clientID: noora.id, start: next, minutes: 45, mode: .inPerson),
             CoachSession(clientID: yusuf.id, start: next.addingTimeInterval(2 * 3600), minutes: 60, mode: .inPerson),
         ]
     }

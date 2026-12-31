@@ -33,6 +33,7 @@ enum CoachTab: HarakaTab {
 /// Coach tab bar: Clients · Programs · Messages · Schedule · Profile.
 /// Each tab owns its own NavigationStack, so its back stack survives tab switches.
 struct CoachTabView: View {
+    @Environment(AppState.self) private var appState
     @State private var selection: CoachTab = .clients
 
     var body: some View {
@@ -47,9 +48,8 @@ struct CoachTabView: View {
         case .clients: CoachDashboardRootView()
         case .programs: ProgramsRootView()
         case .messages: MessagesRootView()
-        // Profile is not specified in the Design Document.
-        case .schedule: ExpertScheduleView(expertID: ExpertStore.demoCoachID)
-        case .profile: PlaceholderScreen(title: "Profile", showsSwitchRole: true)
+        case .schedule: ExpertScheduleView(expertID: ExpertStore.expertID(for: appState.currentUser) ?? ExpertStore.demoCoachID)
+        case .profile: StaffProfileView(role: .coach)
         }
     }
 }

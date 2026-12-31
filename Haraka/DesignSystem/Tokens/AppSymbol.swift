@@ -28,10 +28,13 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case reports = "flag"
     case verify = "checkmark.shield"
     case settings = "gearshape"
+    case signOut = "rectangle.portrait.and.arrow.right"
 
     // MARK: Actions (icon-only; always give the control a VoiceOver label)
 
     case add = "plus"
+    /// The − of a stepper.
+    case less = "minus"
     case delete = "trash"
     case addUser = "person.badge.plus"
     /// Close / Cancel a sheet. Not used yet: Quick Log keeps the "Cancel" word until the
@@ -135,10 +138,10 @@ enum AppSymbol: String, CaseIterable, Sendable {
 
     case showPassword = "eye"
     case hidePassword = "eye.slash"
-    /// Sign in with Apple.
-    case apple = "apple.logo"
     /// A form error, e.g. under an email field.
     case warning = "exclamationmark.triangle"
+    /// Suspend or ban an account (Feature 15).
+    case suspendAccount = "person.crop.circle.badge.xmark"
 
     // MARK: Community (Feature 11). The heart already means Mind, so a like is a thumbs-up.
 
@@ -147,7 +150,7 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case comment = "bubble.left"
     /// Add or show a photo.
     case photo = "photo"
-    /// Community guidelines and privacy notices.
+    /// Group rules.
     case guidelines = "shield"
     /// A private group.
     case privateGroup = "lock"

@@ -43,7 +43,8 @@ struct TrainRootView: View {
             prompt: "Workouts, exercises, programs"
         )
         .task {
-            if !store.hasLoaded { await store.load() }
+            // Coming back to the tab picks up a program the coach has just assigned.
+            if store.hasLoaded { await store.loadProgram() } else { await store.load() }
         }
         .navigationDestination(for: TrainDestination.self) { destination in
             destination.screen
@@ -106,10 +107,10 @@ enum TrainDestination: Hashable {
     case groupActivities
     /// Screen 14.1 Find an Expert (Feature 14).
     case findExpert
-    /// Screen 13.4 Coach Feedback: form videos and the coach's replies (Feature 13).
+    /// Screen 13.4 Coach Feedback: send a workout and read the coach's replies (Feature 13).
     case coachFeedback
-    /// Screen 14.2 Expert Profile (Feature 14), e.g. an activity's verified host.
-    case expertProfile(name: String)
+    /// Screen 14.2 Expert Profile (Feature 14). An activity's verified host is known only by name.
+    case expertProfile(name: String, id: Expert.ID? = nil)
 
     @ViewBuilder
     var screen: some View {
@@ -122,8 +123,8 @@ enum TrainDestination: Hashable {
             FindExpertView()
         case .coachFeedback:
             MemberCoachFeedbackView()
-        case .expertProfile(let name):
-            ExpertProfileView(name: name)
+        case .expertProfile(let name, let id):
+            ExpertProfileView(name: name, id: id)
         }
     }
 }

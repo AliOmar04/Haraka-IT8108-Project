@@ -49,6 +49,8 @@ struct AdminTabView: View {
                 experts.setVerified(expertID, isApproved)
             }
         }
+        // A new report or applicant appears without reopening the app (real accounts only).
+        .task { await admin.listen() }
     }
 
     @ViewBuilder
@@ -57,9 +59,8 @@ struct AdminTabView: View {
         case .overview: AdminOverviewRootView()
         case .reports: ReportsRootView()
         case .verify: VerifyRootView()
-        // Settings is not specified in the Design Document.
         case .users: AdminUsersRootView()
-        case .settings: PlaceholderScreen(title: "Settings", showsSwitchRole: true)
+        case .settings: StaffProfileView(role: .admin)
         }
     }
 }

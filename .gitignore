@@ -12,6 +12,6 @@ build/
 # macOS
 .DS_Store
 
-# Haraka AI (F2): the Gemini API key. Never commit it (the repo is public).
-# Copy Haraka/Resources/Secrets.example.plist to Secrets.plist and paste your own key.
+# Old Gemini key file. The app no longer uses it (Firebase AI Logic holds the key), but some
+# of us still have a copy: never commit it, the repo is public.
 Secrets.plist

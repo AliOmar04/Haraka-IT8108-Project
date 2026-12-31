@@ -1,34 +1,21 @@
 import SwiftUI
 
+/// Nutrition Diary (Screen 7.1): the day's calories and macros against the member's targets, and the
+/// foods logged for each meal. Tap a food to change its servings or meal.
 struct NutritionRootView: View {
-    @Environment(AppState.self) private var appState
-    var service: (any HarakaSnapshotService)? = nil
-
-    var body: some View {
-        let memberID = appState.currentUser?.id ?? "preview"
-        NutritionDiaryView(memberID: memberID, service: service)
-            .id(memberID)
-    }
-}
-
-private struct NutritionDiaryView: View {
-    @State private var store: NutritionStore
-    @State private var advisorHub: AdvisorHubStore
-    private let memberID: String
-
-    init(memberID: String, service: (any HarakaSnapshotService)? = nil) {
-        self.memberID = memberID
-        let storage = service ?? MockSnapshotService()
-        _store = State(initialValue: NutritionStore(memberID: memberID, service: storage))
-        _advisorHub = State(initialValue: AdvisorHubStore(service: storage))
-    }
+    @Environment(NutritionStore.self) private var store
+    @Environment(MemberAdvisorStore.self) private var advisorStore
 
     @State private var date = Date.now
     @State private var logging: LoggingRoute?
     @State private var slotToSave: NutritionMealSlot?
     @State private var mealName = ""
     @State private var confirmation: String?
+    @State private var entryToEdit: NutritionEntry?
+    @State private var editsTargets = false
+    @State private var saveFailed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum LoggingRoute: Identifiable {
         case search(NutritionMealSlot), scan(NutritionMealSlot), custom(NutritionMealSlot)
@@ -52,25 +39,25 @@ private struct NutritionDiaryView: View {
 
     var body: some View {
         ScrollView {
-            AdaptiveColumns {
-                controls
-                summary
-                PrimaryButton("Search Food") { logging = .search(suggestedSlot) }
-                    .accessibilityIdentifier("nutrition.search")
-                SecondaryButton("Scan Meal") { logging = .scan(suggestedSlot) }
-                SecondaryButton("Add Your Own Food") { logging = .custom(suggestedSlot) }
-                advisorUpdates
-            } trailing: {
-                ForEach(visibleSlots) { slot in
-                    mealGroup(slot)
-                }
-            }
+            diary
             .screenMargins()
             .padding(.vertical, Spacing.cardGap)
         }
         .background(.appBackground)
         .clearsFloatingTabBar()
         .navigationTitle("Nutrition")
+        .task(id: date) {
+            if !store.isLoaded(date) { await store.load(showing: date) }
+        }
+        // Each time the tab opens, because the advisor can send something at any moment.
+        .task { await advisorStore.load() }
+        .refreshable {
+            await store.load(showing: date)
+            await advisorStore.load()
+        }
+        .sheet(item: $entryToEdit) { EditNutritionEntryView(entry: $0) }
+        .sheet(isPresented: $editsTargets) { NutritionTargetsView() }
+        .saveFailedAlert(isPresented: $saveFailed)
         .sheet(item: $logging) { route in
             switch route {
             case .search(let slot):
@@ -86,7 +73,10 @@ private struct NutritionDiaryView: View {
             set: { if !$0 { slotToSave = nil } }
         ), presenting: slotToSave) { slot in
             TextField("Meal name", text: $mealName)
-            Button("Save") { store.saveMeal(named: mealName, entries: entries.filter { $0.slot == slot }) }
+            Button("Save") {
+                let meal = entries.filter { $0.slot == slot }
+                save { try await store.saveMeal(named: mealName, entries: meal) }
+            }
             Button("Cancel", role: .cancel) {}
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -105,62 +95,100 @@ private struct NutritionDiaryView: View {
         }
     }
 
-    @ViewBuilder
-    private var advisorUpdates: some View {
-        let feedback = advisorHub.feedback(for: memberID)
-        let plans = advisorHub.plans(for: memberID)
-        if !feedback.isEmpty || !plans.isEmpty {
-            NavigationLink {
-                List {
-                    Section("Feedback") {
-                        if feedback.isEmpty { Text("No feedback yet").foregroundStyle(.textSecondary) }
-                        ForEach(feedback) { note in
-                            VStack(alignment: .leading) {
-                                Text(note.text)
-                                Text(note.date, style: .date).font(.haraka.caption).foregroundStyle(.textSecondary)
-                            }
-                        }
-                    }
-                    ForEach(plans) { plan in
-                        ForEach(plan.scheduledDays, id: \.self) { day in
-                            Section("\(plan.name) · Day \(day + 1)") {
-                                ForEach(AdvisorMealPlan.mealOrder) { meal in
-                                    let items = plan.items(on: day, in: meal)
-                                    if !items.isEmpty {
-                                        VStack(alignment: .leading, spacing: Spacing.small) {
-                                            Text(meal.title)
-                                                .font(.headline)
-                                            ForEach(items) { item in
-                                                VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                                                    Text(item.serving.food.name)
-                                                    Text("\(item.serving.count, format: .number) × \(item.serving.food.portion)")
-                                                        .font(.haraka.caption)
-                                                        .foregroundStyle(.textSecondary)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+    private var diary: some View {
+        AdaptiveColumns {
+            controls
+            if store.isLoaded(date) {
+                summary
+                PrimaryButton("Search Food") { logging = .search(suggestedSlot) }
+                    .accessibilityIdentifier("nutrition.search")
+                SecondaryButton("Scan Meal") { logging = .scan(suggestedSlot) }
+                SecondaryButton("Add Your Own Food") { logging = .custom(suggestedSlot) }
+            } else if store.didFailToLoad {
+                ContentUnavailableView {
+                    Label("Couldn't load your diary", symbol: .food)
+                } actions: {
+                    Button("Try Again") {
+                        Task { await store.load(showing: date) }
                     }
                 }
-                .scrollContentBackground(.hidden)
-                .background(.appBackground)
-                .navigationTitle("Advisor Updates")
-            } label: {
-                Label("Advisor Updates", symbol: .review)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Spacing.cardGap * 3)
             }
+            advisorLink
+        } trailing: {
+            if store.isLoaded(date) {
+                ForEach(visibleSlots) { slot in
+                    mealGroup(slot)
+                }
+            }
+        }
+    }
+
+    /// The member's advisor and what they sent, or a way to choose one.
+    @ViewBuilder
+    private var advisorLink: some View {
+        if let advisor = advisorStore.advisor {
+            NavigationLink {
+                AdvisorUpdatesView()
+            } label: {
+                linkCard("Advisor Updates", detail: Text(advisor.name), symbol: .review)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("nutrition.advisorUpdates")
+        } else if advisorStore.hasLoaded, !advisorStore.didFailToLoad {
+            NavigationLink {
+                ChooseAdvisorView()
+            } label: {
+                linkCard("Choose an Advisor", detail: Text("Share your diary and get meal plans"), symbol: .addUser)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("nutrition.chooseAdvisor")
+        } else if advisorStore.didFailToLoad {
+            HarakaCard {
+                HStack {
+                    Text("Couldn't load your advisor").foregroundStyle(.textSecondary)
+                    Spacer()
+                    PillButton("Try Again") { Task { await advisorStore.load() } }
+                }
+            }
+        }
+    }
+
+    private func linkCard(_ title: LocalizedStringKey, detail: Text, symbol: AppSymbol) -> some View {
+        HarakaCard {
+            HStack(spacing: Spacing.small) {
+                Image(symbol: symbol).foregroundStyle(.textLink).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                    Text(title).font(.haraka.headline).foregroundStyle(.textPrimary)
+                    detail.font(.haraka.caption).foregroundStyle(.textSecondary)
+                }
+                Spacer()
+                Image(symbol: .disclosure).foregroundStyle(.textSecondary).accessibilityHidden(true)
+            }
+            .contentShape(.rect)
         }
     }
 
     private var controls: some View {
         HarakaCard {
-            @Bindable var store = store
             VStack(alignment: .leading, spacing: Spacing.small) {
-                DatePicker("Diary date", selection: $date, in: ...Date.now, displayedComponents: .date)
-                Toggle("Ramadan Mode", isOn: $store.ramadan)
-                    .tint(.primaryAction)
+                // At accessibility text sizes the label goes above the date, or the date squeezes it to one letter wide.
+                if typeSize.isAccessibilitySize {
+                    Text("Diary date")
+                    DatePicker("Diary date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                        .labelsHidden()
+                } else {
+                    DatePicker("Diary date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                }
+                Toggle("Ramadan Mode", isOn: Binding(
+                    get: { store.ramadan },
+                    set: { isOn in save { try await store.setRamadan(isOn) } }
+                ))
+                .tint(.primaryAction)
+                .disabled(!store.isLoaded(date))
             }
         }
     }
@@ -186,6 +214,8 @@ private struct NutritionDiaryView: View {
                 } else {
                     Text("\(-remaining, format: .number.precision(.fractionLength(0))) kcal over target")
                 }
+                PillButton("Edit Targets") { editsTargets = true }
+                    .accessibilityIdentifier("nutrition.editTargets")
             }
         }
     }
@@ -246,16 +276,22 @@ private struct NutritionDiaryView: View {
                 }
                 ForEach(mealEntries) { entry in
                     HStack {
-                        VStack(alignment: .leading) {
-                            Text(entry.serving.food.name)
-                            Text("\(entry.serving.values.calories, format: .number.precision(.fractionLength(0))) kcal")
-                                .font(.haraka.caption)
-                                .foregroundStyle(.textSecondary)
+                        Button { entryToEdit = entry } label: {
+                            VStack(alignment: .leading) {
+                                Text(entry.serving.food.name).foregroundStyle(.textPrimary)
+                                Text("\(entry.serving.count, format: .number) × \(entry.serving.food.portion) · \(entry.serving.values.calories, format: .number.precision(.fractionLength(0))) kcal")
+                                    .font(.haraka.caption)
+                                    .foregroundStyle(.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .leading)
+                            .contentShape(.rect)
                         }
-                        Spacer()
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Changes the servings or the meal")
+                        .accessibilityIdentifier("nutrition.entry.\(entry.serving.food.id)")
                         Button(role: .destructive) {
                             // The row folds away and the list closes the gap.
-                            withAnimation(reduceMotion ? nil : Motion.standard) { store.remove(entry) }
+                            save { try await store.remove(entry) }
                         } label: {
                             Image(symbol: .delete).frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
                         }
@@ -270,6 +306,14 @@ private struct NutritionDiaryView: View {
                     }
                 }
             }
+            .animation(reduceMotion ? nil : Motion.standard, value: mealEntries.map(\.id))
+        }
+    }
+
+    /// Runs a change and says so if it couldn't be saved.
+    private func save(_ change: @escaping () async throws -> Void) {
+        Task {
+            do { try await change() } catch { saveFailed = true }
         }
     }
 
@@ -279,14 +323,16 @@ private struct NutritionDiaryView: View {
 }
 
 #Preview("Nutrition Diary") {
-    NavigationStack {
-        NutritionDiaryView(memberID: "preview", service: MockSnapshotService())
-    }
+    NavigationStack { NutritionRootView() }
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
+        .environment(AccountSettingsStore())
 }
 
 #Preview("Nutrition Diary — Dark") {
-    NavigationStack {
-        NutritionDiaryView(memberID: "preview", service: MockSnapshotService())
-    }
-    .preferredColorScheme(.dark)
+    NavigationStack { NutritionRootView() }
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
+        .environment(AccountSettingsStore())
+        .preferredColorScheme(.dark)
 }

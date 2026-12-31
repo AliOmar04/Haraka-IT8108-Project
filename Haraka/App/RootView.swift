@@ -8,8 +8,6 @@ import SwiftUI
 /// in-memory accounts (sample account: naser@example.com / Haraka123).
 struct RootView: View {
     @Environment(AppState.self) private var appState
-    @State private var nutritionSnapshots: any HarakaSnapshotService =
-        FirebaseSetup.usesSampleData ? MockSnapshotService() : DefaultsSnapshotService()
 
     var body: some View {
         Group {
@@ -24,12 +22,13 @@ struct RootView: View {
                 } else {
                     OnboardingFlow()
                 }
+            // A suspended or banned account sees why instead of the app, as soon as an admin decides.
             case .signedIn(.member):
-                MemberTabView(nutritionService: nutritionSnapshots)
+                AccountRestrictionGate { MemberTabView() }
             case .signedIn(.coach):
-                CoachTabView()
+                AccountRestrictionGate { CoachTabView() }
             case .signedIn(.advisor):
-                AdvisorTabView(service: nutritionSnapshots)
+                AccountRestrictionGate { AdvisorTabView() }
             case .signedIn(.admin):
                 AdminTabView()
             }
@@ -54,6 +53,7 @@ struct RootView: View {
         .environment(AppState())
         .environment(WorkoutStore())
         .environment(GroupActivityStore())
+        .environment(FriendStore())
         .environment(ChallengeStore())
         .environment(CommunityStore())
         .environment(ChatStore())
@@ -61,4 +61,10 @@ struct RootView: View {
         .environment(ExpertStore())
         .environment(AdminStore())
         .environment(WellnessStore())
+        .environment(HarakaAIStore())
+        .environment(HabitStore())
+        .environment(AchievementStore())
+        .environment(NutritionStore())
+        .environment(MemberAdvisorStore())
+        .environment(AdvisorHubStore())
 }

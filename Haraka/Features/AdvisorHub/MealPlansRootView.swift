@@ -1,25 +1,51 @@
 import SwiftUI
 
+/// The advisor's saved meal plans. Swipe a plan to duplicate it.
 struct MealPlansRootView: View {
-    let store: AdvisorHubStore
+    @Environment(AdvisorHubStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var saveFailed = false
 
     var body: some View {
         List {
             Section {
-                NavigationLink("New Meal Plan") { AdvisorMealPlanBuilder(store: store) }
+                NavigationLink("New Meal Plan") { AdvisorMealPlanBuilder() }
             }
             Section("Saved Plans") {
-                if store.plans.isEmpty { Text("No saved plans").foregroundStyle(.textSecondary) }
+                if !store.hasLoaded {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if store.didFailToLoad {
+                    Text("Couldn't load your meal plans").foregroundStyle(.textSecondary)
+                    Button("Try Again") { Task { await store.load() } }
+                } else if store.plans.isEmpty {
+                    if sizeClass == .regular {
+                        // One small line looks lost on an iPad.
+                        ContentUnavailableView {
+                            Label("No saved plans", symbol: .food)
+                        } description: {
+                            Text("Build a week of meals, then assign it to a client.")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 640)
+                    } else {
+                        Text("No saved plans").foregroundStyle(.textSecondary)
+                    }
+                }
                 ForEach(store.plans) { plan in
                     NavigationLink {
-                        AdvisorMealPlanBuilder(store: store, plan: plan)
+                        AdvisorMealPlanBuilder(plan: plan)
                     } label: {
                         VStack(alignment: .leading) {
                             Text(plan.name)
-                            Text(store.clients.first { $0.id == plan.clientID }?.name ?? String(localized: "Draft"))
+                            Text(store.client(of: plan)?.name ?? String(localized: "Draft"))
+                                .font(.haraka.caption)
+                                .foregroundStyle(.textSecondary)
+                            Text("^[\(plan.weeks) weeks](inflect: true)")
                                 .font(.haraka.caption)
                                 .foregroundStyle(.textSecondary)
                         }
+                    }
+                    .swipeActions {
+                        Button("Duplicate") { duplicate(plan) }.tint(.primaryAction)
                     }
                 }
             }
@@ -27,12 +53,22 @@ struct MealPlansRootView: View {
         .scrollContentBackground(.hidden)
         .background(.appBackground)
         .navigationTitle("Meal Plans")
+        .clearsFloatingTabBar()
+        .task { if !store.hasLoaded { await store.load() } }
+        .refreshable { await store.load() }
+        .saveFailedAlert(isPresented: $saveFailed)
+    }
+
+    private func duplicate(_ plan: AdvisorMealPlan) {
+        Task {
+            do { try await store.save(plan.duplicate()) } catch { saveFailed = true }
+        }
     }
 }
 
 struct AdvisorMealPlanBuilder: View {
     @Environment(\.dismiss) private var dismiss
-    let store: AdvisorHubStore
+    @Environment(AdvisorHubStore.self) private var store
 
     @State private var plan: AdvisorMealPlan
     @State private var selectedClient: String
@@ -43,15 +79,17 @@ struct AdvisorMealPlanBuilder: View {
     /// True once the plan is assigned. The button turns green and says "Assigned", then the builder closes.
     @State private var didAssign = false
     @State private var confirmsDeletion = false
+    @State private var isSaving = false
+    @State private var saveFailed = false
 
-    init(store: AdvisorHubStore, plan: AdvisorMealPlan = AdvisorMealPlan(), client: AdvisorClient? = nil) {
-        self.store = store
+    init(plan: AdvisorMealPlan = AdvisorMealPlan(), client: AdvisorClient? = nil) {
         _plan = State(initialValue: plan)
         _selectedClient = State(initialValue: client?.id ?? plan.clientID ?? "")
     }
 
     private var dailyItems: [AdvisorPlanItem] { plan.items.filter { $0.day == day } }
-    private var selectedClientID: String? { selectedClient.isEmpty ? nil : selectedClient }
+    /// `nil` for a draft, and when the client has left this advisor.
+    private var selectedClientID: String? { store.clients.contains { $0.id == selectedClient } ? selectedClient : nil }
     private var isSaved: Bool { store.plans.contains { $0.id == plan.id } }
     private var total: NutritionValues { dailyItems.reduce(NutritionValues()) { $0 + $1.serving.values } }
     private var hasName: Bool { !plan.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -61,9 +99,21 @@ struct AdvisorMealPlanBuilder: View {
 
     var body: some View {
         Form {
-            Section("Plan") {
+            Section {
                 TextField("Plan name", text: $plan.name)
                     .accessibilityIdentifier("advisor.plan.name")
+                Stepper(value: $plan.weeks, in: AdvisorMealPlan.weekRange) {
+                    LabeledContent("Duration") { Text("^[\(plan.weeks) weeks](inflect: true)") }
+                }
+                .accessibilityIdentifier("advisor.plan.weeks")
+                DatePicker("Starts", selection: $plan.startDate, displayedComponents: .date)
+                LabeledContent("Ends") { Text(plan.endDate, format: .dateTime.day().month().year()) }
+            } header: {
+                Text("Plan")
+            } footer: {
+                Text("The seven days repeat every week.")
+            }
+            Section {
                 Picker("Day", selection: $day) {
                     ForEach(0..<7) { Text("Day \($0 + 1)").tag($0) }
                 }
@@ -73,7 +123,7 @@ struct AdvisorMealPlanBuilder: View {
                 if !items.isEmpty {
                     Section {
                         ForEach(items) { item in
-                            Stepper(value: servingCount(for: item), in: 0.25...20, step: 0.25) {
+                            Stepper(value: servingCount(for: item), in: NutritionServing.countRange, step: NutritionServing.countStep) {
                                 VStack(alignment: .leading) {
                                     Text(item.serving.food.name)
                                     Text("\(item.serving.count, format: .number) × \(item.serving.food.portion)")
@@ -102,33 +152,45 @@ struct AdvisorMealPlanBuilder: View {
                 Picker("Food", selection: $foodID) {
                     ForEach(NutritionFood.catalog) { Text($0.name).tag($0.id) }
                 }
-                Stepper("Servings: \(servings, format: .number)", value: $servings, in: 0.25...20, step: 0.25)
+                Stepper("Servings: \(servings, format: .number)", value: $servings, in: NutritionServing.countRange, step: NutritionServing.countStep)
                 Button("Add to Day") {
                     guard let food = NutritionFood.catalog.first(where: { $0.id == foodID }) else { return }
                     plan.items.append(AdvisorPlanItem(day: day, slot: slot, serving: NutritionServing(food: food, count: servings)))
                 }
             }
             Section("Assignment") {
-                Picker("Client", selection: $selectedClient) {
+                Picker("Client", selection: Binding(
+                    get: { selectedClientID ?? "" },
+                    set: { selectedClient = $0 }
+                )) {
                     Text("No client").tag("")
                     ForEach(store.clients) { Text($0.name).tag($0.id) }
                 }
                 .accessibilityIdentifier("advisor.plan.client")
-                PrimaryButton("Assign Plan", isSuccess: didAssign, successTitle: "Assigned") { assign() }
-                    .disabled(!valid || selectedClient.isEmpty || didAssign)
+                PrimaryButton("Assign Plan", isLoading: isSaving, isSuccess: didAssign, successTitle: "Assigned") { assign() }
+                    .disabled(!valid || selectedClientID == nil || didAssign)
                 if plan.clientID != nil {
                     Button("Unassign Plan") {
-                        selectedClient = ""
-                        persist(assigningTo: nil)
-                        dismiss()
+                        save(assigningTo: nil)
                     }
                     // Only a name is needed here, so a plan emptied of foods can still be taken off the client.
-                    .disabled(!hasName || didAssign)
+                    .disabled(!hasName || didAssign || isSaving)
                 }
             }
             if isSaved {
                 Section {
+                    Button("Duplicate Plan") { duplicate() }
+                        .disabled(!valid || isSaving)
                     Button("Delete Plan", role: .destructive) { confirmsDeletion = true }
+                        .disabled(isSaving)
+                        .confirmationDialog("Delete this meal plan?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
+                            Button("Delete Plan", role: .destructive) {
+                                run { try await store.deletePlan(id: plan.id) }
+                            }
+                            .accessibilityIdentifier("advisor.plan.confirmDelete")
+                        } message: {
+                            Text("This also removes the plan from the assigned member’s Advisor Updates.")
+                        }
                 }
             }
         }
@@ -137,19 +199,12 @@ struct AdvisorMealPlanBuilder: View {
         .background(.appBackground)
         .navigationTitle("Meal Plan Builder")
         .hidesFloatingTabBar()
-        .confirmationDialog("Delete this meal plan?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
-            Button("Delete Plan", role: .destructive) {
-                store.deletePlan(id: plan.id)
-                dismiss()
-            }
-            .accessibilityIdentifier("advisor.plan.confirmDelete")
-        } message: {
-            Text("This also removes the plan from the assigned member’s Advisor Updates.")
-        }
+        .saveFailedAlert(isPresented: $saveFailed)
+        .task { if !store.hasLoaded { await store.load() } }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { save(assigningTo: selectedClientID) }
-                    .disabled(!valid || didAssign)
+                    .disabled(!valid || didAssign || isSaving)
             }
         }
     }
@@ -165,37 +220,54 @@ struct AdvisorMealPlanBuilder: View {
     }
 
     private func save(assigningTo clientID: String?) {
-        persist(assigningTo: clientID)
-        dismiss()
+        run { try await persist(assigningTo: clientID) }
     }
 
     /// Saves the plan for the chosen client, shows "Assigned" in the button for a moment, then closes.
     private func assign() {
-        guard !didAssign else { return }
-        persist(assigningTo: selectedClient)
-        didAssign = true
-        Task {
+        run {
+            try await persist(assigningTo: selectedClientID)
+            didAssign = true
             try? await Task.sleep(for: .seconds(1.1))
-            dismiss()
         }
     }
 
-    private func persist(assigningTo clientID: String?) {
-        plan.name = plan.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        plan.clientID = clientID
-        store.save(plan)
+    /// Saves what is on screen as a new draft and leaves this plan as it was.
+    private func duplicate() {
+        let copy = plan.duplicate()
+        run { try await store.save(copy) }
+    }
+
+    private func persist(assigningTo clientID: String?) async throws {
+        var changed = plan
+        changed.name = plan.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.clientID = clientID
+        try await store.save(changed)
+    }
+
+    /// Runs a change, then closes the builder. If it fails, the builder stays open with nothing lost.
+    private func run(_ change: @escaping () async throws -> Void) {
+        guard !isSaving, !didAssign else { return }
+        isSaving = true
+        Task {
+            defer { isSaving = false }
+            do {
+                try await change()
+                dismiss()
+            } catch {
+                saveFailed = true
+            }
+        }
     }
 }
 
 #Preview("Meal Plans") {
-    NavigationStack {
-        MealPlansRootView(store: AdvisorHubStore(service: MockSnapshotService()))
-    }
+    NavigationStack { MealPlansRootView() }
+        .environment(AdvisorHubStore())
 }
 
 #Preview("Meal Plan Builder — Dark") {
-    NavigationStack {
-        AdvisorMealPlanBuilder(store: AdvisorHubStore(service: MockSnapshotService()))
-    }
-    .preferredColorScheme(.dark)
+    NavigationStack { AdvisorMealPlanBuilder() }
+        .environment(AdvisorHubStore())
+        .preferredColorScheme(.dark)
 }

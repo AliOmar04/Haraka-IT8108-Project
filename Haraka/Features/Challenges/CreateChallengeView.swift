@@ -5,7 +5,9 @@ import SwiftUI
 /// A focused form shown as a sheet: name, type, duration, who to invite and optional stakes.
 struct CreateChallengeView: View {
     @Environment(ChallengeStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var draft: ChallengeDraft
     /// The draft as opened, to know whether closing would lose anything.
@@ -17,6 +19,8 @@ struct CreateChallengeView: View {
     /// True once the challenge is saved. The button turns green and says "Created", then the screen closes.
     @State private var didCreate = false
     @State private var didFail = false
+    /// Everyone invited is no longer a friend or in the group.
+    @State private var isInviteeGone = false
 
     init(draft: ChallengeDraft = ChallengeDraft(), onCreate: @escaping () -> Void = {}) {
         _draft = State(initialValue: draft)
@@ -36,7 +40,7 @@ struct CreateChallengeView: View {
                     typeTiles
 
                     if draft.kind == .habit {
-                        field("Daily goal (optional)", prompt: "8 glasses daily", text: $draft.habitGoal, identifier: "create.habitGoal")
+                        field("Daily goal", prompt: "8 glasses daily", text: $draft.habitGoal, identifier: "create.habitGoal")
                     }
 
                     label("Duration")
@@ -50,7 +54,7 @@ struct CreateChallengeView: View {
                     label("Invite friends")
                     inviteList
 
-                    field("Friendly stakes (optional)", prompt: "Loser buys karak for everyone", text: $draft.stakes, identifier: "create.stakes")
+                    field("Stakes", prompt: "Loser buys karak for everyone", text: $draft.stakes, identifier: "create.stakes")
                 }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .frame(maxWidth: .infinity)
@@ -58,26 +62,29 @@ struct CreateChallengeView: View {
                 .padding(.vertical, Spacing.small)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Nothing can change while the challenge is being made.
+            .disabled(isWorking || didCreate)
             .background(.appBackground)
             .safeAreaBar(edge: .bottom) {
-                VStack(spacing: Spacing.xSmall) {
-                    if !draft.isValid {
-                        Text("Add a name and invite at least one friend or group.")
-                            .font(.haraka.caption)
-                            .foregroundStyle(.textSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    PrimaryButton("Create Challenge", isLoading: isWorking, isSuccess: didCreate, successTitle: "Created") { create() }
-                        // The button shows its own spinner and done state, so it only greys out for an invalid draft.
-                        .disabled(!draft.isValid)
-                        .accessibilityIdentifier("create.submit")
+                PrimaryButton("Create Challenge", isLoading: isWorking, isSuccess: didCreate, successTitle: "Created") { create() }
+                    // The button shows its own spinner and done state, so it only greys out for an invalid draft.
+                    .disabled(!draft.isValid)
+                    .accessibilityHint(draft.isValid ? Text(verbatim: "") : Text("Add a name and invite at least one friend or group"))
+                    .accessibilityIdentifier("create.submit")
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.vertical, Spacing.small)
+                    // Solid, so the form doesn't show through the faded button.
+                    .frame(maxWidth: .infinity)
+                    .background(.appBackground)
+            }
+            // Also runs when coming back from Friends, so a new friend can be invited.
+            .onAppear {
+                Task {
+                    await store.loadFriends()
+                    // Someone removed on the Friends screen is no longer invited.
+                    draft.friendIDs.formIntersection(store.friends.map(\.id))
                 }
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.vertical, Spacing.small)
-                // Solid, so the form doesn't show through the faded button and its hint.
-                .frame(maxWidth: .infinity)
-                .background(.appBackground)
             }
             .navigationTitle("New Challenge")
             .navigationBarTitleDisplayMode(.inline)
@@ -90,6 +97,7 @@ struct CreateChallengeView: View {
                             dismiss()
                         }
                     }
+                    .disabled(isWorking || didCreate)
                     .accessibilityIdentifier("create.cancel")
                     .confirmationDialog("Discard this challenge?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
                         Button("Discard Challenge", role: .destructive) { dismiss() }
@@ -100,11 +108,15 @@ struct CreateChallengeView: View {
             .alert("Couldn't create the challenge", isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Please try again.")
+                if isInviteeGone {
+                    Text("Someone you invited is no longer a friend. Choose who to invite again.")
+                } else {
+                    Text("Please try again.")
+                }
             }
         }
         // Swiping down must not silently throw away what was typed.
-        .interactiveDismissDisabled(hasChanges)
+        .interactiveDismissDisabled(hasChanges || isWorking || didCreate)
     }
 
     // MARK: Parts
@@ -139,7 +151,12 @@ struct CreateChallengeView: View {
 
     private var typeTiles: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.tileGap, alignment: .top)],
+            // One tile per row at accessibility sizes, so the type names aren't split mid-word.
+            // Otherwise two per row: the wider iPad sheet would fit three and leave the fourth alone.
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: Spacing.tileGap, alignment: .top),
+                count: typeSize.isAccessibilitySize ? 1 : 2
+            ),
             spacing: Spacing.tileGap
         ) {
             ForEach(ChallengeKind.allCases) { typeTile($0) }
@@ -152,21 +169,15 @@ struct CreateChallengeView: View {
         return Button {
             draft.kind = kind
         } label: {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                Label {
-                    Text(kind.title)
-                } icon: {
-                    Image(symbol: kind.symbol)
-                }
-                .font(.haraka.headline)
-                .foregroundStyle(.textPrimary)
-
-                Text(kind.subtitle)
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
+            Label {
+                Text(kind.title)
+            } icon: {
+                Image(symbol: kind.symbol)
             }
+            .font(.haraka.headline)
+            .foregroundStyle(.textPrimary)
             .padding(Spacing.cardGap)
-            .frame(maxWidth: .infinity, minHeight: Size.statTileHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight, alignment: .leading)
             .background(isSelected ? Color.igniteTint : Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
@@ -183,10 +194,9 @@ struct CreateChallengeView: View {
         HarakaCard {
             VStack(spacing: Spacing.cardGap) {
                 ForEach(store.friends) { friend in
-                    let steps = friend.averageDailySteps.formatted(.number.notation(.compactName))
                     inviteRow(
                         name: Text(verbatim: friend.name),
-                        detail: Text("Level \(friend.level) · \(steps) steps/day"),
+                        detail: detail(of: friend),
                         isSelected: draft.friendIDs.contains(friend.id),
                         identifier: "create.friend.\(friend.id)"
                     ) {
@@ -200,8 +210,8 @@ struct CreateChallengeView: View {
                 ForEach(store.groups) { group in
                     let members = group.memberCount.formatted(.number.notation(.compactName))
                     inviteRow(
-                        name: Text("Group: \(group.name)"),
-                        detail: Text("\(members) members"),
+                        name: Text(verbatim: group.name),
+                        detail: group.memberCount == 1 ? Text("1 member") : Text("\(members) members"),
                         isSelected: draft.groupID == group.id,
                         identifier: "create.group.\(group.id)",
                         isGroup: true
@@ -209,13 +219,31 @@ struct CreateChallengeView: View {
                         draft.groupID = draft.groupID == group.id ? nil : group.id
                     }
                 }
+                NavigationLink {
+                    FriendsView()
+                } label: {
+                    Label("Find Friends", symbol: .addUser)
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textLink)
+                        .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("create.findFriends")
             }
         }
     }
 
+    /// "Level 8 · 9.1K steps/day", for friends whose numbers are known.
+    private func detail(of friend: Friend) -> Text? {
+        guard let level = friend.level, let average = friend.averageDailySteps else { return nil }
+        let steps = average.formatted(.number.notation(.compactName))
+        return Text("Level \(level) · \(steps) steps/day")
+    }
+
     private func inviteRow(
         name: Text,
-        detail: Text,
+        detail: Text?,
         isSelected: Bool,
         identifier: String,
         isGroup: Bool = false,
@@ -237,9 +265,11 @@ struct CreateChallengeView: View {
                     name
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
-                    detail
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
+                    if let detail {
+                        detail
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // A filled tick or an empty circle, so the choice doesn't rely on colour.
@@ -262,7 +292,10 @@ struct CreateChallengeView: View {
         isWorking = true
         Task {
             do {
-                try await store.create(draft)
+                let challenge = try await store.create(draft)
+                if challenge.isShared {
+                    await chatStore.prepareChat(for: .challenge(id: challenge.id, name: challenge.name))
+                }
                 isWorking = false
                 didCreate = true
                 // Let the button show "Created" for a moment, then close.
@@ -270,6 +303,11 @@ struct CreateChallengeView: View {
                 onCreate()
                 dismiss()
             } catch {
+                isInviteeGone = error as? ChallengeError == .invalidDraft
+                if isInviteeGone {
+                    await store.loadFriends()
+                    draft.friendIDs.formIntersection(store.friends.map(\.id))
+                }
                 isWorking = false
                 didFail = true
             }
@@ -280,4 +318,6 @@ struct CreateChallengeView: View {
 #Preview("Create Challenge") {
     CreateChallengeView()
         .environment(PreviewStores.challenges())
+        .environment(FriendStore())
+        .environment(ChatStore())
 }

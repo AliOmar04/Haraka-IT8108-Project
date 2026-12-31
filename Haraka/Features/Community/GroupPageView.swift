@@ -26,6 +26,7 @@ private enum GroupTab: String, CaseIterable, Identifiable {
 struct GroupPageView: View {
     @Environment(CommunityStore.self) private var store
     @Environment(ChatStore.self) private var chatStore
+    @Environment(\.dismiss) private var dismiss
     /// Which join button is working ("group" or an event id), and which just finished.
     /// While either is set the Join button stays on screen, so the result shows in place.
     @State private var joining: String?
@@ -77,10 +78,12 @@ struct GroupPageView: View {
                     Text(verbatim: CommunityFormat.groupInfo(group))
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
-                    Text(verbatim: group.about)
-                        .font(.haraka.body)
-                        .foregroundStyle(.textPrimary)
-                        .padding(.top, Spacing.xSmall)
+                    if !group.about.isEmpty {
+                        Text(verbatim: group.about)
+                            .font(.haraka.body)
+                            .foregroundStyle(.textPrimary)
+                            .padding(.top, Spacing.xSmall)
+                    }
                 }
 
                 actions(for: group)
@@ -107,58 +110,83 @@ struct GroupPageView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+        .refreshable { await store.load() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     ShareLink(item: String(localized: "Join \(group.name) on Haraka")) {
                         Label("Share group", symbol: .share)
                     }
-                    Button(role: .destructive) {
-                        isConfirmingReport = true
-                    } label: {
-                        Label("Report group", symbol: .reports)
+                    if store.isHost(of: group) {
+                        Button(role: .destructive) {
+                            isConfirmingLeave = true
+                        } label: {
+                            Label("Delete group", symbol: .delete)
+                        }
+                        .accessibilityIdentifier("group.delete")
+                    } else {
+                        Button(role: .destructive) {
+                            isConfirmingReport = true
+                        } label: {
+                            Label("Report group", symbol: .reports)
+                        }
+                        .accessibilityIdentifier("group.report")
                     }
-                    .accessibilityIdentifier("group.report")
                 } label: {
                     Label("More options", symbol: .more)
                 }
                 .accessibilityIdentifier("group.menu")
             }
         }
-        .confirmationDialog("Leave \(group.name)?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
-            Button("Leave Group", role: .destructive) {
-                run {
-                    try await store.setJoined(false, in: group)
-                    // Leaving the group also leaves its chat.
-                    await chatStore.leaveGroupChat(groupID: group.id)
+        // The host can't leave their own group, only delete it.
+        .confirmationDialog(
+            store.isHost(of: group) ? Text("Delete \(group.name)?") : Text("Leave \(group.name)?"),
+            isPresented: $isConfirmingLeave, titleVisibility: .visible
+        ) {
+            if store.isHost(of: group) {
+                Button("Delete Group", role: .destructive) {
+                    run {
+                        try await store.delete(group)
+                        dismiss()
+                        await chatStore.closeGroupChat(groupID: group.id)
+                    }
                 }
+                Button("Keep", role: .cancel) {}
+            } else {
+                Button("Leave Group", role: .destructive) {
+                    run {
+                        try await store.setJoined(false, in: group)
+                        // Leaving the group also leaves its chat.
+                        await chatStore.leaveGroupChat(groupID: group.id)
+                    }
+                }
+                Button("Stay", role: .cancel) {}
             }
-            Button("Stay", role: .cancel) {}
         } message: {
-            Text("You will also leave this group's events.")
+            if store.isHost(of: group) {
+                Text("The group and its posts disappear for everyone.")
+            }
         }
-        .confirmationDialog("Report this group?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
-            Button("Report Group", role: .destructive) {
-                run {
-                    try await store.report(group)
-                    didReport = true
+        .confirmationDialog("Why are you reporting this group?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
+            ForEach(ReportReasons.all, id: \.self) { reason in
+                Button(reason) {
+                    run {
+                        try await store.report(group, reason: reason)
+                        didReport = true
+                    }
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It is sent to our moderators for review.")
         }
-        .alert(Text("Thanks for letting us know"), isPresented: $didReport) {
+        .alert(Text("Report sent"), isPresented: $didReport) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Our moderators will review this group.")
         }
     }
 
     // MARK: Header
 
     private func cover(for group: CommunityGroup) -> some View {
-        // Stand-in for the group's cover photo until media storage (Cloudinary) is connected.
+        // Stand-in for the group's cover photo until groups can have one.
         RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
             .fill(Color.igniteTint)
             .frame(height: 150)
@@ -174,7 +202,16 @@ struct GroupPageView: View {
         HStack(spacing: Spacing.cardGap) {
             // Join Group shows a spinner, then a green "Joined" in the same place, then settles into
             // the normal Joined button.
-            if group.isJoined && justJoined != "group" {
+            if store.isHost(of: group) {
+                // Not a button: the host can't leave. Deleting the group is in the "…" menu.
+                Label("Host", symbol: .done)
+                    .font(.haraka.button)
+                    .foregroundStyle(.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
+                    .background(.border, in: .capsule)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("group.host")
+            } else if group.isJoined && justJoined != "group" {
                 SecondaryButton("Joined", symbol: .done) {
                     isConfirmingLeave = true
                 }
@@ -184,7 +221,10 @@ struct GroupPageView: View {
                     "Join Group", symbol: .add,
                     isLoading: joining == "group", isSuccess: justJoined == "group", successTitle: "Joined"
                 ) {
-                    join("group") { try await store.setJoined(true, in: group) }
+                    join("group") {
+                        try await store.setJoined(true, in: group)
+                        await chatStore.prepareChat(for: .group(id: group.id, name: group.name))
+                    }
                 }
                 .accessibilityIdentifier("group.join")
             }
@@ -212,45 +252,29 @@ struct GroupPageView: View {
             if posts.isEmpty {
                 ContentUnavailableView {
                     Label("No posts yet", symbol: .comment)
-                } description: {
-                    Text("Posts shared with this group appear here.")
                 }
             }
             MasonryGrid {
                 ForEach(posts) { PostCard(post: $0) }
             }
         case .events:
-            if group.events.isEmpty {
+            let events = store.upcomingEvents(in: group)
+            if events.isEmpty {
                 ContentUnavailableView {
                     Label("No upcoming events", symbol: .schedule)
                 }
             }
             CardGrid {
-                ForEach(group.events.sorted { $0.startDate < $1.startDate }) { eventCard($0, in: group) }
+                ForEach(events) { eventCard($0, in: group) }
             }
         case .members:
             CardGrid {
                 ForEach(group.members) { memberRow($0) }
             }
         case .chat where !group.isJoined:
-            HarakaCard {
-                HStack(spacing: Spacing.cardGap) {
-                    Image(symbol: .messages)
-                        .font(.title3)
-                        .foregroundStyle(.textSecondary)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Group chat")
-                            .font(.haraka.headline)
-                            .foregroundStyle(.textPrimary)
-                        Text("Join this group to read and send messages.")
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            ContentUnavailableView {
+                Label("Join to chat", symbol: .privateGroup)
             }
-            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("group.chat.locked")
         case .chat:
             NavigationLink(value: CommunityRoute.chat(.group(id: group.id, name: group.name))) {
@@ -260,15 +284,10 @@ struct GroupPageView: View {
                             .font(.title3)
                             .foregroundStyle(.textLink)
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Group chat")
-                                .font(.haraka.headline)
-                                .foregroundStyle(.textPrimary)
-                            Text("Messages arrive in real time.")
-                                .font(.haraka.subheadline)
-                                .foregroundStyle(.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Group chat")
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Image(symbol: .disclosure)
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
@@ -308,19 +327,15 @@ struct GroupPageView: View {
                     .accessibilityIdentifier("event.leave.\(event.id)")
                 } else {
                     PrimaryButton(
-                        "Join Event",
+                        // A lock until the member joins the group.
+                        "Join Event", symbol: group.isJoined ? nil : .privateGroup,
                         isLoading: joining == "\(event.id)", isSuccess: justJoined == "\(event.id)", successTitle: "You're Going"
                     ) {
                         join("\(event.id)") { try await store.setGoing(true, to: event, in: group) }
                     }
                     .disabled(!group.isJoined)
+                    .accessibilityHint(group.isJoined ? Text(verbatim: "") : Text("Join the group first"))
                     .accessibilityIdentifier("event.join.\(event.id)")
-                }
-
-                if !group.isJoined {
-                    Text("Join the group to join its events.")
-                        .font(.haraka.caption)
-                        .foregroundStyle(.textSecondary)
                 }
             }
         }
@@ -347,8 +362,6 @@ struct GroupPageView: View {
     private var privateNotice: some View {
         ContentUnavailableView {
             Label("This group is private", symbol: .privateGroup)
-        } description: {
-            Text("Join the group to see its posts, events and members.")
         }
     }
 
@@ -365,18 +378,10 @@ struct GroupPageView: View {
                             .font(.title3)
                             .foregroundStyle(.textPrimary)
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Group rules")
-                                .font(.haraka.headline)
-                                .foregroundStyle(.textPrimary)
-                            if !showsRules {
-                                Text(verbatim: group.rules.joined(separator: " · "))
-                                    .font(.haraka.subheadline)
-                                    .foregroundStyle(.textSecondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Group rules")
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Image(symbol: .disclosure)
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
@@ -403,7 +408,7 @@ struct GroupPageView: View {
 
     /// Runs a join with a spinner in the button, then holds the green done state for a moment.
     private func join(_ key: String, _ action: @escaping () async throws -> Void) {
-        guard joining == nil, justJoined == nil else { return }
+        guard joining == nil else { return }
         joining = key
         Task {
             do {
@@ -411,10 +416,11 @@ struct GroupPageView: View {
                 joining = nil
                 justJoined = key
                 try? await Task.sleep(for: .seconds(1.1))
-                justJoined = nil
+                // Another button may be showing its own result by now.
+                if justJoined == key { justJoined = nil }
             } catch {
                 joining = nil
-                errorMessage = "Please try again."
+                await show(error)
             }
         }
     }
@@ -424,8 +430,18 @@ struct GroupPageView: View {
             do {
                 try await action()
             } catch {
-                errorMessage = "Please try again."
+                await show(error)
             }
+        }
+    }
+
+    /// A group the host has just deleted can't be joined however often the member tries.
+    private func show(_ error: Error) async {
+        if error as? CommunityError == .notFound {
+            await store.load()
+            errorMessage = "This is no longer there. The host may have deleted it."
+        } else {
+            errorMessage = "Please try again."
         }
     }
 }

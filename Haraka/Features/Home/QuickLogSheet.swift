@@ -9,12 +9,17 @@ import SwiftUI
 struct QuickLogSheet: View {
     @Environment(WellnessStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(NutritionStore.self) private var nutritionStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var typedEntry = ""
-    @State private var didNotUnderstand = false
+    /// Why the typed sentence couldn't be logged, shown under the field.
+    @State private var typedProblem: QuickLogParser.Reading?
     @State private var isAskingMood = false
     @State private var isAskingSleep = false
+    /// Meal Scan and food search (Screens 7.2 and 7.3), opened by the Meal tile.
+    @State private var isLoggingMeal = false
+    @State private var didFailToOpenDiary = false
     @State private var destination: QuickLogDestination?
     /// The workout started from the Workout tile (Feature 4's Active Workout flow).
     @State private var activeWorkout: WorkoutPlan?
@@ -58,6 +63,8 @@ struct QuickLogSheet: View {
         .task {
             if !store.hasLoaded { await store.load() }
             if !workoutStore.hasLoaded { await workoutStore.load() }
+            // Ready before the Meal tile is tapped.
+            if !nutritionStore.isLoaded(.now) { await nutritionStore.load() }
         }
         .onAppear {
             // A toast from an earlier visit shouldn't come back.
@@ -74,13 +81,24 @@ struct QuickLogSheet: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog("How long did you sleep last night?", isPresented: $isAskingSleep, titleVisibility: .visible) {
-            ForEach(Array(stride(from: 300, through: 540, by: 30)), id: \.self) { minutes in
-                Button(HomeFormat.sleep(minutes)) {
-                    log(.sleep(minutes: minutes))
-                }
+        .sheet(isPresented: $isAskingSleep) {
+            // Opens on last night's sleep if it's already logged, otherwise on the member's target.
+            SleepDurationSheet(
+                startingAt: store.today.sleepMinutes > 0 ? store.today.sleepMinutes : store.targets.sleepMinutes
+            ) { minutes in
+                log(.sleep(minutes: minutes))
             }
-            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: $isLoggingMeal) {
+            NutritionLoggingView(
+                store: nutritionStore, date: .now, slot: .suggested(ramadan: nutritionStore.ramadan),
+                startsWithScan: true, onSave: { confirm(tile: "meal") }
+            )
+        }
+        .alert("Couldn't open your diary", isPresented: $didFailToOpenDiary) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your internet connection and try again.")
         }
         .fullScreenCover(item: $activeWorkout, onDismiss: { dismiss() }) { plan in
             ActiveWorkoutFlow(plan: plan)
@@ -103,7 +121,7 @@ struct QuickLogSheet: View {
             spacing: Spacing.tileGap
         ) {
             tile("water", .water, "Water", "+1 glass", tint: Pillar.mind) { log(.water(glasses: 1)) }
-            tile("meal", .camera, "Meal", "Scan or search", tint: Pillar.eat) { destination = .mealScan }
+            tile("meal", .camera, "Meal", "Scan or search", tint: Pillar.eat) { openMealLogging() }
             tile("workout", .train, "Workout", "Start now", tint: Pillar.move) { startWorkout() }
             tile("mood", .mind, "Mood", "How do you feel?", tint: Pillar.mind) { isAskingMood = true }
             tile("sleep", .rest, "Sleep", "Last night", tint: Pillar.rest) { isAskingSleep = true }
@@ -176,11 +194,11 @@ struct QuickLogSheet: View {
                         .strokeBorder(.border)
                 }
                 .onSubmit(logTypedEntry)
-                .onChange(of: typedEntry) { didNotUnderstand = false }
+                .onChange(of: typedEntry) { typedProblem = nil }
                 .accessibilityIdentifier("quickLog.say")
 
-            if didNotUnderstand {
-                Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes” or “feeling great”.")
+            if let typedProblem {
+                hint(for: typedProblem)
                     .font(.haraka.subheadline)
                     .foregroundStyle(.alert)
                     .accessibilityIdentifier("quickLog.say.hint")
@@ -188,9 +206,22 @@ struct QuickLogSheet: View {
         }
     }
 
+    private func hint(for problem: QuickLogParser.Reading) -> Text {
+        switch problem {
+        case .moreThanOne:
+            Text("Please log one thing at a time, such as “ran 2 km”.")
+        case .meal:
+            Text("Use the Meal button above for food and drinks, so the calories are counted.")
+        case .entry, .unknown:
+            Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes”, “ran 2 km” or “feeling great”.")
+        }
+    }
+
     private func logTypedEntry() {
-        guard let kind = QuickLogParser.parse(typedEntry) else {
-            didNotUnderstand = !typedEntry.trimmingCharacters(in: .whitespaces).isEmpty
+        guard !typedEntry.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let reading = QuickLogParser.read(typedEntry)
+        guard case .entry(let kind) = reading else {
+            typedProblem = reading
             return
         }
         typedEntry = ""
@@ -264,6 +295,8 @@ struct QuickLogSheet: View {
             Text("Sleep · \(HomeFormat.sleep(minutes))")
         case .mood(let mood):
             Text("Mood · \(Text(mood.title))")
+        case .mindful(let minutes):
+            Text("Mindful · \(minutes) min")
         case .steps(let steps):
             Text("\(HomeFormat.count(steps)) steps")
         }
@@ -331,26 +364,41 @@ struct QuickLogSheet: View {
         Task {
             do {
                 try await store.log(QuickLogEntry(kind: kind))
-                confirm(tile: kind)
+                if let tile = tileID(for: kind) { confirm(tile: tile) }
             } catch {
                 errorMessage = "Your entry couldn't be saved. Try again."
             }
         }
     }
 
-    /// Shows the green tick on the tile that matches what was just logged.
-    private func confirm(tile kind: QuickLogEntry.Kind) {
-        let id: String
+    /// The tile that matches what was just logged, if there is one.
+    private func tileID(for kind: QuickLogEntry.Kind) -> String? {
         switch kind {
-        case .water: id = "water"
-        case .mood: id = "mood"
-        case .sleep: id = "sleep"
-        default: return
+        case .water: "water"
+        case .mood: "mood"
+        case .sleep: "sleep"
+        default: nil
         }
+    }
+
+    /// Shows the green tick on a tile for a moment.
+    private func confirm(tile id: String) {
         confirmedTile = id
         Task {
             try? await Task.sleep(for: .seconds(1.2))
             if confirmedTile == id { confirmedTile = nil }
+        }
+    }
+
+    /// Opens Meal Scan. A meal can only be saved once the diary has loaded, so this waits for it.
+    private func openMealLogging() {
+        Task {
+            if !nutritionStore.isLoaded(.now) { await nutritionStore.load() }
+            if nutritionStore.isLoaded(.now) {
+                isLoggingMeal = true
+            } else {
+                didFailToOpenDiary = true
+            }
         }
     }
 
@@ -360,11 +408,8 @@ struct QuickLogSheet: View {
     }
 }
 
-/// Screens pushed inside the Quick Log sheet. Both belong to other features and are placeholders
-/// until those features are built.
+/// Screens pushed inside the Quick Log sheet.
 enum QuickLogDestination: Hashable, Identifiable {
-    /// Screen 7.2 AI Meal Scan (Feature 7).
-    case mealScan
     /// Screen 2.1 AI Coach Chat (Feature 2).
     case aiCoach
 
@@ -373,8 +418,6 @@ enum QuickLogDestination: Hashable, Identifiable {
     @ViewBuilder
     var screen: some View {
         switch self {
-        case .mealScan:
-            PlaceholderScreen(title: "Scan Meal", screen: "7.2 AI Meal Scan", feature: "F7", owner: "Ali")
         case .aiCoach:
             HomeDestination.aiCoach.screen
         }
@@ -387,5 +430,7 @@ enum QuickLogDestination: Hashable, Identifiable {
             QuickLogSheet()
         }
         .environment(WellnessStore())
+        .environment(HarakaAIStore())
         .environment(WorkoutStore())
+        .environment(NutritionStore())
 }

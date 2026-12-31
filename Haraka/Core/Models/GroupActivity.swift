@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 
 // Group activity models (Feature 5 · Live Group Activities). Plain value types, `Codable` so they
-// can be stored in Firestore later without changes.
+// can be stored in Firestore as they are.
 
 /// The kinds of group activity, matching the filter chips on Screen 5.1.
 enum ActivityType: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
@@ -19,6 +19,16 @@ enum ActivityType: String, CaseIterable, Identifiable, Hashable, Sendable, Codab
         case .run: "Run"
         case .cycle: "Cycle"
         case .yoga: "Yoga"
+        }
+    }
+
+    /// What a live session of this activity is saved as in the member's workouts.
+    var workoutKind: WorkoutKind {
+        switch self {
+        case .walk: .walk
+        case .run: .outdoorRun
+        case .cycle: .cycle
+        case .yoga: .yoga
         }
     }
 

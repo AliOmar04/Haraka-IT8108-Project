@@ -3,7 +3,7 @@ import Observation
 
 /// Shared group activity data: the upcoming activities and which ones the member has joined.
 /// Created once in `HarakaApp` and injected with `.environment(_:)`, like `WorkoutStore`, so the
-/// map, the details screen and (later) the Live Group Session all see the same joins.
+/// map, the details screen and the Live Group Session all see the same joins.
 @Observable
 final class GroupActivityStore {
     /// Upcoming activities, soonest first.

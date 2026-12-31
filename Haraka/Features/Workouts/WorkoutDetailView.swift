@@ -6,6 +6,7 @@ import SwiftUI
 struct WorkoutDetailView: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let workoutID: CompletedWorkout.ID
 
     @State private var isEditing = false
@@ -24,19 +25,25 @@ struct WorkoutDetailView: View {
     private func content(_ workout: CompletedWorkout) -> some View {
         ScrollView {
             // iPhone: one column. iPad: the result on the left, the sets on the right.
-            AdaptiveColumns {
-                Text(verbatim: "\(WorkoutFormat.day(workout.startedAt)), \(workout.startedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.haraka.body)
-                    .foregroundStyle(.textSecondary)
-                WorkoutStats(workout: workout)
-                ForEach(workout.personalRecords, id: \.self) { PersonalRecordBanner(record: $0) }
-                review(workout)
-            } trailing: {
-                ForEach(workout.exercises) { ExerciseLogCard(log: $0) }
-                if workout.exercises.isEmpty {
-                    Text("Timed session, so there are no sets.")
-                        .font(.haraka.subheadline)
+            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                AdaptiveColumns {
+                    Text(verbatim: "\(WorkoutFormat.day(workout.startedAt)), \(workout.startedAt.formatted(date: .omitted, time: .shortened))")
+                        .font(.haraka.body)
                         .foregroundStyle(.textSecondary)
+                    WorkoutStats(workout: workout)
+                    ForEach(workout.personalRecords, id: \.self) { PersonalRecordBanner(record: $0) }
+                    review(workout)
+                } trailing: {
+                    ForEach(workout.exercises) { ExerciseLogCard(log: $0) }
+                    if workout.exercises.isEmpty {
+                        Text("No sets were logged.")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
+                }
+                if sizeClass == .regular {
+                    ExerciseVolumeCard(logs: workout.exercises)
+                    otherWorkouts(than: workout)
                 }
             }
             .screenMargins()
@@ -68,6 +75,23 @@ struct WorkoutDetailView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Check your internet connection and try again.")
+        }
+    }
+
+    /// iPad: the newest other workouts, to go from one to the next without returning to History.
+    @ViewBuilder
+    private func otherWorkouts(than workout: CompletedWorkout) -> some View {
+        let others = store.history.filter { $0.id != workout.id }.prefix(4)
+        if !others.isEmpty {
+            SectionHeader("Other workouts")
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(others) { other in
+                    NavigationLink(value: TrainDestination.workout(other.id)) { HistoryRow(workout: other) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("workoutDetail.other")
+                }
+            }
         }
     }
 
@@ -104,8 +128,45 @@ struct WorkoutDetailView: View {
     }
 }
 
-/// One exercise with the sets that were done.
-private struct ExerciseLogCard: View {
+/// The weight lifted in each exercise as bars. For iPad, on a workout and on the coach's review.
+/// Shows nothing for workouts without weights.
+struct ExerciseVolumeCard: View {
+    let logs: [ExerciseLog]
+
+    var body: some View {
+        let lifted = logs.filter { WorkoutMath.volume(of: [$0]) > 0 }
+        if let most = lifted.map({ WorkoutMath.volume(of: [$0]) }).max() {
+            HarakaCard {
+                VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                    Text("Weight lifted per exercise")
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(lifted) { log in
+                        let volume = WorkoutMath.volume(of: [log])
+                        VStack(alignment: .leading, spacing: Spacing.small) {
+                            HStack {
+                                Text(log.exercise.name)
+                                    .foregroundStyle(.textPrimary)
+                                Spacer()
+                                Text("\(WorkoutFormat.weight(volume)) kg")
+                                    .foregroundStyle(.textSecondary)
+                                    .monospacedDigit()
+                            }
+                            .font(.haraka.body)
+                            ProgressBar(value: volume / most, tint: .igniteStrong)
+                                .accessibilityHidden(true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// One exercise with the sets that were done. Also on the coach's review on iPad.
+struct ExerciseLogCard: View {
     let log: ExerciseLog
 
     var body: some View {

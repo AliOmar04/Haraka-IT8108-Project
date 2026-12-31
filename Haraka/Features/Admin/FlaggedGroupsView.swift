@@ -42,6 +42,7 @@ struct FlaggedGroupsView: View {
                 }
             }
             .harakaAnimation(Motion.standard, value: rows.map(\.id))
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
@@ -83,7 +84,8 @@ struct FlaggedGroupsView: View {
                 }
                 .accessibilityElement(children: .combine)
 
-                HStack(spacing: Spacing.small) {
+                // The same gap as the report actions, so the three are easy to tell apart and tap.
+                HStack(spacing: Spacing.cardGap) {
                     ConfirmPillButton("Warn Owner", confirmedTitle: "Warned", style: .emphasized, isConfirmed: .constant(answer == .warnOwner)) {
                         perform(.warnOwner, on: group)
                     }

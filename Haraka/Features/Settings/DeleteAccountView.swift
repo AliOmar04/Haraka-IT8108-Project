@@ -6,6 +6,7 @@ struct DeleteAccountView: View {
     @Environment(AccountSettingsStore.self) private var store
     @Environment(AppState.self) private var appState
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// The word the member types to confirm.
     static let confirmationWord = "DELETE"
@@ -44,20 +45,26 @@ struct DeleteAccountView: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("deleteAccount.field")
                 }
+
+                // iPad: right below the form, not at the far end of a tall screen.
+                if sizeClass == .regular {
+                    deleteButton.padding(.top, Spacing.small)
+                }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Delete My Account", isLoading: isDeleting, isSuccess: didDelete, successTitle: "Account deleted") { delete() }
-                .disabled(!isConfirmed || isDeleting)
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.top, Spacing.small)
-                .padding(.bottom, tabBarHeight + Spacing.small)
-                .accessibilityIdentifier("deleteAccount.confirm")
+            if sizeClass != .regular {
+                deleteButton
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.top, Spacing.small)
+                    .padding(.bottom, tabBarHeight + Spacing.small)
+            }
         }
         .navigationTitle("Delete Account")
         .navigationBarTitleDisplayMode(.inline)
@@ -66,6 +73,12 @@ struct DeleteAccountView: View {
         } message: {
             Text("Please try again.")
         }
+    }
+
+    private var deleteButton: some View {
+        PrimaryButton("Delete My Account", isLoading: isDeleting, isSuccess: didDelete, successTitle: "Account deleted") { delete() }
+            .disabled(!isConfirmed || isDeleting)
+            .accessibilityIdentifier("deleteAccount.confirm")
     }
 
     private func delete() {

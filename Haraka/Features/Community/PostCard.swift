@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// One post in the feed (Screen 11.1): author, text, photo or workout card, and the like, comment
 /// and share actions. The "…" menu reports the post to Admin moderation (or deletes the member's own).
@@ -10,7 +9,10 @@ struct PostCard: View {
     @State private var isShowingComments = false
     @State private var isConfirmingReport = false
     @State private var isConfirmingDelete = false
+    @State private var isEditing = false
     @State private var errorMessage: LocalizedStringResource?
+    /// Someone else deleted the post. It leaves the feed once the member has read why.
+    @State private var isGone = false
 
     var body: some View {
         HarakaCard {
@@ -35,13 +37,16 @@ struct PostCard: View {
         .sheet(isPresented: $isShowingComments) {
             CommentsSheet(postID: post.id)
         }
-        .confirmationDialog("Report this post?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
-            Button("Report Post", role: .destructive) {
-                run { try await store.report(post) }
+        .sheet(isPresented: $isEditing) {
+            EditPostView(post: post)
+        }
+        .confirmationDialog("Why are you reporting this post?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
+            ForEach(ReportReasons.all, id: \.self) { reason in
+                Button(reason) {
+                    run { try await store.report(post, reason: reason) }
+                }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It is sent to our moderators and hidden from your feed.")
         }
         .confirmationDialog("Delete this post?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Post", role: .destructive) {
@@ -53,7 +58,9 @@ struct PostCard: View {
             Text("Something went wrong"),
             isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
         ) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) {
+                if isGone { store.forgetPost(post.id) }
+            }
         } message: {
             if let errorMessage { Text(errorMessage) }
         }
@@ -90,12 +97,19 @@ struct PostCard: View {
         } else {
             context = String(localized: post.audience.title)
         }
-        return "\(context) · \(age)"
+        let edited = post.editedAt == nil ? "" : " · " + String(localized: "Edited")
+        return "\(context) · \(age)\(edited)"
     }
 
     private var menu: some View {
         Menu {
             if store.isOwnPost(post) {
+                Button {
+                    isEditing = true
+                } label: {
+                    Label("Edit", symbol: .edit)
+                }
+                .accessibilityIdentifier("post.edit.\(post.id)")
                 Button(role: .destructive) {
                     isConfirmingDelete = true
                 } label: {
@@ -125,8 +139,8 @@ struct PostCard: View {
 
     @ViewBuilder
     private var media: some View {
-        if !post.photos.isEmpty {
-            PostPhotos(photos: post.photos, author: post.authorName)
+        if !post.allPhotos.isEmpty {
+            PostPhotos(photos: post.allPhotos, author: post.authorName)
         }
     }
 
@@ -149,7 +163,8 @@ struct PostCard: View {
     // MARK: Actions
 
     private var actions: some View {
-        HStack(spacing: Spacing.cardGap) {
+        // Stacked at accessibility text sizes, where three in a row cut "Share" to "S".
+        AccessibleRow(spacing: Spacing.cardGap) {
             Button {
                 run { try await store.toggleLike(post) }
             } label: {
@@ -193,8 +208,9 @@ struct PostCard: View {
 
             ShareLink(item: CommunityFormat.shareText(post)) {
                 Label("Share", symbol: .share)
+                    .labelStyle(.iconOnly)
                     .foregroundStyle(Color.textSecondary)
-                    .frame(minHeight: Size.minTouchTarget)
+                    .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
                     .contentShape(.rect)
             }
             .accessibilityIdentifier("post.share.\(post.id)")
@@ -209,6 +225,9 @@ struct PostCard: View {
         Task {
             do {
                 try await action()
+            } catch CommunityError.notFound {
+                isGone = true
+                errorMessage = "This post was deleted."
             } catch {
                 errorMessage = "Please try again."
             }
@@ -268,20 +287,30 @@ struct CommentsSheet: View {
     let postID: CommunityPost.ID
 
     @State private var text = ""
+    /// The id of the comment being written. It changes only once the comment is sent.
+    @State private var commentID = UUID().uuidString
+    @State private var isSending = false
     @State private var didFail = false
+    @State private var isSuspended = false
+    @State private var isPostGone = false
+    @State private var isConfirmingDiscard = false
 
     private var post: CommunityPost? { store.post(id: postID) }
 
-    private var canSend: Bool {
+    private var hasText: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    private var isTooLong: Bool { text.count > PostComment.maxLength }
+
+    private var canSend: Bool { hasText && !isTooLong && !isSending }
 
     var body: some View {
         NavigationStack {
             Group {
                 if let post, !post.comments.isEmpty || post.baseCommentCount > 0 {
                     List {
-                        if post.baseCommentCount > post.comments.count {
+                        if post.baseCommentCount > 0 {
                             Text("\(post.baseCommentCount) earlier comments")
                                 .font(.haraka.subheadline)
                                 .foregroundStyle(.textSecondary)
@@ -304,19 +333,39 @@ struct CommentsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("comments.done")
+                    Button("Done") {
+                        if hasText { isConfirmingDiscard = true } else { dismiss() }
+                    }
+                    .disabled(isSending)
+                    .accessibilityIdentifier("comments.done")
+                    .confirmationDialog("Discard your comment?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                        Button("Discard Comment", role: .destructive) { dismiss() }
+                        Button("Keep Writing", role: .cancel) {}
+                    }
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                HStack(spacing: Spacing.small) {
-                    TextField("Add a comment", text: $text, axis: .vertical)
-                        .lineLimit(1...3)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("comments.field")
-                    Button("Send", action: send)
-                        .disabled(!canSend)
-                        .accessibilityIdentifier("comments.send")
+                VStack(alignment: .trailing, spacing: Spacing.xSmall) {
+                    if isTooLong {
+                        Text("\(text.count)/\(PostComment.maxLength)")
+                            .font(.haraka.caption)
+                            .foregroundStyle(.alert)
+                    }
+                    HStack(spacing: Spacing.small) {
+                        TextField("Add a comment", text: $text, axis: .vertical)
+                            .lineLimit(1...3)
+                            .textFieldStyle(.roundedBorder)
+                            .disabled(isSending)
+                            .accessibilityIdentifier("comments.field")
+                        if isSending {
+                            ProgressView()
+                                .accessibilityLabel("Sending")
+                        } else {
+                            Button("Send", action: send)
+                                .disabled(!canSend)
+                                .accessibilityIdentifier("comments.send")
+                        }
+                    }
                 }
                 .padding(.horizontal, Spacing.screenMargin)
                 .padding(.vertical, Spacing.small)
@@ -324,20 +373,34 @@ struct CommentsSheet: View {
             }
             .alert(Text("Couldn't send your comment"), isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
+            } message: {
+                if isSuspended {
+                    Text("Your account is suspended, so you can't post or comment.")
+                } else if isPostGone {
+                    Text("This post was deleted.")
+                } else {
+                    Text("Check your internet connection and try again.")
+                }
             }
         }
         .presentationDetents([.medium, .large])
+        // A swipe down must not lose the text.
+        .interactiveDismissDisabled(hasText || isSending)
     }
 
+    /// The text stays in the field until the comment is saved.
     private func send() {
-        guard let post else { return }
-        let message = text
-        text = ""
+        guard let post, canSend else { return }
+        isSending = true
         Task {
+            defer { isSending = false }
             do {
-                try await store.addComment(message, to: post)
+                try await store.addComment(text, id: commentID, to: post)
+                text = ""
+                commentID = UUID().uuidString
             } catch {
-                text = message
+                isSuspended = error as? CommunityError == .suspended
+                isPostGone = error as? CommunityError == .notFound
                 didFail = true
             }
         }
@@ -348,54 +411,6 @@ private struct ContentUnavailable: View {
     var body: some View {
         ContentUnavailableView {
             Label("No comments yet", symbol: .comment)
-        } description: {
-            Text("Be the first to encourage them.")
-        }
-    }
-}
-
-/// The photos of a post, filling the card width like the feeds of other apps: one photo in a 4:3
-/// frame, two or more in a grid of two columns of squares (an odd last photo spans both, in 2:1).
-/// The shape stays the same at any card width, so on an iPad the photos grow with their card
-/// instead of being stretched or left small. Each photo is cropped to fill its frame.
-struct PostPhotos: View {
-    let photos: [Data]
-    let author: String
-
-    var body: some View {
-        Grid(horizontalSpacing: Spacing.small, verticalSpacing: Spacing.small) {
-            ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { start in
-                GridRow {
-                    if start + 1 < photos.count {
-                        photo(photos[start], ratio: 1)
-                        photo(photos[start + 1], ratio: 1)
-                    } else if photos.count == 1 {
-                        photo(photos[start], ratio: 4 / 3)
-                    } else {
-                        photo(photos[start], ratio: 2).gridCellColumns(2)
-                    }
-                }
-            }
-        }
-        // A single photo is the only cell, so it takes the whole width.
-        .frame(maxWidth: .infinity)
-    }
-
-    @ViewBuilder
-    private func photo(_ data: Data, ratio: CGFloat) -> some View {
-        if let image = UIImage(data: data) {
-            // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
-            // wide photo can't change the size of the card.
-            Color.clear
-                .aspectRatio(ratio, contentMode: .fit)
-                .frame(maxWidth: .infinity)
-                .overlay {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                }
-                .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
-                .accessibilityLabel("Photo from \(author)")
         }
     }
 }

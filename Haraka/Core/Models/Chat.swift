@@ -18,18 +18,29 @@ enum ChatKind: String, Hashable, Sendable, Codable {
 /// The filter chips on Screen 12.1.
 enum ChatFilter: String, CaseIterable, Identifiable, Hashable, Sendable {
     case all
+    case friends
     case groups
     case coaches
-    case unread
+    /// Every one-to-one chat, for coaches and advisors.
+    case direct
 
     var id: Self { self }
 
     var title: LocalizedStringResource {
         switch self {
         case .all: "All"
+        case .friends: "Friends"
         case .groups: "Groups"
         case .coaches: "Coaches"
-        case .unread: "Unread"
+        case .direct: "Direct"
+        }
+    }
+
+    /// The chips an account sees. Only members have friends and coaches of their own.
+    static func options(for role: UserRole?) -> [ChatFilter] {
+        switch role {
+        case .coach, .advisor: [.all, .direct, .groups]
+        default: [.all, .friends, .groups, .coaches]
         }
     }
 }
@@ -54,6 +65,8 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
     /// Member id → when that member last opened the chat. Drives "Seen".
     var reads: [String: Date]
     var createdAt: Date
+    /// The group or challenge it belonged to is gone, so nobody can open it again.
+    var isClosed: Bool
 
     init(
         id: String,
@@ -69,7 +82,8 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
         lastMessageAt: Date? = nil,
         unread: [String: Int] = [:],
         reads: [String: Date] = [:],
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        isClosed: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -85,11 +99,12 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
         self.unread = unread
         self.reads = reads
         self.createdAt = createdAt
+        self.isClosed = isClosed
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, kind, title, memberIDs, memberNames, adminIDs, pinned
-        case lastText, lastSenderID, lastSenderName, lastMessageAt, unread, reads, createdAt
+        case lastText, lastSenderID, lastSenderName, lastMessageAt, unread, reads, createdAt, isClosed
     }
 
     init(from decoder: Decoder) throws {
@@ -108,6 +123,7 @@ struct ChatConversation: Identifiable, Hashable, Sendable, Codable {
         unread = try values.decodeIfPresent([String: Int].self, forKey: .unread) ?? [:]
         reads = try values.decodeIfPresent([String: Date].self, forKey: .reads) ?? [:]
         createdAt = try values.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
+        isClosed = try values.decodeIfPresent(Bool.self, forKey: .isClosed) ?? false
     }
 
     /// The name this member sees: a direct chat is named after the other person.
@@ -199,6 +215,15 @@ struct ChatMessage: Identifiable, Hashable, Sendable, Codable {
         isRemoved = try values.decodeIfPresent(Bool.self, forKey: .isRemoved) ?? false
     }
 
+    /// "Khalid joined", shown when someone enters a group's or a challenge's chat. The id is made from
+    /// the person, so leaving and joining again moves the note instead of adding another.
+    static func joined(_ person: ChatPerson, at date: Date) -> ChatMessage {
+        ChatMessage(
+            id: "joined-\(person.id)", kind: .system, senderID: person.id, senderName: person.name,
+            text: String(localized: "\(person.name) joined"), createdAt: date
+        )
+    }
+
     /// One line for the inbox and the notification-style preview.
     var preview: String {
         if isRemoved { return String(localized: "Message removed") }
@@ -243,6 +268,8 @@ struct ChatTarget: Hashable, Sendable {
     var id: String
     var title: String
     var kind: ChatKind
+    /// The account on the other side of a one-to-one chat that may not exist yet.
+    var personID: String?
 
     /// The chat of a community group (Feature 11).
     static func group(id: String, name: String) -> ChatTarget {
@@ -260,9 +287,20 @@ struct ChatTarget: Hashable, Sendable {
         ChatTarget(id: "contact_\(id)", title: name, kind: .direct)
     }
 
+    /// A chat with a client or an expert. With a real account it is the same two-person chat that
+    /// New Chat starts, so the message reaches them and they can answer.
+    static func person(id: String, name: String) -> ChatTarget {
+        let isSample = ["expert-", "client-", "mock-"].contains { id.hasPrefix($0) }
+        guard !isSample else { return contact(id: id, name: name) }
+        return ChatTarget(id: "person_\(id)", title: name, kind: .direct, personID: id)
+    }
+
     /// The same target for one member. A chat with a sample client or expert belongs to the member
     /// who opened it, so each member gets their own copy instead of sharing one thread.
     func scoped(to memberID: String) -> ChatTarget {
+        if let personID {
+            return ChatTarget(id: ChatLogic.directID(memberID, personID), title: title, kind: kind, personID: personID)
+        }
         let prefix = "contact_"
         let own = "contact_\(memberID)_"
         guard id.hasPrefix(prefix), !id.hasPrefix(own) else { return self }
@@ -274,10 +312,11 @@ struct ChatTarget: Hashable, Sendable {
         self.init(id: conversation.id, title: conversation.displayTitle(for: memberID), kind: conversation.kind)
     }
 
-    init(id: String, title: String, kind: ChatKind) {
+    init(id: String, title: String, kind: ChatKind, personID: String? = nil) {
         self.id = id
         self.title = title
         self.kind = kind
+        self.personID = personID
     }
 }
 
@@ -289,4 +328,6 @@ enum ChatError: Error, Equatable {
     /// Only the sender or a group admin may remove a message, and only an admin may pin.
     case notAllowed
     case noPeopleChosen
+    /// An admin suspended or banned this account (Feature 15).
+    case suspended
 }

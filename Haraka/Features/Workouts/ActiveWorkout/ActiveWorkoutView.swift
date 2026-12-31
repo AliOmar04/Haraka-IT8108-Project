@@ -35,7 +35,7 @@ struct ActiveWorkoutView: View {
                             exerciseSection(log)
                             restTimer
                         } else {
-                            Text("Timed session. Tap Finish when you're done.")
+                            Text("Timed session")
                                 .font(.haraka.body)
                                 .foregroundStyle(.textSecondary)
                                 .multilineTextAlignment(.center)

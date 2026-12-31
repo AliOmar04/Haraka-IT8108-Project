@@ -158,10 +158,16 @@ struct HeatBanner: View {
             Image(symbol: .heat)
                 .foregroundStyle(.alert)
                 .accessibilityHidden(true)
-            Text("Feels like \(HomeFormat.temperature(feelsLikeCelsius)) now. Walk after 7 PM or try an indoor session.")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Feels like \(HomeFormat.temperature(feelsLikeCelsius)) now. Walk after 7 PM or try an indoor session.")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textPrimary)
+                // The weather service asks apps to name it.
+                Text("Weather: Open-Meteo")
+                    .font(.haraka.caption)
+                    .foregroundStyle(.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Spacing.cardGap)
         .background(.coralTint, in: .rect(cornerRadius: Radius.card, style: .continuous))
@@ -183,7 +189,7 @@ enum HomeDestination: Hashable {
     case habits
     /// Screen 2.1 AI Coach Chat (Feature 2).
     case aiCoach
-    /// Notifications. Not a screen in the Design Document yet.
+    /// The list behind the bell, the same one as on Profile.
     case notifications
 
     @ViewBuilder
@@ -192,11 +198,11 @@ enum HomeDestination: Hashable {
         case .wellnessScore:
             WellnessScoreView()
         case .habits:
-            PlaceholderScreen(title: "Habits", screen: "6.1 Habits & Goals", feature: "F6", owner: "Mohammed")
+            HabitsView()
         case .aiCoach:
             AICoachChatView()
         case .notifications:
-            PlaceholderScreen(title: "Notifications")
+            NotificationsView()
         }
     }
 }

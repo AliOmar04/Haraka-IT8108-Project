@@ -46,14 +46,28 @@ enum SampleGroupActivities {
     /// The sample activities with ids that include today's date, e.g. `corniche-5k-run-20261202`.
     /// Firestore gets these, so a later seeding creates new documents instead of overwriting
     /// (and resetting the spots of) activities that members already joined.
+    ///
+    /// The one that starts in a few minutes also has the hour in its id, so it can be added again
+    /// later the same day. The others are added once a day.
     static func seeded(on now: Date) -> [GroupActivity] {
-        let day = Calendar.current.dateComponents([.year, .month, .day], from: now)
-        let stamp = String(format: "%04d%02d%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+        let date = Calendar.current.dateComponents([.year, .month, .day, .hour], from: now)
+        let day = String(format: "%04d%02d%02d", date.year ?? 0, date.month ?? 0, date.day ?? 0)
+        let hour = String(format: "%02d", date.hour ?? 0)
         return activities(around: now).map { activity in
             var seeded = activity
-            seeded.id = "\(activity.id)-\(stamp)"
+            seeded.id = "\(activity.id)-\(day)"
+            if hasOpenSession(activity, now: now) { seeded.id += hour }
             return seeded
         }
+    }
+
+    /// `true` when fewer than three activities are left, or none has a live session open now.
+    static func needsMore(_ upcoming: [GroupActivity], now: Date) -> Bool {
+        upcoming.count < 3 || !upcoming.contains { hasOpenSession($0, now: now) }
+    }
+
+    private static func hasOpenSession(_ activity: GroupActivity, now: Date) -> Bool {
+        activity.route.count > 1 && LiveSessionMath.isOpen(startDate: activity.startDate, now: now)
     }
 
     /// Six activities over the next three days, relative to `now`.
@@ -76,7 +90,7 @@ enum SampleGroupActivities {
 
         return [
             GroupActivity(
-                id: "sunset-walk-bahrain-bay", title: "Sunset Walk", place: "Bahrain Bay",
+                id: "sunset-walk-bahrain-bay", title: "Waterfront Walk", place: "Bahrain Bay",
                 type: .walk, level: .easy,
                 host: ActivityHost(name: "Coach Ali H.", isVerifiedCoach: true, rating: 4.8),
                 startDate: now.addingTimeInterval(20 * 60), distanceKm: 5, routeNote: "flat route", pace: "10–11 min/km",

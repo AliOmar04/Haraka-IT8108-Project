@@ -83,6 +83,16 @@ final class FirebaseSessionService: SessionService {
             change.displayName = user.name
             try? await change.commitChanges()
 
+            // A new coach or advisor waits for an admin's approval (Feature 15), so admins are told.
+            if user.role == .coach || user.role == .advisor {
+                await FirestoreNotificationSender().send(AppNotification(
+                    kind: .moderation,
+                    title: String(localized: "New expert application"),
+                    message: String(localized: "\(user.name) signed up as \(String(localized: user.role.title)) and is waiting for verification."),
+                    date: .now
+                ), to: .admins)
+            }
+
             return user
         } catch {
             throw Self.sessionError(for: error)

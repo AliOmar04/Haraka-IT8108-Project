@@ -52,6 +52,41 @@ struct MakeChallengeTests {
         #expect(challenge.pendingParticipants.map(\.id).sorted() == ["fatima", "mohammed"])
     }
 
+    @Test func realFriendsAndGroupMembersAreInvitedOnceEach() {
+        let sara = Friend(id: "uid-sara", name: "Sara")
+        let omar = Friend(id: "uid-omar", name: "Omar")
+        let group = FriendGroup(id: "g", name: "Walkers", memberCount: 3, people: [sara, omar, Fixture.member])
+
+        let challenge = SampleChallenges.makeChallenge(
+            from: Fixture.draft(friends: ["uid-sara"], group: "g"), member: Fixture.member,
+            friends: [sara], groups: [group], id: "friends-1", now: Fixture.now
+        )
+
+        #expect(challenge.id == "friends-1")
+        #expect(challenge.hostID == "device-1")
+        #expect(challenge.participants.map(\.id) == ["device-1", "uid-sara", "uid-omar"])
+        #expect(!SampleChallenges.hasFriendRepliesWaiting(in: challenge), "Real members answer themselves")
+    }
+
+    @Test func aGroupInvitesOnlyItsRealMembers() throws {
+        var group = try #require(SampleCommunity.groups(around: Fixture.now, calendar: Fixture.calendar).first)
+        group.members.append(GroupMember(id: "uid-me", name: "Me"))
+        #expect(SampleChallenges.inviteGroup(from: group, memberID: "uid-me") == nil, "Only sample people so far")
+
+        group.members.append(GroupMember(id: "uid-sara", name: "Sara"))
+        #expect(SampleChallenges.inviteGroup(from: group, memberID: "uid-me")?.people.map(\.id) == ["uid-sara"])
+        #expect(SampleChallenges.inviteGroup(from: group, memberID: "uid-other") == nil, "Not in the group")
+    }
+
+    @Test func challengesSavedBeforeHostsHadAnIDUseTheName() {
+        var challenge = SampleChallenges.makeChallenge(from: Fixture.draft(), member: Fixture.member, now: Fixture.now)
+        #expect(challenge.isHosted(by: Fixture.member))
+        #expect(!challenge.isHosted(by: Friend(id: "uid-2", name: "Naser")), "Same name, another account")
+
+        challenge.hostID = nil
+        #expect(challenge.isHosted(by: Fixture.member))
+    }
+
     @Test func goalAndStakesAreKeptOnlyWhenTheyApply() {
         var draft = Fixture.draft()
         draft.stakes = "   "

@@ -68,7 +68,7 @@ struct FindExpertView: View {
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $query, prompt: "Search by name or specialty")
         .task {
-            if !store.hasLoaded { await store.load() }
+            await store.refresh()
         }
     }
 
@@ -94,9 +94,10 @@ struct FindExpertView: View {
 /// One expert in the list: name with the verified badge, specialties, rating and price.
 private struct ExpertRow: View {
     let expert: Expert
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        NavigationLink(value: TrainDestination.expertProfile(name: expert.name)) {
+        NavigationLink(value: TrainDestination.expertProfile(name: expert.name, id: expert.id)) {
             HarakaCard {
                 VStack(alignment: .leading, spacing: Spacing.xSmall) {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
@@ -114,14 +115,30 @@ private struct ExpertRow: View {
                             .foregroundStyle(.textSecondary)
                             .accessibilityHidden(true)
                     }
-                    Text(verbatim: expert.specialties.joined(separator: " · "))
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
+                    if !expert.specialties.isEmpty {
+                        Text(verbatim: expert.specialties.joined(separator: " · "))
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
                     HStack(spacing: Spacing.xSmall) {
                         Image(symbol: .rating)
                             .foregroundStyle(.igniteStrong)
                             .accessibilityHidden(true)
-                        Text(verbatim: "\(expert.rating.formatted(.number.precision(.fractionLength(1)))) · \(expert.reviewCount) reviews · \(expert.pricePerSession) BD")
+                        Text(verbatim: "\(expert.ratingText) · \(expert.priceText)")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
+                    // iPad has room to say more about each expert before opening their profile.
+                    if sizeClass == .regular {
+                        if !expert.bio.isEmpty {
+                            Text(verbatim: expert.bio)
+                                .font(.haraka.subheadline)
+                                .foregroundStyle(.textPrimary)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .padding(.top, Spacing.xSmall)
+                        }
+                        Text("\(expert.yearsExperience) years · \(expert.languages.joined(separator: ", "))")
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
                     }
@@ -133,6 +150,19 @@ private struct ExpertRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the expert's profile")
         .accessibilityIdentifier("findExpert.row.\(expert.id)")
+    }
+}
+
+extension Expert {
+    /// "4.9 · 86 reviews", or "New" before the first review.
+    var ratingText: String {
+        reviewCount == 0
+            ? String(localized: "New")
+            : "\(rating.formatted(.number.precision(.fractionLength(1)))) · \(reviewCount) reviews"
+    }
+
+    var priceText: String {
+        pricePerSession == 0 ? String(localized: "Free") : "\(pricePerSession) BD"
     }
 }
 
@@ -148,8 +178,6 @@ extension ExpertKind {
 extension ExpertFilter {
     var title: LocalizedStringKey {
         switch self {
-        case .online: "Online"
-        case .inPerson: "In person"
         case .female: "Female coach"
         case .arabic: "Arabic"
         case .beginner: "Beginner"

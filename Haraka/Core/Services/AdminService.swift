@@ -30,16 +30,25 @@ protocol AdminService {
     /// Saves a new suspension or ban.
     func save(_ sanction: UserSanction) async throws
 
+    /// Every account, for the Users tab.
+    func users() async throws -> [AdminUser]
+
     /// Lifts a suspension or ban early.
     func lift(_ sanctionID: UserSanction.ID) async throws
 
     /// Saves the decision on an expert application. A rejection includes the note for the applicant.
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws
+
+    /// Sends a signal each time a report or expert application arrives or changes in the database,
+    /// so the admin sees it without reopening the app. Nil when there is nothing live to follow.
+    func changes() -> AsyncStream<Void>?
 }
 
 extension AdminService {
+    func changes() -> AsyncStream<Void>? { nil }
     func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {}
     func sanctions() async throws -> [UserSanction] { [] }
+    func users() async throws -> [AdminUser] { [] }
     func save(_ sanction: UserSanction) async throws {}
     func lift(_ sanctionID: UserSanction.ID) async throws {}
 

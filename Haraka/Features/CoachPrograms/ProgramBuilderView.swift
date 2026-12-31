@@ -11,6 +11,7 @@ struct ProgramBuilderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The program being edited, or nil for a new program.
     let programID: CoachProgram.ID?
@@ -23,6 +24,9 @@ struct ProgramBuilderView: View {
     @State private var pickerTarget: ExerciseTarget?
     @State private var editing: EditTarget?
     @State private var isAssigning = false
+    /// True while the keyboard is open. The bottom button is hidden then, so it can't ride up
+    /// over "Add exercise" and the fields.
+    @State private var isKeyboardShown = false
     @State private var isConfirmingDiscard = false
     @State private var renamingDay: Int?
     @State private var dayName = ""
@@ -57,16 +61,28 @@ struct ProgramBuilderView: View {
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Assign to Clients", isSuccess: didAssign, successTitle: "Assigned") {
-                isAssigning = true
+            if !isKeyboardShown {
+                PrimaryButton("Assign to Clients", isSuccess: didAssign, successTitle: "Assigned") {
+                    isAssigning = true
+                }
+                .disabled(!draft.canSave)
+                .accessibilityIdentifier("builder.assign")
+                .frame(maxWidth: Size.controlMaxWidth)
+                .screenMargins()
+                .padding(.top, Spacing.small)
+                // Sits above the floating tab bar, which this screen is pushed under.
+                .padding(.bottom, tabBarHeight + Spacing.small)
             }
-            .disabled(!draft.canSave)
-            .accessibilityIdentifier("builder.assign")
-            .frame(maxWidth: Size.controlMaxWidth)
-            .screenMargins()
-            .padding(.top, Spacing.small)
-            // Sits above the floating tab bar, which this screen is pushed under.
-            .padding(.bottom, tabBarHeight + Spacing.small)
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification) {
+                isKeyboardShown = true
+            }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillHideNotification) {
+                isKeyboardShown = false
+            }
         }
         .navigationTitle(programID == nil ? "New Program" : "Edit Program")
         .navigationBarTitleDisplayMode(.inline)
@@ -181,9 +197,16 @@ struct ProgramBuilderView: View {
         if let programID, let saved = store.program(id: programID), !saved.isDraft {
             NavigationLink(value: CoachRoute.enrolledClients(programID)) {
                 HStack {
-                    Label("Enrolled clients", symbol: .people)
-                        .font(.haraka.headline)
-                        .foregroundStyle(.textPrimary)
+                    // The wide people icon leaves too little room for the title at accessibility sizes.
+                    Group {
+                        if typeSize.isAccessibilitySize {
+                            Text("Enrolled clients")
+                        } else {
+                            Label("Enrolled clients", symbol: .people)
+                        }
+                    }
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
                     Spacer()
                     Text(verbatim: "\(saved.assignedClientIDs.count)")
                         .font(.haraka.subheadline)

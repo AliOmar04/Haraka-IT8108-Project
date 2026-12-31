@@ -1,19 +1,17 @@
-import PhotosUI
 import SwiftUI
 
 /// Screen 13.4 Coach Feedback (member side) · Feature F13 · Owner: Tariq.
-/// The member's side of Coach Programs: send the coach a form-check video of an exercise from one
-/// of their workouts, and read the feedback the coach sent back. Reached from the Train tab.
+/// The member's side of Coach Programs: send the coach one of their finished workouts to review,
+/// and read the feedback the coach sent back. Reached from the Train tab.
 struct MemberCoachFeedbackView: View {
     @Environment(CoachStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private let memberID = CoachStore.demoMemberClientID
+    private var memberID: Client.ID { store.memberClientID }
 
     @State private var workoutID: ClientWorkout.ID?
-    @State private var exerciseName: String?
-    @State private var pickedVideo: PhotosPickerItem?
     @State private var isSending = false
-    /// True once the video is saved. The Send button turns green and says "Sent", then resets.
+    /// True once the workout is sent. The Send button turns green and says "Sent", then resets.
     @State private var didSend = false
     @State private var failureMessage: LocalizedStringKey?
 
@@ -23,16 +21,7 @@ struct MemberCoachFeedbackView: View {
         workouts.first { $0.id == workoutID } ?? workouts.first
     }
 
-    private var exerciseNames: [String] {
-        selectedWorkout?.workout.exercises.map(\.exercise.name) ?? []
-    }
-
-    private var chosenExercise: String? {
-        if let exerciseName, exerciseNames.contains(exerciseName) { return exerciseName }
-        return exerciseNames.first
-    }
-
-    private var canSend: Bool { pickedVideo != nil && selectedWorkout != nil && !isSending && !didSend }
+    private var canSend: Bool { selectedWorkout != nil && !isSending && !didSend }
 
     var body: some View {
         ScrollView {
@@ -45,10 +34,10 @@ struct MemberCoachFeedbackView: View {
                     ContentUnavailableView {
                         Label("No workouts yet", symbol: .train)
                     } description: {
-                        Text("Complete a workout from your coach's program to send a form video.")
+                        Text("Complete a workout to send it to your coach.")
                     }
                 } else {
-                    formVideoCard
+                    sendWorkoutCard
                     feedbackSection
                 }
             }
@@ -56,13 +45,14 @@ struct MemberCoachFeedbackView: View {
             .padding(.vertical, Spacing.small)
         }
         .clearsFloatingTabBar()
+        // Pull down for new feedback and newly finished workouts.
+        .refreshable { await store.load() }
         .background(.appBackground)
         .navigationTitle("Coach Feedback")
         .navigationBarTitleDisplayMode(.large)
-        .task {
-            if !store.hasLoaded { await store.load() }
-        }
-        .alert("Couldn't send the video", isPresented: Binding(
+        // Every time: a workout finished since the last visit should be here to send.
+        .task { await store.load() }
+        .alert("Couldn't send the workout", isPresented: Binding(
             get: { failureMessage != nil },
             set: { if !$0 { failureMessage = nil } }
         )) {
@@ -72,46 +62,28 @@ struct MemberCoachFeedbackView: View {
         }
     }
 
-    // MARK: Send a form video
+    // MARK: Send a workout
 
-    private var formVideoCard: some View {
+    private var sendWorkoutCard: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
-                Text("Send a form video")
+                Text("Ask your coach")
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
-                Text("Film one exercise so your coach can check your form. They will reply here.")
+                Text("Send a finished workout so your coach can review it. They will reply here.")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
 
                 Picker("Workout", selection: Binding(
                     get: { selectedWorkout?.id },
-                    set: { workoutID = $0; exerciseName = nil }
+                    set: { workoutID = $0 }
                 )) {
                     ForEach(workouts) { workout in
                         Text(verbatim: workout.workout.name).tag(Optional(workout.id))
                     }
                 }
                 .accessibilityIdentifier("memberFeedback.workout")
-
-                Picker("Exercise", selection: Binding(
-                    get: { chosenExercise },
-                    set: { exerciseName = $0 }
-                )) {
-                    ForEach(exerciseNames, id: \.self) { name in
-                        Text(verbatim: name).tag(Optional(name))
-                    }
-                }
-                .accessibilityIdentifier("memberFeedback.exercise")
-
-                PhotosPicker(selection: $pickedVideo, matching: .videos) {
-                    Label(pickedVideo == nil ? "Choose a video" : "Video chosen · tap to change", symbol: .video)
-                        .font(.haraka.button)
-                        .foregroundStyle(.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
-                        .background(.border, in: .capsule)
-                }
-                .accessibilityIdentifier("memberFeedback.pick")
+                .modifier(AccessiblePickerStyle())
 
                 PrimaryButton("Send to Coach", isLoading: isSending, isSuccess: didSend, successTitle: "Sent") {
                     send()
@@ -123,24 +95,19 @@ struct MemberCoachFeedbackView: View {
     }
 
     private func send() {
-        guard canSend, let video = pickedVideo, let workout = selectedWorkout, let exercise = chosenExercise else { return }
+        guard canSend, let workout = selectedWorkout else { return }
         isSending = true
         Task {
             do {
-                guard let data = try await video.loadTransferable(type: Data.self) else {
-                    throw MediaUploadError.emptyFile
-                }
-                let uploaded = try await MediaUploads.makeService().upload(data, kind: .video, filename: "form-\(workout.id).mov")
-                try await store.attachFormVideo(uploaded.url, exercise: exercise, to: workout.id)
+                try await store.share(workout.id)
                 isSending = false
                 didSend = true
-                // Let the button show "Sent" for a moment, then get ready for another video.
+                // Let the button show "Sent" for a moment, then get ready for another workout.
                 try? await Task.sleep(for: .seconds(1.5))
-                pickedVideo = nil
                 didSend = false
-            } catch MediaUploadError.fileTooLarge {
+            } catch CoachServiceError.noCoach {
                 isSending = false
-                failureMessage = "This video is too large. Choose one under 100 MB."
+                failureMessage = "Book a session with a fitness coach first. Your workouts go to that coach."
             } catch {
                 isSending = false
                 failureMessage = "Please check your connection and try again."
@@ -158,10 +125,20 @@ struct MemberCoachFeedbackView: View {
             .foregroundStyle(.textPrimary)
         if received.isEmpty {
             HarakaCard {
-                Text("No feedback yet. Your coach reviews your workouts and replies here.")
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if sizeClass == .regular {
+                    // One small line looks lost on an iPad.
+                    ContentUnavailableView {
+                        Label("No feedback yet", symbol: .messages)
+                    } description: {
+                        Text("Your coach reviews your workouts and replies here.")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 520)
+                } else {
+                    Text("No feedback yet. Your coach reviews your workouts and replies here.")
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .accessibilityIdentifier("memberFeedback.empty")
         } else {
@@ -190,6 +167,20 @@ struct MemberCoachFeedbackView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("memberFeedback.item.\(item.workout.id)")
             }
+        }
+    }
+}
+
+/// A menu picker normally; at accessibility text sizes a row that opens a list, because the menu
+/// button doesn't grow with its wrapped title and overlaps the next control.
+private struct AccessiblePickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.pickerStyle(.navigationLink)
+        } else {
+            content.pickerStyle(.menu)
         }
     }
 }

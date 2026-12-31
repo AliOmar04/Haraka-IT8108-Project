@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// Edit Profile · Owner: Tariq. Change the name and the health profile from sign-up: goals,
-/// age, height, weight, activity level, accessibility needs, Ramadan Mode and Apple Health. The
+/// age, height, weight, activity level, accessibility needs and Ramadan Mode. The
 /// Save button spins, turns green with "Saved" and the screen closes.
 struct EditProfileView: View {
     @Environment(AccountSettingsStore.self) private var store
+    @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var details = ProfileDetails(name: "", health: HealthProfile())
     @State private var ageText = ""
@@ -27,71 +29,29 @@ struct EditProfileView: View {
                         .accessibilityIdentifier("editProfile.name")
                 }
 
-                HStack(alignment: .top, spacing: Spacing.small) {
-                    LabeledField(label: "Age", error: problem == .ageOutOfRange ? "13 to 100" : nil) {
-                        TextField("Years", text: $ageText)
-                            .keyboardType(.numberPad)
-                            .accessibilityIdentifier("editProfile.age")
-                    }
-                    LabeledField(label: "Height (cm)", error: problem == .heightOutOfRange ? "100 to 250" : nil) {
-                        TextField("cm", text: $heightText)
-                            .keyboardType(.numberPad)
-                            .accessibilityIdentifier("editProfile.height")
-                    }
-                    LabeledField(label: "Weight (kg)", error: problem == .weightOutOfRange ? "30 to 300" : nil) {
-                        TextField("kg", text: $weightText)
-                            .keyboardType(.decimalPad)
-                            .accessibilityIdentifier("editProfile.weight")
-                    }
+                if appState.currentRole == .member {
+                    memberFields
                 }
 
-                goals
-
-                VStack(alignment: .leading, spacing: Spacing.small) {
-                    FieldLabel("Activity level")
-                    Picker("Activity level", selection: $details.health.activityLevel) {
-                        ForEach(MemberActivityLevel.allCases) { level in
-                            Text(level.title).tag(level)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("editProfile.activity")
-                }
-
-                VStack(alignment: .leading, spacing: Spacing.small) {
-                    FieldLabel("Accessibility")
-                    Picker("Accessibility", selection: $details.health.accessibilityNeed) {
-                        ForEach(AccessibilityNeed.allCases) { need in
-                            Text(need.title).tag(need)
-                        }
-                    }
-                    .accessibilityIdentifier("editProfile.accessibility")
-                }
-
-                HarakaCard {
-                    VStack(spacing: Spacing.small) {
-                        Toggle("Ramadan Mode", isOn: $details.health.ramadanMode)
-                            .accessibilityIdentifier("editProfile.ramadan")
-                        Divider()
-                        Toggle("Connect Apple Health", isOn: $details.health.connectsAppleHealth)
-                            .accessibilityIdentifier("editProfile.appleHealth")
-                    }
-                    .tint(.primaryAction)
+                // iPad: right below the form, not at the far end of a tall screen.
+                if sizeClass == .regular {
+                    saveButton.padding(.top, Spacing.small)
                 }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Save Changes", isLoading: isSaving, isSuccess: didSave, successTitle: "Saved") { save() }
-                .disabled(isSaving)
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.top, Spacing.small)
-                .padding(.bottom, tabBarHeight + Spacing.small)
-                .accessibilityIdentifier("editProfile.save")
+            if sizeClass != .regular {
+                saveButton
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.top, Spacing.small)
+                    .padding(.bottom, tabBarHeight + Spacing.small)
+            }
         }
         .navigationTitle("Edit Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -103,6 +63,64 @@ struct EditProfileView: View {
             Button("OK") {}
         } message: {
             Text("Please try again.")
+        }
+    }
+
+    private var saveButton: some View {
+        PrimaryButton("Save Changes", isLoading: isSaving, isSuccess: didSave, successTitle: "Saved") { save() }
+            .disabled(isSaving)
+            .accessibilityIdentifier("editProfile.save")
+    }
+
+    /// Health fields from sign-up. Only members have them.
+    private var memberFields: some View {
+        VStack(alignment: .leading, spacing: Spacing.cardGap) {
+            HStack(alignment: .top, spacing: Spacing.small) {
+                LabeledField(label: "Age", error: problem == .ageOutOfRange ? "13 to 100" : nil) {
+                    TextField("Years", text: $ageText)
+                        .keyboardType(.numberPad)
+                        .accessibilityIdentifier("editProfile.age")
+                }
+                LabeledField(label: "Height (cm)", error: problem == .heightOutOfRange ? "100 to 250" : nil) {
+                    TextField("cm", text: $heightText)
+                        .keyboardType(.numberPad)
+                        .accessibilityIdentifier("editProfile.height")
+                }
+                LabeledField(label: "Weight (kg)", error: problem == .weightOutOfRange ? "30 to 300" : nil) {
+                    TextField("kg", text: $weightText)
+                        .keyboardType(.decimalPad)
+                        .accessibilityIdentifier("editProfile.weight")
+                }
+            }
+
+            goals
+
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                FieldLabel("Activity level")
+                Picker("Activity level", selection: $details.health.activityLevel) {
+                    ForEach(MemberActivityLevel.allCases) { level in
+                        Text(level.title).tag(level)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("editProfile.activity")
+            }
+
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                FieldLabel("Accessibility")
+                Picker("Accessibility", selection: $details.health.accessibilityNeed) {
+                    ForEach(AccessibilityNeed.allCases) { need in
+                        Text(need.title).tag(need)
+                    }
+                }
+                .accessibilityIdentifier("editProfile.accessibility")
+            }
+
+            HarakaCard {
+                Toggle("Ramadan Mode", isOn: $details.health.ramadanMode)
+                    .accessibilityIdentifier("editProfile.ramadan")
+                    .tint(.primaryAction)
+            }
         }
     }
 
@@ -169,4 +187,5 @@ struct EditProfileView: View {
         EditProfileView()
     }
     .environment(AccountSettingsStore())
+    .environment(AppState())
 }

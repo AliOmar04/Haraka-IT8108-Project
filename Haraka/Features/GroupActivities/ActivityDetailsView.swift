@@ -56,7 +56,7 @@ struct ActivityDetailsView: View {
                     if activity.isFull {
                         Text("\(activity.participantCount) going · full")
                     } else {
-                        Text("\(activity.participantCount) going · \(activity.spotsLeft) spots left")
+                        Text("\(activity.participantCount) going · ^[\(activity.spotsLeft) spot](inflect: true) left")
                     }
                 }
                 .accessibilityIdentifier("activity.participants")
@@ -271,7 +271,7 @@ private struct RouteMap: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .frame(height: 200)
+        .chartHeight(200)
         .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)

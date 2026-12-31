@@ -8,6 +8,8 @@ import SwiftUI
 /// they did each day, a toast says when their rank changes, and anyone can send a cheer.
 struct ChallengeLeaderboardView: View {
     @Environment(ChallengeStore.self) private var store
+    @Environment(ChatStore.self) private var chatStore
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let challengeID: Challenge.ID
@@ -18,7 +20,12 @@ struct ChallengeLeaderboardView: View {
     @State private var didFailToCheer = false
     @State private var isEnteringSteps = false
     @State private var stepsText = ""
+    @State private var isLogging = false
+    @State private var isSendingCheer = false
     @State private var didFailToLog = false
+    @State private var isConfirmingLeave = false
+    @State private var isLeaving = false
+    @State private var didFailToLeave = false
 
     var body: some View {
         if let challenge = store.challenge(id: challengeID) {
@@ -102,7 +109,32 @@ struct ChallengeLeaderboardView: View {
                 }
                 .accessibilityIdentifier("leaderboard.chat")
             }
+            if store.canLeave(challenge) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(role: .destructive) {
+                            isConfirmingLeave = true
+                        } label: {
+                            if store.isHost(of: challenge) {
+                                Label("Cancel Challenge", symbol: .close)
+                            } else {
+                                Label("Leave Challenge", symbol: .signOut)
+                            }
+                        }
+                        .accessibilityIdentifier("leaderboard.leave")
+                    } label: {
+                        Label("More options", symbol: .more)
+                    }
+                    .disabled(isLeaving)
+                    .accessibilityIdentifier("leaderboard.menu")
+                }
+            }
         }
+        .modifier(LeaveChallengeDialog(
+            isHost: store.isHost(of: challenge), isConfirming: $isConfirmingLeave, didFail: $didFailToLeave
+        ) {
+            leave(challenge)
+        })
         // A rank message left unread must not reappear on a later visit.
         .onDisappear {
             if store.rankChange?.challengeID == challengeID { store.clearRankChange() }
@@ -131,8 +163,6 @@ struct ChallengeLeaderboardView: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Enter your total steps for today.")
         }
         .alert("Couldn't save today's progress", isPresented: $didFailToLog) {
             Button("OK", role: .cancel) {}
@@ -153,13 +183,13 @@ struct ChallengeLeaderboardView: View {
     private func logButton(_ challenge: Challenge) -> some View {
         if challenge.kind == .habit {
             let isDone = store.todayScore(in: challenge) > 0
-            PrimaryButton(isDone ? "Done for Today" : "I Did It Today", symbol: .done, isSuccess: isDone, successTitle: "Done for Today") {
+            PrimaryButton(isDone ? "Done for Today" : "I Did It Today", symbol: .done, isLoading: isLogging, isSuccess: isDone, successTitle: "Done for Today") {
                 log(1, in: challenge)
             }
             .disabled(isDone)
             .accessibilityIdentifier("leaderboard.log")
         } else {
-            PrimaryButton("Log Today's Steps", symbol: .outdoorRun) {
+            PrimaryButton("Log Today's Steps", symbol: .outdoorRun, isLoading: isLogging) {
                 let today = store.todayScore(in: challenge)
                 stepsText = today > 0 ? String(today) : ""
                 isEnteringSteps = true
@@ -169,7 +199,10 @@ struct ChallengeLeaderboardView: View {
     }
 
     private func log(_ value: Int, in challenge: Challenge) {
+        guard !isLogging else { return }
+        isLogging = true
         Task {
+            defer { isLogging = false }
             do {
                 try await store.logToday(value, in: challenge)
             } catch {
@@ -178,42 +211,68 @@ struct ChallengeLeaderboardView: View {
         }
     }
 
+    /// Cancels the member's own challenge, or leaves someone else's, and its chat with it.
+    private func leave(_ challenge: Challenge) {
+        guard !isLeaving else { return }
+        isLeaving = true
+        Task {
+            do {
+                let isHost = store.isHost(of: challenge)
+                if isHost {
+                    try await store.cancel(challenge)
+                } else {
+                    try await store.leave(challenge)
+                }
+                dismiss()
+                // The chat of a sample challenge is shared by everyone who has the sample.
+                await chatStore.leaveChallengeChat(challengeID: challenge.id, isOver: isHost && challenge.isShared)
+            } catch {
+                isLeaving = false
+                didFailToLeave = true
+            }
+        }
+    }
+
     private func infoCard(_ challenge: Challenge) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                Text(verbatim: ChallengeFormat.headline(challenge))
+                Text(verbatim: ChallengeFormat.ends(challenge, now: store.now))
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ChallengeBadge(text: Text(verbatim: ChallengeFormat.timeLeft(challenge, now: store.now)))
             }
-            Text(verbatim: details(challenge))
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
+            if let details = details(challenge) {
+                Text(verbatim: details)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
         }
         .padding(Spacing.cardPadding)
         .background(.igniteTint, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    private func details(_ challenge: Challenge) -> String {
+    /// The goal, the stakes and the invited group, when there are any.
+    private func details(_ challenge: Challenge) -> String? {
         let stakes = challenge.stakes.map { String(localized: "Stakes: \($0)") }
         let group = challenge.invitedGroupName.map { String(localized: "\($0) invited") }
         let goal = challenge.habitGoal.map { String(localized: "Daily goal: \($0)") }
-        return [goal, ChallengeFormat.ends(challenge, now: store.now), stakes, group]
-            .compactMap { $0 }
-            .joined(separator: " · ")
+        let parts = [goal, stakes, group].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func standingsList(_ challenge: Challenge, scope: LeaderboardScope) -> some View {
         let standings = challenge.standings(scope, at: store.now)
+        // With no scores everyone would be #1.
+        let hasScores = standings.contains { $0.score > 0 }
 
         return HarakaCard(padding: 0) {
             VStack(spacing: 0) {
                 ForEach(standings) { standing in
                     row(
                         // Team challenges are won together, so they show no rank.
-                        rank: challenge.kind.isTeam ? nil : standing.rank.formatted(),
+                        rank: challenge.kind.isTeam ? nil : hasScores ? standing.rank.formatted() : "–",
                         name: standing.participant.name,
                         value: standing.score.formatted(),
                         spokenValue: ChallengeFormat.score(standing.score, challenge.kind),
@@ -273,7 +332,11 @@ struct ChallengeLeaderboardView: View {
     }
 
     private func sendCheer(_ challenge: Challenge) {
+        // One cheer, however often the button is tapped while it is sending.
+        guard !isSendingCheer else { return }
+        isSendingCheer = true
         Task {
+            defer { isSendingCheer = false }
             do {
                 try await store.sendCheer(to: challenge)
                 didSendCheer = true
@@ -283,6 +346,41 @@ struct ChallengeLeaderboardView: View {
                 didFailToCheer = true
             }
         }
+    }
+}
+
+/// "Leave this challenge?", or "Cancel this challenge?" for its host, and the alert when it fails.
+private struct LeaveChallengeDialog: ViewModifier {
+    let isHost: Bool
+    @Binding var isConfirming: Bool
+    @Binding var didFail: Bool
+    let onConfirm: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                isHost ? Text("Cancel this challenge?") : Text("Leave this challenge?"),
+                isPresented: $isConfirming, titleVisibility: .visible
+            ) {
+                if isHost {
+                    Button("Cancel Challenge", role: .destructive, action: onConfirm)
+                    Button("Keep Challenge", role: .cancel) {}
+                } else {
+                    Button("Leave Challenge", role: .destructive, action: onConfirm)
+                    Button("Stay", role: .cancel) {}
+                }
+            } message: {
+                if isHost {
+                    Text("It ends for everyone, and the scores are deleted.")
+                } else {
+                    Text("Your scores are removed. The others keep playing.")
+                }
+            }
+            .alert("Couldn't save the change", isPresented: $didFail) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Please try again.")
+            }
     }
 }
 
@@ -303,7 +401,7 @@ private struct DailyScoresChart: View {
         return (0..<challenge.elapsedDays(at: now)).map { index in
             Day(
                 id: index,
-                date: Calendar.current.date(byAdding: .day, value: index, to: challenge.startDate) ?? challenge.startDate,
+                date: challenge.date(ofDay: index),
                 score: me?.score(onDay: index) ?? 0
             )
         }
@@ -327,7 +425,7 @@ private struct DailyScoresChart: View {
                         .foregroundStyle(.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
-                    (challenge.durationDays == 7 ? Text("This week") : Text("\(challenge.durationDays) days"))
+                    (challenge.durationDays == 7 && challenge.phase(at: now) == .active ? Text("This week") : Text("\(challenge.durationDays) days"))
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 }
@@ -357,7 +455,7 @@ private struct DailyScoresChart: View {
                     }
                 }
                 .chartYAxis(.hidden)
-                .frame(height: 120)
+                .chartHeight(120)
             }
         }
     }
@@ -380,6 +478,7 @@ extension PreviewStores {
         ChallengeLeaderboardView(challengeID: SampleChallenges.stepsBattleID)
     }
     .environment(PreviewStores.challenges())
+    .environment(ChatStore())
 }
 
 #Preview("Leaderboard — Dark") {
@@ -387,5 +486,6 @@ extension PreviewStores {
         ChallengeLeaderboardView(challengeID: SampleChallenges.stepsBattleID)
     }
     .environment(PreviewStores.challenges())
+    .environment(ChatStore())
     .preferredColorScheme(.dark)
 }

@@ -32,6 +32,22 @@ struct ColorContrastTests {
         }
     }
 
+    /// The moderation buttons on Review Report (`ReportActionStyle`): every label must stay
+    /// readable as text on its fill.
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func reportActionLabelsAreReadable(_ style: UIUserInterfaceStyle) {
+        let pairs: [(name: String, text: ColorResource, background: ColorResource)] = [
+            ("Remove: Text Primary on Coral Tint", .textPrimary, .coralTint),
+            ("Dismiss and More: Text Primary on Border", .textPrimary, .border),
+            ("Done: Text Primary on Mint Tint", .textPrimary, .mintTint),
+        ]
+
+        for pair in pairs {
+            let ratio = contrast(pair.text, pair.background, style)
+            #expect(ratio >= Self.textMinimum, "\(pair.name) is \(ratio):1 in \(style.name) mode")
+        }
+    }
+
     @Test(arguments: [UIUserInterfaceStyle.light, .dark])
     func whiteTextIsReadableOnPrimaryAction(_ style: UIUserInterfaceStyle) {
         let ratio = contrast(UIColor.white, resolve(.primaryAction, style))

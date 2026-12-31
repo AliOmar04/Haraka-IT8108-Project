@@ -5,6 +5,8 @@ import SwiftUI
 struct GroupsView: View {
     @Environment(CommunityStore.self) private var store
 
+    @State private var isCreating = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.cardGap) {
             if !store.hasLoaded {
@@ -24,6 +26,19 @@ struct GroupsView: View {
         .task {
             if !store.hasLoaded { await store.load() }
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isCreating = true
+                } label: {
+                    Label("New group", symbol: .add)
+                }
+                .accessibilityIdentifier("groups.create")
+            }
+        }
+        .sheet(isPresented: $isCreating) {
+            CreateGroupView()
+        }
     }
 
     @ViewBuilder
@@ -34,8 +49,6 @@ struct GroupsView: View {
         if joined.isEmpty && others.isEmpty {
             ContentUnavailableView {
                 Label("No groups yet", symbol: .community)
-            } description: {
-                Text("Groups near you appear here.")
             }
         }
         if !joined.isEmpty {

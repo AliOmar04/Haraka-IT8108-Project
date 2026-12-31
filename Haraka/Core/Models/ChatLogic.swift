@@ -31,6 +31,17 @@ enum ChatLogic {
         return joined.isEmpty ? "chat" : joined
     }
 
+    /// The letters on a group's picture: the first letter of its first two words, e.g.
+    /// "Manama Strength Club" → "MS". Empty when the name has no letters or numbers.
+    static func initials(of name: String) -> String {
+        name.split { !$0.isLetter && !$0.isNumber }
+            .prefix(2)
+            .compactMap(\.first)
+            // Arabic letters would otherwise join into something that reads like a word.
+            .map { String($0).uppercased() }
+            .joined(separator: "\u{200C}")
+    }
+
     /// The same id for a pair of members, whoever starts the chat.
     static func directID(_ first: String, _ second: String) -> String {
         "direct_" + [first, second].sorted().joined(separator: "_")
@@ -38,13 +49,20 @@ enum ChatLogic {
 
     // MARK: Inbox (Screen 12.1)
 
-    /// The chats a filter shows.
-    static func matches(_ conversation: ChatConversation, filter: ChatFilter, memberID: String) -> Bool {
-        switch filter {
+    /// The chats a filter shows. A one-to-one chat is under Friends or Coaches when the other person
+    /// is one of the member's friends, or a coach or nutrition advisor.
+    static func matches(
+        _ conversation: ChatConversation, filter: ChatFilter, memberID: String,
+        friendIDs: Set<String> = [], coachIDs: Set<String> = []
+    ) -> Bool {
+        let isDirect = conversation.kind == .direct
+        let others = Set(conversation.memberIDs).subtracting([memberID])
+        return switch filter {
         case .all: true
-        case .groups: conversation.kind != .direct
-        case .coaches: conversation.kind == .direct
-        case .unread: conversation.unreadCount(for: memberID) > 0
+        case .friends: isDirect && !others.isDisjoint(with: friendIDs)
+        case .groups: !isDirect
+        case .coaches: isDirect && !others.isDisjoint(with: coachIDs)
+        case .direct: isDirect
         }
     }
 
@@ -58,10 +76,12 @@ enum ChatLogic {
 
     /// The inbox: filtered, searched and newest first.
     static func inbox(
-        _ conversations: [ChatConversation], filter: ChatFilter, search: String, memberID: String
+        _ conversations: [ChatConversation], filter: ChatFilter, search: String, memberID: String,
+        friendIDs: Set<String> = [], coachIDs: Set<String> = []
     ) -> [ChatConversation] {
         conversations
-            .filter { matches($0, filter: filter, memberID: memberID) && matches($0, search: search, memberID: memberID) }
+            .filter { matches($0, filter: filter, memberID: memberID, friendIDs: friendIDs, coachIDs: coachIDs) }
+            .filter { matches($0, search: search, memberID: memberID) }
             .sorted { $0.activityDate > $1.activityDate }
     }
 
@@ -208,6 +228,36 @@ enum ChatLogic {
     /// Only a group admin pins. A direct chat has no admin.
     static func canPin(in conversation: ChatConversation, viewer memberID: String) -> Bool {
         conversation.kind != .direct && conversation.isAdmin(memberID)
+    }
+
+    /// A group made in New Chat, whose admins choose who is in it. Its id is `group_` and a UUID;
+    /// a community group's chat has that group's own id instead.
+    static func isPrivateGroup(_ chatID: String, kind: ChatKind) -> Bool {
+        let prefix = "group_"
+        return kind == .group && chatID.hasPrefix(prefix) && UUID(uuidString: String(chatID.dropFirst(prefix.count))) != nil
+    }
+
+    /// Whether this member may read and write in the chat. Opening a community group's or a
+    /// challenge's chat joins it; a private group needs an admin to add them. A closed chat is for nobody.
+    static func mayTakePart(in conversation: ChatConversation, viewer memberID: String) -> Bool {
+        guard !conversation.isClosed else { return false }
+        return !isPrivateGroup(conversation.id, kind: conversation.kind) || conversation.memberIDs.contains(memberID)
+    }
+
+    /// The admins of a private group add and remove people.
+    static func canManagePeople(in conversation: ChatConversation, viewer memberID: String) -> Bool {
+        isPrivateGroup(conversation.id, kind: conversation.kind)
+            && conversation.memberIDs.contains(memberID) && conversation.isAdmin(memberID)
+    }
+
+    /// Everyone in the chat: the viewer first, then the others by name.
+    static func people(in conversation: ChatConversation, viewer memberID: String) -> [ChatPerson] {
+        conversation.memberIDs
+            .map { ChatPerson(id: $0, name: conversation.memberNames[$0] ?? String(localized: "Member"), role: nil) }
+            .sorted {
+                if ($0.id == memberID) != ($1.id == memberID) { return $0.id == memberID }
+                return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            }
     }
 
     /// Members report other people's messages, never their own or the chat's notes.

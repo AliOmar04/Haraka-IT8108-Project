@@ -31,6 +31,22 @@ struct NearbyActivitiesView: View {
         span: MKCoordinateSpan(latitudeDelta: 0.5, longitudeDelta: 0.4)
     )
 
+    /// The area that shows all these activities with some room around them. It is never smaller than
+    /// about 4 km, so a single activity still has streets and place names around it.
+    static func region(showing activities: [GroupActivity]) -> MKCoordinateRegion {
+        let latitudes = activities.map(\.location.latitude)
+        let longitudes = activities.map(\.location.longitude)
+        guard let south = latitudes.min(), let north = latitudes.max(),
+              let west = longitudes.min(), let east = longitudes.max() else { return manama }
+        return MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (south + north) / 2, longitude: (west + east) / 2),
+            span: MKCoordinateSpan(
+                latitudeDelta: max((north - south) * 1.5, 0.04),
+                longitudeDelta: max((east - west) * 1.5, 0.04)
+            )
+        )
+    }
+
     private var visibleActivities: [GroupActivity] {
         store.activities(matching: filter)
     }
@@ -66,8 +82,6 @@ struct NearbyActivitiesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .alert("No place found", isPresented: $searchFailed) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Try another area, for example Seef, Riffa or Muharraq.")
         }
         .navigationDestination(for: ActivityDetailsRoute.self) { route in
             ActivityDetailsView(activityID: route.id)
@@ -75,10 +89,9 @@ struct NearbyActivitiesView: View {
         .onChange(of: filter) {
             // Close the preview if its activity is filtered out.
             if selectedActivity == nil { selectedID = nil }
-            // Show every matching activity (`.automatic` fits the map to its pins), or go back
-            // to the nearby view for "All".
+            // Show every matching activity, or go back to the nearby view for "All".
             withAnimation {
-                position = filter == .all ? .region(Self.manama) : .automatic
+                position = .region(filter == .all ? Self.manama : Self.region(showing: visibleActivities))
             }
         }
         .task {
