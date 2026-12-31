@@ -24,7 +24,7 @@ final class MockWorkoutService: WorkoutService {
     }
 
     func exercises() async throws -> [Exercise] {
-        SampleWorkouts.exercises
+        ExerciseLibrary.all
     }
 
     func history() async throws -> [CompletedWorkout] {
@@ -80,7 +80,7 @@ enum SampleWorkouts {
         ]
     )
     static let dumbbellCurl = Exercise(
-        id: "dumbbell-curl", name: "Dumbbell Curl", muscleGroup: "Arms",
+        id: "dumbbell-curl", name: "Dumbbell Curl", muscleGroup: "Biceps",
         formCues: [
             "Keep your elbows close to your sides.",
             "Curl up without swinging your body.",

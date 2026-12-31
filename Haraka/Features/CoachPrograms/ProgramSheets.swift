@@ -23,24 +23,33 @@ struct ExercisePickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(exercises) { exercise in
-                Button {
-                    pick(exercise)
-                    dismiss()
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: exercise.name)
-                            .font(.haraka.headline)
-                            .foregroundStyle(.textPrimary)
-                        Text(verbatim: exercise.muscleGroup)
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textSecondary)
+            // One section per body part, so the long library stays easy to browse.
+            List {
+                ForEach(ExerciseLibrary.sections(of: exercises), id: \.bodyPart) { section in
+                    Section {
+                        ForEach(section.exercises) { exercise in
+                            Button {
+                                pick(exercise)
+                                dismiss()
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: exercise.name)
+                                        .font(.haraka.headline)
+                                        .foregroundStyle(.textPrimary)
+                                    Text(verbatim: exercise.muscleGroup)
+                                        .font(.haraka.subheadline)
+                                        .foregroundStyle(.textSecondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("exercisePicker.\(exercise.id)")
+                        }
+                    } header: {
+                        Text(verbatim: "\(section.bodyPart) · \(section.exercises.count)")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("exercisePicker.\(exercise.id)")
             }
             .overlay {
                 if exercises.isEmpty {

@@ -121,7 +121,31 @@ final class FirestoreCoachService: CoachService {
         fields["coachID"] = coachID
         // Shown to the member on the "Continue program" card (Feature 4).
         fields["coachName"] = accountName()
-        try await withDeadline(timeout) { try await self.programsCollection.document(program.id.uuidString).setData(fields) }
+        let reference = programsCollection.document(program.id.uuidString)
+        // Who had it before, so a client taken off it loses their copy.
+        let before = (try? await withDeadline(timeout) { try await reference.getDocument() })?
+            .get("assignedClientIDs") as? [String] ?? []
+        let saved = fields
+        try await withDeadline(timeout) { try await reference.setData(saved) }
+
+        // Each client also gets their own copy, in their account: their app reads it there, so it
+        // never has to search every coach's programs (which the database rules can refuse).
+        let programID = program.id.uuidString
+        try await withDeadline(timeout) {
+            for clientID in program.assignedClientIDs {
+                try await self.assignedProgram(of: clientID).setData(saved)
+            }
+            for clientID in Set(before).subtracting(program.assignedClientIDs) {
+                let copy = self.assignedProgram(of: clientID)
+                let current = try? await copy.getDocument()
+                if current?.get("id") as? String == programID { try await copy.delete() }
+            }
+        }
+    }
+
+    /// `members/{clientID}/assignedProgram/current`: the program the client follows (Feature 4).
+    private func assignedProgram(of clientID: Client.ID) -> DocumentReference {
+        database.collection("members").document(clientID).collection("assignedProgram").document("current")
     }
 
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws {
