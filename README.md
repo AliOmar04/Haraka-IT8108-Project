@@ -45,7 +45,23 @@ No keys or extra files are needed: the Firebase settings are in the repository. 
 
 **Try it without an account or internet:** in Product › Scheme › Edit Scheme › Run › Arguments, add `-sampleData`. The app then opens a role picker (Member, Coach, Advisor or Admin) with sample data that starts fresh on every launch.
 
-**Run the tests:** press ⌘U. The unit tests are in `HarakaTests` and the UI tests in `HarakaUITests`. They only use sample data, never the real database.
+**Run the tests:** press ⌘U. The 707 unit tests are in `HarakaTests` and the 92 UI tests in `HarakaUITests`. They only use sample data, never the real database.
+
+**Tested on** (Simulator, iOS 27.2): iPhone 18 Pro, iPhone 18 Pro Max and iPad Pro 13-inch (M5).
+
+**Test accounts:** one for each role (Admin, Member, Fitness coach and Nutrition advisor). They are in the `README.txt` submitted on Moodle, because this repository is public.
+
+## Packages, services and references
+
+| Name | Type | Used for |
+|---|---|---|
+| [Firebase iOS SDK](https://github.com/firebase/firebase-ios-sdk) 13.2.0 | Swift package (the only one) | `FirebaseCore`, `FirebaseAuth`, `FirebaseFirestore`, `FirebaseMessaging`, `FirebaseAILogic` |
+| Firebase Authentication and Cloud Firestore | Online service | Accounts and app data ([Firebase](#firebase)) |
+| Google Gemini, through Firebase AI Logic | Online service | AI coach, weekly plan and meal photo suggestions ([Haraka AI](#haraka-ai)) |
+| Cloudinary | Online service, called with `URLSession` | Post photos, form videos, and the ID and certificates of coaches and advisors ([Cloudinary](#cloudinary)) |
+| [Open-Meteo](https://open-meteo.com) | Online service, called with `URLSession` | Current temperature in Bahrain |
+| SwiftUI, Observation, MapKit, CoreLocation, Swift Charts, PhotosUI, AVKit, Vision, UserNotifications, FoundationModels | Apple frameworks | Interface, maps, charts, photos, videos, reminders and on-device AI |
+| Compendium of Physical Activities | Reference | MET values for the calorie estimates |
 
 ## How the code is organised
 
@@ -64,6 +80,7 @@ The app uses MVVM with SwiftUI and `@Observable`:
 | `Haraka/Features` | The screens, one folder per feature |
 | `Haraka/Resources` | Colours and images, texts (String Catalog) and the launch screen |
 | `firestore.rules` | Who can read and write what in the database |
+| `functions`, `docs` | The server code for push notifications and how to turn it on. It is not deployed, because it needs a paid Firebase plan and an Apple push key |
 
 ## Team progress
 
@@ -93,9 +110,9 @@ The app uses MVVM with SwiftUI and `@Observable`:
 | Set up Firebase (Firestore) for the whole app: project, package, config file, connection check (see [Firebase](#firebase)) | Mohammed | ✅ Done |
 | Firebase Auth (real sign-in), tied to F1 | Naser | ✅ Done (see [Firebase](#firebase)) |
 | Cloudinary photo and video upload service (see [Cloudinary](#cloudinary)) | Mohammed | ✅ Done, used by post photos (F11), form videos (F13) and expert documents (F15) |
-| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | ✅ Published on 31 Dec 2026, with the rules for bookings, coach programs, notifications, AI plan approval, friends and shared challenges |
+| Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | ✅ Published on 31 Dec 2026, with the rules for bookings, coach programs, notifications, AI plan approval, friends, shared challenges and expert verification |
 | Branded launch screen (required by the brief): logo and name on the app background, in light and dark (`Resources/LaunchScreen.storyboard`) | Mohammed | ✅ Done |
-| Demo test data in Firebase | Everyone, for their own features | 🟡 The member account has two weeks of steps, workouts and challenges; coaches and advisors have names and a profile |
+| Demo test data in Firebase | Everyone, for their own features | ✅ Done: the member account has two weeks of steps and workouts, and two challenges with teammates |
 | README: setup steps, features, architecture (graded in the demo) | Everyone | ✅ Done |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
@@ -269,6 +286,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Live Group Session (5.3):** while a session runs, each member's own document in `groupActivities/{id}/participants/{memberID}` gets `name`, `latitude`, `longitude`, `distanceKm`, `isLive` and `updatedAt` (the position is removed when the member pauses, ends or turns location off), and chat messages and SOS alerts are in `groupActivities/{id}/liveMessages`. `FirestoreLiveSessionService` uses snapshot listeners, so a change on one phone reaches the others in a moment. A member who stops sending positions for two minutes drops off the map; standing still is fine, because the phone still sends every 30 seconds. A write gives up after 8 seconds, so with no internet the screen says the group can't be reached, and an SOS that didn't arrive says **SOS not sent**. Sending it again reuses the same message id, so the group never sees it twice. An SOS pressed before the phone knows where it is goes out at once, and the location is added to the same message when it arrives.
 - **Workouts (F4):** finished workouts are in `members/{uid}/workouts/{workoutID}`. The member can open one from History, change its effort and notes, or delete it. `FirestoreWorkoutService` does this behind `WorkoutService`. The "Continue program" card on Train and Home is the program a coach assigned (`coachPrograms`, Feature 9), at the first day the member hasn't finished; without one there is no card.
 - **Habits, weight and badges (F6, F9):** goals are in `members/{uid}/habits/{habitID}`, weigh-ins in `members/{uid}/weights/{yyyy-MM-dd}`, the chosen buddy in `members/{uid}/buddy/current`, what the buddy may see today in `members/{uid}/buddyShare/today` (only that buddy can read it), and earned badges in `members/{uid}/achievements/badges`. XP isn't stored: it is counted from the member's activity each time, so it can't disagree with it.
+- **Coach feedback (F13):** a workout a member sends is in `clientWorkouts/{id}`, with the coach's feedback. A form video adds `formVideoURL` (its Cloudinary address), `formVideoExercise` and `formVideoSentAt` to it.
 - **Showing the failure cases:** with `-sampleData`, add `-locationOff` to act as if location was refused, `-liveSessionOffline` to act as if the group can't be reached, or `-workoutsOffline` to act as if a finished workout can't be saved. `-photoPosts` fills the feed with 100 posts of large photos.
 - **Sign-in (Feature 1):** Firebase Authentication with email and password (product `FirebaseAuth`). Each user has a document `users/{uid}` with `name`, `email`, `role` (`member`, `coach`, `advisor` or `admin`), `createdAt`, `verification` (`pending` for new coaches and advisors, until an Admin approves them in F15) and `healthProfile` (Screen 1.3). `FirebaseSessionService` does this behind the `SessionService` protocol; the app remembers who is signed in and opens their tab bar on launch. Admin accounts are made by the team: create the user in the app or console, then set `role` to `admin` in their document. **Email/Password must be enabled** in the console (Authentication → Sign-in method). Now that members have real ids (`appState.currentUser?.id`), community, challenges and chat use them (`DeviceMemberID` is only for the Debug role picker), and the Firestore rules can check them.
 - **Debug role picker:** a normal Debug run opens the real Sign In, with a small "Developer: choose a role" button that opens the role picker (offline sample users, as before). UI tests start with `-sampleData` and still get the role picker first; add `-signInFlow` to test the real Sign In with in-memory accounts (sample: `naser@example.com` / `Haraka123`).
@@ -281,7 +299,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Also on Firestore:** nutrition (F7 and F8). Logged foods are in `members/{uid}/nutritionEntries/{entryID}`, and targets, favourites, saved meals and own foods are in `members/{uid}/nutrition/profile`. The advisor a member chose is in `nutritionClients/{memberID}`, meal plans are in `mealPlans/{planID}` and feedback is in `nutritionFeedback/{feedbackID}`. `FirestoreNutritionService` and `FirestoreAdvisorService` do this behind `NutritionService` and `AdvisorService`; `-sampleData` uses the mocks.
 - **Also on Firestore:** wellness days (F3). Each day is one document, `members/{uid}/wellnessDays/{yyyy-MM-dd}`, with that day's numbers, such as steps, calories, water, sleep and mood. `FirestoreWellnessService` does this behind `WellnessService`; `-sampleData` uses the mock.
 - **How features use it:** features keep depending on their service protocol (`WorkoutService`, `GroupActivityService`, `ChallengeService`, `CoachService`, and so on). To save data, add a Firestore-backed class that conforms to the same protocol and use it in the store's default `init`. The screens and the sample-data services do not change, and the tests keep using the sample-data services, so they run without internet.
-- **Rules:** `firestore.rules` holds the real rules: everything needs a signed-in account, nobody can make themselves an admin, and a member's workouts, joined activities and live positions can only be written by that member. A nutrition diary is read only by its member and the advisor they chose, and meal plans and feedback only by that advisor and client. Friendships and challenges between friends are only open to the members in them. The community, the chat and the sample challenges still only check that someone is signed in, so they can be made stricter. A suspended or banned member can still read and send an SOS, but can't post, comment, send messages or lift their own ban. **They are published** (last on 30 Dec 2026). So the Debug role picker's sample users can't reach the database (they aren't signed in); use a real account or `-sampleData`. Don't change the rules in the console without telling Mohammed.
+- **Rules:** `firestore.rules` holds the real rules: everything needs a signed-in account, nobody can make themselves an admin, and a member's workouts, joined activities and live positions can only be written by that member. A nutrition diary is read only by its member and the advisor they chose, and meal plans and feedback only by that advisor and client. Friendships and challenges between friends are only open to the members in them. The community, the chat and the sample challenges still only check that someone is signed in, so they can be made stricter. A suspended or banned member can still read and send an SOS, but can't post, comment, send messages or lift their own ban. **They are published** (last on 31 Dec 2026). So the Debug role picker's sample users can't reach the database (they aren't signed in); use a real account or `-sampleData`. Don't change the rules in the console without telling Mohammed.
 - **Never commit** passwords, service-account files or other private keys. `GoogleService-Info.plist` is fine to commit: it only says which project to talk to. What protects the data is the Firestore rules, not hiding this file.
 
 ## Cloudinary
@@ -293,7 +311,7 @@ Photos and videos are stored in Cloudinary (the brief asks for it). Post photos 
 - **Never put the API secret in the app or in git.** Anyone can read it out of an iOS app. If the team ever needs to delete or transform files from the server, that needs a backend, which this project does not have.
 - **How a screen uses it:** `let uploads = MediaUploads.makeService()`, then `try await uploads.upload(data, kind: .image, filename: "meal.jpg")`. It returns an `UploadedMedia` with the `https` address to save in Firestore. Photos are limited to 10 MB and videos to 100 MB, and errors are `MediaUploadError`.
 - **Sample data:** with `-sampleData` (UI tests) the service is `MockMediaUploadService`, which returns a made-up address and sends nothing. `CloudinaryMediaUploadService` is the real one.
-- **Tests:** `MediaUploadTests` covers the request, the form body, reading the server's answer, the size rules and the mock. The real preset was also checked by uploading a one-pixel test image.
+- **Tests:** `MediaUploadTests` covers the request, the form body, reading the server's answer, the size rules and the mock. The real preset was also checked by uploading a test image and a form video.
 
 ## Design decisions
 
@@ -346,7 +364,7 @@ The Design Document allows the design to evolve as long as every change is docum
 | Private groups (11.2) | Not shown | A private group shows a lock and keeps its posts, events and members hidden until the member joins | The Design Document gives groups a public or private setting |
 | Join Event (11.2) | Adds the event to the calendar and the live map | The button changes to "You're Going" and the member's count goes up. Only members can join, and leaving the group leaves its events | A group's event is not a live activity (Feature 3), so it has no live map, and Calendar is not in the final feature list |
 | Group chat tab (11.2) | The group's chat | A "Group chat" row that opens the group's chat (12.2) | The chat is a screen of its own, so the tab links to it |
-| Coach Dashboard numbers (13.1) | Fixed numbers in the mockup | Active clients, To review and Sessions today are counted from the coach's sample data, and change as the coach reviews workouts | The numbers stay true to what the screen lists |
+| Coach Dashboard numbers (13.1) | Fixed numbers in the mockup | Active clients, To review and Sessions today are counted from the coach's clients, workouts and bookings, and change as the coach reviews workouts | The numbers stay true to what the screen lists |
 | Coach name and role (13.1) | Small line under the "Clients" title | The iOS 26 navigation subtitle ("Fitness Coach · Coach …") | The system subtitle sits in the navigation bar, matches the rest of iOS and scales with Dynamic Type |
 | Session Join (13.1) | "Join" opens the video call | No Join button. The next session shows the client, "In person" and its length | Every session is in person, so there is no call to join |
 | New week (13.2) | "+ Add week" adds an empty week | A new week starts as a copy of the last one, which the coach then edits | Most programs repeat a week with small changes, so a copy saves typing |
@@ -408,6 +426,6 @@ The Design Document allows the design to evolve as long as every change is docum
 | Reports source (15.2) | Reports from members | For a signed-in admin, the posts and chat messages members reported (`reports`), and new ones appear while the app is open. Remove Post deletes the post for everyone, and removing a message hides it in the chat. Sample-data runs show sample reports | — |
 | Expert price tile (14.2) | Price shown as a stat | The tile is labelled "Price" instead of "Per session" | "Per session" wrapped to two lines and pushed the number out of line with the other tiles |
 | Barcode lookup (7.3) | Scan a packaged food's barcode | Built in Sprint 1, then removed. Foods now come from the 44-food catalog, a search, or Add Your Own Food | The examiner advised that it was too advanced for the 1–3 weeks available, and it needs a camera on a real iPhone, which the developer doesn't have (Windows and Android only). The aim was a simpler feature that feels complete |
-| Meal photo recognition (7.2) | AI recognises the dish in a meal photo | Apple Vision looks at the photo and suggests foods from the catalog. The member confirms or changes each one before it is logged | Recognising local dishes needs a trained model or a paid AI service, and the examiner advised it was too advanced for the time available. Vision runs on the device and offline, so it is kept as a helper that only suggests |
+| Meal photo recognition (7.2) | AI recognises the dish in a meal photo | Gemini looks at the photo and suggests foods; Apple Vision on the phone suggests one if Gemini can't answer. The member confirms or changes each one before it is logged | A model can be wrong about a dish or a portion, so it only suggests and nothing is logged until the member taps Log Meal |
 | AI plan drafting (8.3) | Haraka AI drafts a meal plan | The advisor builds each plan from the food catalog, with foods grouped by meal and servings they can change | The advisor stays in charge of what the client is told to eat |
 | Feedback chips (8.2) | Quick-reply chips for meal feedback | A written feedback note | Keeps the feature small and complete in the time available; a note can say anything a chip could |
