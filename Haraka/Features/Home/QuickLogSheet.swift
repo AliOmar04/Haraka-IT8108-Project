@@ -13,7 +13,8 @@ struct QuickLogSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var typedEntry = ""
-    @State private var didNotUnderstand = false
+    /// Why the typed sentence couldn't be logged, shown under the field.
+    @State private var typedProblem: QuickLogParser.Reading?
     @State private var isAskingMood = false
     @State private var isAskingSleep = false
     /// Meal Scan and food search (Screens 7.2 and 7.3), opened by the Meal tile.
@@ -193,11 +194,11 @@ struct QuickLogSheet: View {
                         .strokeBorder(.border)
                 }
                 .onSubmit(logTypedEntry)
-                .onChange(of: typedEntry) { didNotUnderstand = false }
+                .onChange(of: typedEntry) { typedProblem = nil }
                 .accessibilityIdentifier("quickLog.say")
 
-            if didNotUnderstand {
-                Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes” or “feeling great”.")
+            if let typedProblem {
+                hint(for: typedProblem)
                     .font(.haraka.subheadline)
                     .foregroundStyle(.alert)
                     .accessibilityIdentifier("quickLog.say.hint")
@@ -205,9 +206,22 @@ struct QuickLogSheet: View {
         }
     }
 
+    private func hint(for problem: QuickLogParser.Reading) -> Text {
+        switch problem {
+        case .moreThanOne:
+            Text("Please log one thing at a time, such as “ran 2 km”.")
+        case .meal:
+            Text("Use the Meal button above for food and drinks, so the calories are counted.")
+        case .entry, .unknown:
+            Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes”, “ran 2 km” or “feeling great”.")
+        }
+    }
+
     private func logTypedEntry() {
-        guard let kind = QuickLogParser.parse(typedEntry) else {
-            didNotUnderstand = !typedEntry.trimmingCharacters(in: .whitespaces).isEmpty
+        guard !typedEntry.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let reading = QuickLogParser.read(typedEntry)
+        guard case .entry(let kind) = reading else {
+            typedProblem = reading
             return
         }
         typedEntry = ""
