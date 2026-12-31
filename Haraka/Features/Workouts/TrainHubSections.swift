@@ -161,7 +161,7 @@ struct ForYouSection: View {
                 symbol: .messages,
                 tint: .igniteStrong,
                 title: "Coach feedback",
-                subtitle: "Send a workout · read your coach's replies"
+                subtitle: "Send a workout or form video · read replies"
             )
         }
         .buttonStyle(.plain)

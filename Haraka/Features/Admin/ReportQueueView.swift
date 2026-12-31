@@ -1,16 +1,10 @@
 import SwiftUI
 
-/// The Reports tab, also opened from "Review" on the Overview: every open report, riskiest first.
+/// The Reports tab, also opened from "Review" on the Overview: every open report, most reported first.
 /// Tapping one opens Review Report (Screen 15.2).
 struct ReportQueueView: View {
     @Environment(AdminStore.self) private var store
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
-
-    @State private var showsHighRiskOnly = false
-
-    private var reports: [ModerationReport] {
-        showsHighRiskOnly ? store.openReports.filter { $0.aiRisk == .high } : store.openReports
-    }
 
     var body: some View {
         ScrollView {
@@ -28,22 +22,15 @@ struct ReportQueueView: View {
                         Button("Try Again") { Task { await store.load() } }
                     }
                 } else {
-                    Picker("Show", selection: $showsHighRiskOnly) {
-                        Text("All \(store.openReports.count)").tag(false)
-                        Text("High risk \(store.highRiskCount)").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("reports.filter")
-
-                    if reports.isEmpty {
+                    if store.openReports.isEmpty {
                         ContentUnavailableView {
                             Label("All caught up", symbol: .done)
                         } description: {
-                            Text(showsHighRiskOnly ? "No high-risk reports are waiting." : "No reports are waiting for review.")
+                            Text("No reports are waiting for review.")
                         }
                     } else {
                         CardGrid {
-                            ForEach(reports) { report in
+                            ForEach(store.openReports) { report in
                                 NavigationLink(value: AdminRoute.report(report.id)) {
                                     ReportRow(report: report)
                                 }
@@ -86,7 +73,7 @@ struct ReportQueueView: View {
     }
 }
 
-/// One report in the queue: risk and type, the start of the content, and who wrote it.
+/// One report in the queue: its type, the start of the content, and who wrote it.
 struct ReportRow: View {
     let report: ModerationReport
 
@@ -94,7 +81,6 @@ struct ReportRow: View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.small) {
                 AccessibleRow(spacing: Spacing.small) {
-                    ReportPill(text: report.aiRisk.pillText, style: report.aiRisk.pillStyle)
                     ReportPill(text: Text(report.kindTitle))
                     Spacer(minLength: 0)
                     Image(symbol: .disclosure)

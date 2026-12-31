@@ -49,8 +49,11 @@ final class MockCoachService: CoachService {
         storedWorkouts[index].feedback = feedback
     }
 
-    /// With sample data the coach already sees the member's workouts, so there is nothing to send.
-    func share(_ workoutID: ClientWorkout.ID) async throws {}
+    /// With sample data the coach already sees the member's workouts, so only the video is added.
+    func share(_ workoutID: ClientWorkout.ID, video: FormVideo?) async throws {
+        guard let video, let index = storedWorkouts.firstIndex(where: { $0.id == workoutID }) else { return }
+        storedWorkouts[index].attach(video)
+    }
 
     func nudge(_ clientID: Client.ID) async throws {}
 

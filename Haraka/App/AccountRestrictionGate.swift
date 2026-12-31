@@ -36,6 +36,11 @@ struct AccountRestrictionGate<Content: View>: View {
 
     /// The decision on the account, as last read; nil when there is none.
     @State private var restriction: AccountRestriction?
+    /// A coach's or advisor's verification, as last read (Feature 15).
+    @State private var verification = ExpertVerification.verified
+    /// Asks for the documents once per sign-in, while nothing has been sent (or after a rejection).
+    @State private var isAskingForDocuments = false
+    @State private var didAskForDocuments = false
     /// Moves on when a suspension ends, so the app comes back by itself.
     @State private var now = Date.now
 
@@ -46,7 +51,12 @@ struct AccountRestrictionGate<Content: View>: View {
                     .transition(.opacity)
             } else {
                 content
+                    .environment(\.expertVerification, verification)
             }
+        }
+        .sheet(isPresented: $isAskingForDocuments) {
+            ExpertVerificationUploadView()
+                .environment(\.expertVerification, verification)
         }
         .task { await follow() }
         .task(id: restriction) { await waitForTheEnd() }
@@ -56,17 +66,23 @@ struct AccountRestrictionGate<Content: View>: View {
     private func follow() async {
         guard !FirebaseSetup.usesSampleData, let userID = Auth.auth().currentUser?.uid else { return }
         let document = Firestore.firestore().collection("users").document(userID)
-        let changes = AsyncStream<AccountRestriction?> { continuation in
+        let changes = AsyncStream<(AccountRestriction?, ExpertVerification)> { continuation in
             let listener = document.addSnapshotListener { snapshot, _ in
                 // A failed read keeps what was last known rather than letting someone in.
-                guard let snapshot else { return }
-                continuation.yield(AccountRestriction(snapshot.data()?["sanction"] as? [String: Any]))
+                guard let snapshot, snapshot.exists else { return }
+                let data = snapshot.data()
+                continuation.yield((AccountRestriction(data?["sanction"] as? [String: Any]), ExpertVerification(data)))
             }
             continuation.onTermination = { _ in listener.remove() }
         }
-        for await latest in changes {
+        for await (latest, latestVerification) in changes {
             now = .now
             withAnimation { restriction = latest }
+            verification = latestVerification
+            if latestVerification.needsUpload, !didAskForDocuments {
+                didAskForDocuments = true
+                isAskingForDocuments = true
+            }
         }
     }
 

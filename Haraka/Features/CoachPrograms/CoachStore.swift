@@ -118,7 +118,21 @@ final class CoachStore {
 
     /// The member sends a finished workout to their coach to review.
     func share(_ workoutID: ClientWorkout.ID) async throws {
-        try await service.share(workoutID)
+        try await service.share(workoutID, video: nil)
+    }
+
+    /// The same with a form-check video: the file goes to Cloudinary first, then its address is
+    /// saved on the workout.
+    func share(
+        _ workoutID: ClientWorkout.ID, video data: Data, of exercise: String,
+        uploads: (any MediaUploadService)? = nil
+    ) async throws {
+        try await service.checkHasCoach()
+        let uploads = uploads ?? MediaUploads.makeService()
+        let uploaded = try await uploads.upload(data, kind: .video, filename: "form-\(workoutID).mp4")
+        let video = FormVideo(url: uploaded.url, exercise: exercise, sentAt: now())
+        try await service.share(workoutID, video: video)
+        if let index = clientWorkouts.firstIndex(where: { $0.id == workoutID }) { clientWorkouts[index].attach(video) }
     }
 
     /// The member sends their Haraka AI plan to a coach to approve (Screen 2.2).
@@ -161,7 +175,11 @@ final class CoachStore {
     var attentionItems: [AttentionItem] {
         let reviews = clientWorkouts.filter { !$0.isReviewed }.compactMap { workout in
             client(id: workout.clientID).map {
-                AttentionItem(client: $0, kind: .reviewWorkout(workout.id), detail: workout.workout.name)
+                AttentionItem(
+                    client: $0, kind: .reviewWorkout(workout.id),
+                    detail: workout.formVideoExercise ?? workout.workout.name,
+                    hasFormVideo: workout.formVideoURL != nil
+                )
             }
         }
         let missed = clients
