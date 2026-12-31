@@ -427,11 +427,8 @@ struct ChallengeFormatTests {
         var challenge = Fixture.challenge(startingIn: 0, days: 7)
         challenge.name = "Steps Battle"
         #expect(ChallengeFormat.cardTitle(challenge) == "Steps Battle · Weekly")
-        #expect(ChallengeFormat.headline(challenge) == "Weekly Steps Battle")
 
         challenge.name = "Active Week"
-        #expect(ChallengeFormat.headline(challenge) == "Active Week")
-
         challenge.durationDays = 14
         #expect(ChallengeFormat.cardTitle(challenge) == "Active Week · 14 days")
     }

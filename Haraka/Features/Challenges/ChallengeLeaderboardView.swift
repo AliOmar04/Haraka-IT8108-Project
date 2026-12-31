@@ -163,8 +163,6 @@ struct ChallengeLeaderboardView: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Enter your total steps for today, up to \(ChallengeStore.maxDailySteps.formatted()).")
         }
         .alert("Couldn't save today's progress", isPresented: $didFailToLog) {
             Button("OK", role: .cancel) {}
@@ -238,28 +236,30 @@ struct ChallengeLeaderboardView: View {
     private func infoCard(_ challenge: Challenge) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                Text(verbatim: ChallengeFormat.headline(challenge))
+                Text(verbatim: ChallengeFormat.ends(challenge, now: store.now))
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ChallengeBadge(text: Text(verbatim: ChallengeFormat.timeLeft(challenge, now: store.now)))
             }
-            Text(verbatim: details(challenge))
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textSecondary)
+            if let details = details(challenge) {
+                Text(verbatim: details)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
         }
         .padding(Spacing.cardPadding)
         .background(.igniteTint, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    private func details(_ challenge: Challenge) -> String {
+    /// The goal, the stakes and the invited group, when there are any.
+    private func details(_ challenge: Challenge) -> String? {
         let stakes = challenge.stakes.map { String(localized: "Stakes: \($0)") }
         let group = challenge.invitedGroupName.map { String(localized: "\($0) invited") }
         let goal = challenge.habitGoal.map { String(localized: "Daily goal: \($0)") }
-        return [goal, ChallengeFormat.ends(challenge, now: store.now), stakes, group]
-            .compactMap { $0 }
-            .joined(separator: " · ")
+        let parts = [goal, stakes, group].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func standingsList(_ challenge: Challenge, scope: LeaderboardScope) -> some View {

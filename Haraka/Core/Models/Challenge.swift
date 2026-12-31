@@ -23,15 +23,6 @@ enum ChallengeKind: String, CaseIterable, Identifiable, Hashable, Sendable, Coda
     }
 
     /// One line under the type tile: how you win.
-    var subtitle: LocalizedStringResource {
-        switch self {
-        case .steps: "Most steps wins"
-        case .activeMinutes: "Most minutes"
-        case .workouts: "Most sessions"
-        case .habit: "Team streak"
-        }
-    }
-
     var symbol: AppSymbol {
         switch self {
         case .steps: .outdoorRun

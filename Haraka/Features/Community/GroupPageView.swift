@@ -165,8 +165,6 @@ struct GroupPageView: View {
         } message: {
             if store.isHost(of: group) {
                 Text("The group and its posts disappear for everyone.")
-            } else {
-                Text("You will also leave this group's events.")
             }
         }
         .confirmationDialog("Why are you reporting this group?", isPresented: $isConfirmingReport, titleVisibility: .visible) {
@@ -179,13 +177,9 @@ struct GroupPageView: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It is sent to our moderators for review.")
         }
-        .alert(Text("Thanks for letting us know"), isPresented: $didReport) {
+        .alert(Text("Report sent"), isPresented: $didReport) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Our moderators will review this group.")
         }
     }
 
@@ -210,7 +204,7 @@ struct GroupPageView: View {
             // the normal Joined button.
             if store.isHost(of: group) {
                 // Not a button: the host can't leave. Deleting the group is in the "…" menu.
-                Label("You're the Host", symbol: .done)
+                Label("Host", symbol: .done)
                     .font(.haraka.button)
                     .foregroundStyle(.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight)
@@ -255,8 +249,6 @@ struct GroupPageView: View {
             if posts.isEmpty {
                 ContentUnavailableView {
                     Label("No posts yet", symbol: .comment)
-                } description: {
-                    Text("Posts shared with this group appear here.")
                 }
             }
             MasonryGrid {
@@ -277,24 +269,9 @@ struct GroupPageView: View {
                 ForEach(group.members) { memberRow($0) }
             }
         case .chat where !group.isJoined:
-            HarakaCard {
-                HStack(spacing: Spacing.cardGap) {
-                    Image(symbol: .messages)
-                        .font(.title3)
-                        .foregroundStyle(.textSecondary)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Group chat")
-                            .font(.haraka.headline)
-                            .foregroundStyle(.textPrimary)
-                        Text("Join this group to read and send messages.")
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            ContentUnavailableView {
+                Label("Join to chat", symbol: .privateGroup)
             }
-            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("group.chat.locked")
         case .chat:
             NavigationLink(value: CommunityRoute.chat(.group(id: group.id, name: group.name))) {
@@ -304,15 +281,10 @@ struct GroupPageView: View {
                             .font(.title3)
                             .foregroundStyle(.textLink)
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Group chat")
-                                .font(.haraka.headline)
-                                .foregroundStyle(.textPrimary)
-                            Text("Messages arrive in real time.")
-                                .font(.haraka.subheadline)
-                                .foregroundStyle(.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Group chat")
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Image(symbol: .disclosure)
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
@@ -352,19 +324,15 @@ struct GroupPageView: View {
                     .accessibilityIdentifier("event.leave.\(event.id)")
                 } else {
                     PrimaryButton(
-                        "Join Event",
+                        // A lock until the member joins the group.
+                        "Join Event", symbol: group.isJoined ? nil : .privateGroup,
                         isLoading: joining == "\(event.id)", isSuccess: justJoined == "\(event.id)", successTitle: "You're Going"
                     ) {
                         join("\(event.id)") { try await store.setGoing(true, to: event, in: group) }
                     }
                     .disabled(!group.isJoined)
+                    .accessibilityHint(group.isJoined ? Text(verbatim: "") : Text("Join the group first"))
                     .accessibilityIdentifier("event.join.\(event.id)")
-                }
-
-                if !group.isJoined {
-                    Text("Join the group to join its events.")
-                        .font(.haraka.caption)
-                        .foregroundStyle(.textSecondary)
                 }
             }
         }
@@ -391,8 +359,6 @@ struct GroupPageView: View {
     private var privateNotice: some View {
         ContentUnavailableView {
             Label("This group is private", symbol: .privateGroup)
-        } description: {
-            Text("Join the group to see its posts, events and members.")
         }
     }
 
@@ -409,18 +375,10 @@ struct GroupPageView: View {
                             .font(.title3)
                             .foregroundStyle(.textPrimary)
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Group rules")
-                                .font(.haraka.headline)
-                                .foregroundStyle(.textPrimary)
-                            if !showsRules {
-                                Text(verbatim: group.rules.joined(separator: " · "))
-                                    .font(.haraka.subheadline)
-                                    .foregroundStyle(.textSecondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Group rules")
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Image(symbol: .disclosure)
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)

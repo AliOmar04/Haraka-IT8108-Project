@@ -47,8 +47,6 @@ struct PostCard: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("It is sent to our moderators and hidden from your feed.")
         }
         .confirmationDialog("Delete this post?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Post", role: .destructive) {
@@ -210,8 +208,9 @@ struct PostCard: View {
 
             ShareLink(item: CommunityFormat.shareText(post)) {
                 Label("Share", symbol: .share)
+                    .labelStyle(.iconOnly)
                     .foregroundStyle(Color.textSecondary)
-                    .frame(minHeight: Size.minTouchTarget)
+                    .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
                     .contentShape(.rect)
             }
             .accessibilityIdentifier("post.share.\(post.id)")
@@ -412,8 +411,6 @@ private struct ContentUnavailable: View {
     var body: some View {
         ContentUnavailableView {
             Label("No comments yet", symbol: .comment)
-        } description: {
-            Text("Be the first to encourage them.")
         }
     }
 }

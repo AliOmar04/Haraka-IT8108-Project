@@ -47,15 +47,7 @@ enum ChallengeFormat {
         "\(challenge.name) · \(length(challenge))"
     }
 
-    /// "Weekly Steps Battle", on the leaderboard. A name that already says "week" is left alone.
-    static func headline(_ challenge: Challenge) -> String {
-        guard challenge.durationDays == 7, !challenge.name.localizedStandardContains("week") else {
-            return challenge.name
-        }
-        return String(localized: "Weekly \(challenge.name)")
-    }
-
-    /// "“30-minute workouts · 7 days” · starts Saturday", on an invitation.
+    /// "30-minute workouts · 7 days · starts Saturday", on an invitation.
     static func invitation(_ challenge: Challenge, now: Date, calendar: Calendar = .current) -> String {
         let what = String(localized: "\(challenge.name) · \(challenge.durationDays) days")
         let when: String
@@ -68,7 +60,7 @@ enum ChallengeFormat {
             let day = challenge.firstDay(calendar: calendar).formatted(.dateTime.weekday(.wide))
             when = String(localized: "starts \(day)")
         }
-        return "“\(what)” · \(when)"
+        return "\(what) · \(when)"
     }
 
     /// "Starts tomorrow" or "Starts Saturday".

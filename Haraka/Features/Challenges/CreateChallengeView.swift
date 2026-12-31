@@ -40,7 +40,7 @@ struct CreateChallengeView: View {
                     typeTiles
 
                     if draft.kind == .habit {
-                        field("Daily goal (optional)", prompt: "8 glasses daily", text: $draft.habitGoal, identifier: "create.habitGoal")
+                        field("Daily goal", prompt: "8 glasses daily", text: $draft.habitGoal, identifier: "create.habitGoal")
                     }
 
                     label("Duration")
@@ -53,11 +53,8 @@ struct CreateChallengeView: View {
 
                     label("Invite friends")
                     inviteList
-                    Text("After you create it, you can cancel the challenge but not change it.")
-                        .font(.haraka.caption)
-                        .foregroundStyle(.textSecondary)
 
-                    field("Friendly stakes (optional)", prompt: "Loser buys karak for everyone", text: $draft.stakes, identifier: "create.stakes")
+                    field("Stakes", prompt: "Loser buys karak for everyone", text: $draft.stakes, identifier: "create.stakes")
                 }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .frame(maxWidth: .infinity)
@@ -69,24 +66,17 @@ struct CreateChallengeView: View {
             .disabled(isWorking || didCreate)
             .background(.appBackground)
             .safeAreaBar(edge: .bottom) {
-                VStack(spacing: Spacing.xSmall) {
-                    if !draft.isValid {
-                        Text("Add a name and invite at least one friend or group.")
-                            .font(.haraka.caption)
-                            .foregroundStyle(.textSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    PrimaryButton("Create Challenge", isLoading: isWorking, isSuccess: didCreate, successTitle: "Created") { create() }
-                        // The button shows its own spinner and done state, so it only greys out for an invalid draft.
-                        .disabled(!draft.isValid)
-                        .accessibilityIdentifier("create.submit")
-                }
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.vertical, Spacing.small)
-                // Solid, so the form doesn't show through the faded button and its hint.
-                .frame(maxWidth: .infinity)
-                .background(.appBackground)
+                PrimaryButton("Create Challenge", isLoading: isWorking, isSuccess: didCreate, successTitle: "Created") { create() }
+                    // The button shows its own spinner and done state, so it only greys out for an invalid draft.
+                    .disabled(!draft.isValid)
+                    .accessibilityHint(draft.isValid ? Text(verbatim: "") : Text("Add a name and invite at least one friend or group"))
+                    .accessibilityIdentifier("create.submit")
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.vertical, Spacing.small)
+                    // Solid, so the form doesn't show through the faded button.
+                    .frame(maxWidth: .infinity)
+                    .background(.appBackground)
             }
             // Also runs when coming back from Friends, so a new friend can be invited.
             .onAppear {
@@ -175,21 +165,15 @@ struct CreateChallengeView: View {
         return Button {
             draft.kind = kind
         } label: {
-            VStack(alignment: .leading, spacing: Spacing.xSmall) {
-                Label {
-                    Text(kind.title)
-                } icon: {
-                    Image(symbol: kind.symbol)
-                }
-                .font(.haraka.headline)
-                .foregroundStyle(.textPrimary)
-
-                Text(kind.subtitle)
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
+            Label {
+                Text(kind.title)
+            } icon: {
+                Image(symbol: kind.symbol)
             }
+            .font(.haraka.headline)
+            .foregroundStyle(.textPrimary)
             .padding(Spacing.cardGap)
-            .frame(maxWidth: .infinity, minHeight: Size.statTileHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Size.primaryButtonHeight, alignment: .leading)
             .background(isSelected ? Color.igniteTint : Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
@@ -205,12 +189,6 @@ struct CreateChallengeView: View {
     private var inviteList: some View {
         HarakaCard {
             VStack(spacing: Spacing.cardGap) {
-                if store.friends.isEmpty {
-                    Text("You haven't added any friends yet.")
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
                 ForEach(store.friends) { friend in
                     inviteRow(
                         name: Text(verbatim: friend.name),
@@ -228,7 +206,7 @@ struct CreateChallengeView: View {
                 ForEach(store.groups) { group in
                     let members = group.memberCount.formatted(.number.notation(.compactName))
                     inviteRow(
-                        name: Text("Group: \(group.name)"),
+                        name: Text(verbatim: group.name),
                         detail: group.memberCount == 1 ? Text("1 member") : Text("\(members) members"),
                         isSelected: draft.groupID == group.id,
                         identifier: "create.group.\(group.id)",
