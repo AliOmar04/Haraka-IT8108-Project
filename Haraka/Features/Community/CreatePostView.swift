@@ -19,6 +19,9 @@ struct CreatePostView: View {
     @State private var photoLoads = 0
     @State private var didFail = false
     @State private var isSuspended = false
+    /// The chosen group was deleted while the post was being written.
+    @State private var isGroupGone = false
+    @State private var didFailToAddPhoto = false
     @FocusState private var isTextFocused: Bool
 
     private static let maxPhotos = 4
@@ -100,9 +103,18 @@ struct CreatePostView: View {
             .alert(Text("Couldn't publish your post"), isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(isSuspended
-                    ? "Your account is suspended, so you can't post or comment."
-                    : "Check your internet connection and try again.")
+                if isSuspended {
+                    Text("Your account is suspended, so you can't post or comment.")
+                } else if isGroupGone {
+                    Text("This group was deleted. Choose another one.")
+                } else {
+                    Text("Check your internet connection and try again.")
+                }
+            }
+            .alert(Text("Couldn't add a photo"), isPresented: $didFailToAddPhoto) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("If it is in iCloud, check your internet connection and try again.")
             }
         }
         // A swipe down must not lose the text.
@@ -173,7 +185,12 @@ struct CreatePostView: View {
                         }
                 }
             }
-            if draft.photos.count < Self.maxPhotos {
+            if photoLoads > 0 {
+                // A photo from iCloud can take a few seconds.
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 90)
+                    .accessibilityLabel("Adding photo")
+            } else if draft.photos.count < Self.maxPhotos {
                 PhotosPicker(
                     selection: $photoItems, maxSelectionCount: Self.maxPhotos - draft.photos.count, matching: .images
                 ) {
@@ -289,6 +306,11 @@ struct CreatePostView: View {
                 dismiss()
             } catch {
                 isSuspended = error as? CommunityError == .suspended
+                isGroupGone = error as? CommunityError == .notFound
+                if isGroupGone {
+                    await store.load()
+                    draft.groupID = store.joinedGroups.first?.id
+                }
                 didFail = true
             }
         }
@@ -307,12 +329,18 @@ struct CreatePostView: View {
         photoItems = []
         for item in items where draft.photos.count < Self.maxPhotos {
             guard let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else { continue }
+                  let image = UIImage(data: data) else {
+                didFailToAddPhoto = true
+                continue
+            }
             // A photo that is already small keeps its size.
             let scale = min(1, Self.maxPhotoSide / max(image.size.width, image.size.height, 1))
             let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
             guard let small = await image.byPreparingThumbnail(ofSize: size),
-                  let jpeg = small.jpegData(compressionQuality: 0.75) else { continue }
+                  let jpeg = small.jpegData(compressionQuality: 0.75) else {
+                didFailToAddPhoto = true
+                continue
+            }
             draft.photos.append(jpeg)
         }
     }

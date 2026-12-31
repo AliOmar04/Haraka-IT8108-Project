@@ -21,7 +21,8 @@ protocol CommunityService {
 
     func delete(postID: CommunityPost.ID) async throws
     func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost
-    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost
+    /// Adding a comment again with the same `id` changes nothing.
+    func addComment(_ text: String, id: PostComment.ID, to postID: CommunityPost.ID) async throws -> CommunityPost
 
     /// Makes a group with the member as its host.
     func createGroup(_ draft: GroupDraft) async throws -> CommunityGroup
@@ -41,6 +42,7 @@ enum CommunityError: Error, Equatable {
     case notFound
     case invalidDraft
     case emptyComment
+    case commentTooLong
     /// An admin suspended or banned this account (Feature 15).
     case suspended
 }

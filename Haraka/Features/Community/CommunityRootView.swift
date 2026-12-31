@@ -8,6 +8,8 @@ struct CommunityRootView: View {
     @Environment(FriendStore.self) private var friendStore
     @Environment(CommunityStore.self) private var communityStore
     @Environment(ChallengeStore.self) private var challengeStore
+    @Environment(WorkoutStore.self) private var workoutStore
+    @Environment(ChatStore.self) private var chatStore
     @State private var section: CommunitySection = .feed
     /// The friends the feed was last loaded for.
     @State private var knownFriendIDs: Set<String>?
@@ -43,11 +45,17 @@ struct CommunityRootView: View {
         .navigationTitle("Community")
         .navigationBarTitleDisplayMode(.large)
         .refreshable {
-            await communityStore.load()
-            await challengeStore.load()
+            // Together, so a slow feed doesn't hold up the challenges.
+            async let feed: Void = communityStore.load()
+            async let challenges: Void = challengeStore.load()
+            _ = await (feed, challenges)
+            // A shared workout that couldn't be posted earlier is tried again.
+            await communityStore.publishSharedWorkouts(workoutStore.history)
         }
         // Friend requests arrive while this tab is open.
         .task { await friendStore.watch() }
+        // Keeps the unread badge on Messages up to date.
+        .task { await chatStore.watchInbox() }
         // A new friend's "Friends" posts appear, and a removed friend's go.
         .task(id: friendStore.friendIDs) {
             guard let friendIDs = friendStore.friendIDs else { return }
@@ -67,6 +75,7 @@ struct CommunityRootView: View {
                 NavigationLink(value: CommunityRoute.messages) {
                     Label("Messages", symbol: .messages)
                 }
+                .badge(chatStore.unreadTotal)
                 .accessibilityIdentifier("community.messages")
             }
         }

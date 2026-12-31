@@ -415,9 +415,10 @@ final class FirebaseAdminService: AdminService {
 
     /// True when the person with this Firebase user id is suspended or banned at `date`. The community
     /// and chat features check this before they save a post or a message.
-    static func isSanctioned(_ userID: String, at date: Date = .now) async -> Bool {
+    /// - Parameter source: `.cache` answers straight away from what the phone already knows.
+    static func isSanctioned(_ userID: String, at date: Date = .now, source: FirestoreSource = .default) async -> Bool {
         let document = Firestore.firestore().collection("users").document(userID)
-        let snapshot = try? await withDeadline(FirebaseSessionService.timeout) { try await document.getDocument() }
+        let snapshot = try? await withDeadline(FirebaseSessionService.timeout) { try await document.getDocument(source: source) }
         guard let stored = snapshot?.data()?["sanction"] as? [String: Any],
               (stored["isLifted"] as? Bool) != true else { return false }
         guard let endsAt = (stored["endsAt"] as? Timestamp)?.dateValue() else { return true }
@@ -431,7 +432,14 @@ final class FirebaseAdminService: AdminService {
     private func remove(_ target: ReportTarget) async throws {
         guard !target.id.isEmpty else { return }
         if target.isPost {
-            try await database.collection("communityPosts").document(target.id).delete()
+            let post = database.collection("communityPosts").document(target.id)
+            // Noted for its author, or their app would post a shared workout again by itself.
+            if let author = try? await post.getDocument().get("authorID") as? String, !author.isEmpty {
+                try? await database.collection("members").document(author)
+                    .collection("deletedPosts").document(target.id)
+                    .setData(["deletedAt": Timestamp(date: .now)])
+            }
+            try await post.delete()
             return
         }
         guard let chatID = target.chatID, !chatID.isEmpty else { return }

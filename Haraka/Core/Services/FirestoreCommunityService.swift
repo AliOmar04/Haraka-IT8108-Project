@@ -291,19 +291,25 @@ final class FirestoreCommunityService: CommunityService {
         if await FirebaseAdminService.isSanctioned(memberID) { throw CommunityError.suspended }
     }
 
-    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
+    func addComment(_ text: String, id: PostComment.ID, to postID: CommunityPost.ID) async throws -> CommunityPost {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CommunityError.emptyComment }
+        guard trimmed.count <= PostComment.maxLength else { throw CommunityError.commentTooLong }
         try await checkNotSuspended()
 
-        let comment = PostComment(id: UUID().uuidString, authorName: memberName, text: trimmed, createdAt: now())
+        let comment = PostComment(id: id, authorName: memberName, text: trimmed, createdAt: now())
         let encoded = try Firestore.Encoder().encode(comment)
         let reference = postsCollection.document(postID)
         let likedRef = memberCollection("likedPosts").document(postID)
 
         return try await withDeadline(timeout) {
-            guard try await reference.getDocument().exists else { throw CommunityError.notFound }
-            try await reference.updateData(["comments": FieldValue.arrayUnion([encoded])])
+            let before = try await reference.getDocument()
+            guard before.exists else { throw CommunityError.notFound }
+            // An earlier try that seemed to fail may have arrived after all.
+            let saved = try? before.data(as: CommunityPost.self)
+            if saved?.comments.contains(where: { $0.id == id }) != true {
+                try await reference.updateData(["comments": FieldValue.arrayUnion([encoded])])
+            }
 
             let snapshot = try await reference.getDocument()
             guard var post = try? snapshot.data(as: CommunityPost.self) else { throw CommunityError.notFound }
@@ -527,13 +533,18 @@ final class FirestoreCommunityService: CommunityService {
 
     // MARK: Sample data
 
-    /// Adds the sample posts, dated from now. They are written over the earlier sample posts, and
-    /// the member's own likes of them are cleared so the counts and the "liked" marks agree.
+    /// Adds the sample posts, dated from now. One that is already there only gets the new date, so
+    /// the likes and comments of real members stay.
     private func seedSamplePosts() async throws {
         let batch = database.batch()
         for post in SampleCommunity.posts(around: now()) {
-            batch.setData(try Firestore.Encoder().encode(post), forDocument: postsCollection.document(post.id))
-            batch.deleteDocument(memberCollection("likedPosts").document(post.id))
+            let reference = postsCollection.document(post.id)
+            if try await reference.getDocument().exists {
+                batch.updateData(["createdAt": Timestamp(date: post.createdAt)], forDocument: reference)
+            } else {
+                batch.setData(try Firestore.Encoder().encode(post), forDocument: reference)
+                batch.deleteDocument(memberCollection("likedPosts").document(post.id))
+            }
         }
         try await batch.commit()
     }

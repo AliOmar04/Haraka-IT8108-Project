@@ -92,6 +92,9 @@ struct PostComment: Identifiable, Hashable, Sendable, Codable {
     var authorName: String
     var text: String
     var createdAt: Date
+
+    /// Comments are kept inside their post, so they can't be endless. The same limit as a post.
+    static let maxLength = PostDraft.maxLength
 }
 
 /// The composer's fields before the post exists (Screen 11.3).

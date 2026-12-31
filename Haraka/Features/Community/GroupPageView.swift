@@ -110,6 +110,7 @@ struct GroupPageView: View {
             .padding(.bottom, Spacing.cardGap)
         }
         .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+        .refreshable { await store.load() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -262,13 +263,14 @@ struct GroupPageView: View {
                 ForEach(posts) { PostCard(post: $0) }
             }
         case .events:
-            if group.events.isEmpty {
+            let events = store.upcomingEvents(in: group)
+            if events.isEmpty {
                 ContentUnavailableView {
                     Label("No upcoming events", symbol: .schedule)
                 }
             }
             CardGrid {
-                ForEach(group.events.sorted { $0.startDate < $1.startDate }) { eventCard($0, in: group) }
+                ForEach(events) { eventCard($0, in: group) }
             }
         case .members:
             CardGrid {
@@ -445,7 +447,7 @@ struct GroupPageView: View {
 
     /// Runs a join with a spinner in the button, then holds the green done state for a moment.
     private func join(_ key: String, _ action: @escaping () async throws -> Void) {
-        guard joining == nil, justJoined == nil else { return }
+        guard joining == nil else { return }
         joining = key
         Task {
             do {
@@ -453,10 +455,11 @@ struct GroupPageView: View {
                 joining = nil
                 justJoined = key
                 try? await Task.sleep(for: .seconds(1.1))
-                justJoined = nil
+                // Another button may be showing its own result by now.
+                if justJoined == key { justJoined = nil }
             } catch {
                 joining = nil
-                errorMessage = "Please try again."
+                await show(error)
             }
         }
     }
@@ -466,8 +469,18 @@ struct GroupPageView: View {
             do {
                 try await action()
             } catch {
-                errorMessage = "Please try again."
+                await show(error)
             }
+        }
+    }
+
+    /// A group the host has just deleted can't be joined however often the member tries.
+    private func show(_ error: Error) async {
+        if error as? CommunityError == .notFound {
+            await store.load()
+            errorMessage = "This is no longer there. The host may have deleted it."
+        } else {
+            errorMessage = "Please try again."
         }
     }
 }

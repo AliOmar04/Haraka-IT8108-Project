@@ -12,6 +12,8 @@ struct PostCard: View {
     @State private var isConfirmingDelete = false
     @State private var isEditing = false
     @State private var errorMessage: LocalizedStringResource?
+    /// Someone else deleted the post. It leaves the feed once the member has read why.
+    @State private var isGone = false
 
     var body: some View {
         HarakaCard {
@@ -59,7 +61,9 @@ struct PostCard: View {
             Text("Something went wrong"),
             isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
         ) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) {
+                if isGone { store.forgetPost(post.id) }
+            }
         } message: {
             if let errorMessage { Text(errorMessage) }
         }
@@ -223,6 +227,9 @@ struct PostCard: View {
         Task {
             do {
                 try await action()
+            } catch CommunityError.notFound {
+                isGone = true
+                errorMessage = "This post was deleted."
             } catch {
                 errorMessage = "Please try again."
             }
@@ -282,21 +289,30 @@ struct CommentsSheet: View {
     let postID: CommunityPost.ID
 
     @State private var text = ""
+    /// The id of the comment being written. It changes only once the comment is sent.
+    @State private var commentID = UUID().uuidString
+    @State private var isSending = false
     @State private var didFail = false
     @State private var isSuspended = false
+    @State private var isPostGone = false
+    @State private var isConfirmingDiscard = false
 
     private var post: CommunityPost? { store.post(id: postID) }
 
-    private var canSend: Bool {
+    private var hasText: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    private var isTooLong: Bool { text.count > PostComment.maxLength }
+
+    private var canSend: Bool { hasText && !isTooLong && !isSending }
 
     var body: some View {
         NavigationStack {
             Group {
                 if let post, !post.comments.isEmpty || post.baseCommentCount > 0 {
                     List {
-                        if post.baseCommentCount > post.comments.count {
+                        if post.baseCommentCount > 0 {
                             Text("\(post.baseCommentCount) earlier comments")
                                 .font(.haraka.subheadline)
                                 .foregroundStyle(.textSecondary)
@@ -319,19 +335,39 @@ struct CommentsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("comments.done")
+                    Button("Done") {
+                        if hasText { isConfirmingDiscard = true } else { dismiss() }
+                    }
+                    .disabled(isSending)
+                    .accessibilityIdentifier("comments.done")
+                    .confirmationDialog("Discard your comment?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                        Button("Discard Comment", role: .destructive) { dismiss() }
+                        Button("Keep Writing", role: .cancel) {}
+                    }
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                HStack(spacing: Spacing.small) {
-                    TextField("Add a comment", text: $text, axis: .vertical)
-                        .lineLimit(1...3)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("comments.field")
-                    Button("Send", action: send)
-                        .disabled(!canSend)
-                        .accessibilityIdentifier("comments.send")
+                VStack(alignment: .trailing, spacing: Spacing.xSmall) {
+                    if isTooLong {
+                        Text("\(text.count)/\(PostComment.maxLength)")
+                            .font(.haraka.caption)
+                            .foregroundStyle(.alert)
+                    }
+                    HStack(spacing: Spacing.small) {
+                        TextField("Add a comment", text: $text, axis: .vertical)
+                            .lineLimit(1...3)
+                            .textFieldStyle(.roundedBorder)
+                            .disabled(isSending)
+                            .accessibilityIdentifier("comments.field")
+                        if isSending {
+                            ProgressView()
+                                .accessibilityLabel("Sending")
+                        } else {
+                            Button("Send", action: send)
+                                .disabled(!canSend)
+                                .accessibilityIdentifier("comments.send")
+                        }
+                    }
                 }
                 .padding(.horizontal, Spacing.screenMargin)
                 .padding(.vertical, Spacing.small)
@@ -340,22 +376,33 @@ struct CommentsSheet: View {
             .alert(Text("Couldn't send your comment"), isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
             } message: {
-                if isSuspended { Text("Your account is suspended, so you can't post or comment.") }
+                if isSuspended {
+                    Text("Your account is suspended, so you can't post or comment.")
+                } else if isPostGone {
+                    Text("This post was deleted.")
+                } else {
+                    Text("Check your internet connection and try again.")
+                }
             }
         }
         .presentationDetents([.medium, .large])
+        // A swipe down must not lose the text.
+        .interactiveDismissDisabled(hasText || isSending)
     }
 
+    /// The text stays in the field until the comment is saved.
     private func send() {
-        guard let post else { return }
-        let message = text
-        text = ""
+        guard let post, canSend else { return }
+        isSending = true
         Task {
+            defer { isSending = false }
             do {
-                try await store.addComment(message, to: post)
+                try await store.addComment(text, id: commentID, to: post)
+                text = ""
+                commentID = UUID().uuidString
             } catch {
-                text = message
                 isSuspended = error as? CommunityError == .suspended
+                isPostGone = error as? CommunityError == .notFound
                 didFail = true
             }
         }

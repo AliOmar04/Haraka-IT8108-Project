@@ -81,12 +81,14 @@ final class MockCommunityService: CommunityService {
         }
     }
 
-    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
+    func addComment(_ text: String, id: PostComment.ID, to postID: CommunityPost.ID) async throws -> CommunityPost {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CommunityError.emptyComment }
+        guard trimmed.count <= PostComment.maxLength else { throw CommunityError.commentTooLong }
 
         return try updatePost(postID) { post in
-            post.comments.append(PostComment(id: UUID().uuidString, authorName: memberName, text: trimmed, createdAt: now()))
+            guard !post.comments.contains(where: { $0.id == id }) else { return }
+            post.comments.append(PostComment(id: id, authorName: memberName, text: trimmed, createdAt: now()))
         }
     }
 
