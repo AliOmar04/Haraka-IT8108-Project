@@ -48,7 +48,7 @@ struct WellbeingHistoryView: View {
                     .foregroundStyle(.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 if moods.isEmpty {
-                    Text("Check in on Habits and your moods show up here.")
+                    Text("No moods yet")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 } else {
@@ -99,7 +99,7 @@ struct WellbeingHistoryView: View {
                         .accessibilityIdentifier("wellbeing.logWeight")
                 }
                 if store.weights.isEmpty {
-                    Text("Weigh yourself once a week, at the same time of day, to see how it changes.")
+                    Text("No weights yet")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 } else {
@@ -181,8 +181,6 @@ private struct LogWeightSheet: View {
                         Text(errorMessage)
                             .foregroundStyle(.alert)
                             .accessibilityIdentifier("weight.error")
-                    } else {
-                        Text("Saved for today. Logging again today replaces it.")
                     }
                 }
             }

@@ -167,8 +167,7 @@ struct AchievementsView: View {
         let records = ExerciseRecord.all(in: workouts.history)
         if records.isEmpty {
             ContentUnavailableView(
-                "No records yet", systemImage: AppSymbol.record.rawValue,
-                description: Text("Finish a strength workout and your best weights show up here.")
+                "No records yet", systemImage: AppSymbol.record.rawValue
             )
         } else {
             CardGrid {

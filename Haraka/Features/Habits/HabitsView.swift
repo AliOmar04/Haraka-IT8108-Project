@@ -112,10 +112,6 @@ struct HabitsView: View {
             } trailing: {
                 moodCard
                 buddyCard
-                Text("Your streak grows on every day you complete at least one habit. Days off and paused goals don't break it.")
-                    .font(.haraka.caption)
-                    .foregroundStyle(.textSecondary)
-                    .accessibilityIdentifier("habits.streakRule")
             }
         }
     }
@@ -154,11 +150,6 @@ struct HabitsView: View {
                     Text(hasNoGoals ? "No goals yet" : "Nothing due on this day")
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
-                    Text(hasNoGoals
-                        ? "Add a goal such as 8 glasses of water a day, and tick it off here."
-                        : "Enjoy your day off. It doesn't break your streak.")
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
                     if hasNoGoals {
                         PillButton("New Goal", style: .emphasized) { isAddingGoal = true }
                             .accessibilityIdentifier("habits.empty.add")
@@ -488,8 +479,6 @@ private struct BuddyPicker: View {
                         LabeledContent("Your buddy", value: buddy.name)
                         Button("Remove \(buddy.name)", role: .destructive) { choose(nil) }
                             .accessibilityIdentifier("buddy.remove")
-                    } footer: {
-                        Text("\(buddy.name) will stop seeing your shared goals.")
                     }
                 }
                 Section {
@@ -502,7 +491,7 @@ private struct BuddyPicker: View {
                         .accessibilityIdentifier("buddy.person.\(person.name)")
                     }
                 } footer: {
-                    Text("Search for a member by the start of their name. Your buddy only sees how many of the goals you share are done today.")
+                    Text("Your buddy only sees how many shared goals you finish.")
                 }
             }
             .scrollContentBackground(.hidden)
