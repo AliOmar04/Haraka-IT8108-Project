@@ -80,6 +80,11 @@ final class FirebaseAccountSettingsService: AccountSettingsService {
         guard let account else { return try await sample.deleteAccount() }
         let document = users.document(account.uid)
         let saved = try await userData(of: account)
+        // A coach's or advisor's ID and certificates go too (Feature 15). Members have none.
+        if let role = saved["role"] as? String, role == "coach" || role == "advisor" {
+            let documents = Firestore.firestore().collection("verificationDocuments").document(account.uid)
+            try await withDeadline(Self.timeout) { try await documents.delete() }
+        }
         try await withDeadline(Self.timeout) { try await document.delete() }
         do {
             try await account.delete()

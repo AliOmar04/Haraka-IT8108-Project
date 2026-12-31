@@ -30,8 +30,12 @@ protocol CoachService {
     /// Stores feedback on a client workout (delivered to the client's notifications later).
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws
 
-    /// The member sends one of their finished workouts to their coach to review.
-    func share(_ workoutID: ClientWorkout.ID) async throws
+    /// Throws `noCoach` when the member has no coach, so a video isn't uploaded for nobody.
+    func checkHasCoach() async throws
+
+    /// The member sends one of their finished workouts to their coach to review, with a
+    /// form-check video if they filmed one.
+    func share(_ workoutID: ClientWorkout.ID, video: FormVideo?) async throws
 
     /// Sends a reminder to a client who missed workouts.
     func nudge(_ clientID: Client.ID) async throws
@@ -56,6 +60,7 @@ extension CoachService {
     /// Sample data: the member demo role is the coach's client Fatima.
     var memberClientID: Client.ID { CoachStore.demoMemberClientID }
 
+    func checkHasCoach() async throws {}
     func planReviews() async throws -> [PlanReview] { [] }
     func approve(_ review: PlanReview) async throws {}
     func sendPlan(_ plan: WeeklyPlan, to coachID: Expert.ID) async throws {}

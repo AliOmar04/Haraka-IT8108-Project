@@ -3,17 +3,6 @@ import Foundation
 // Models for the Admin workspace (Feature 15): moderation reports, expert applications and the
 // platform numbers on the overview.
 
-/// How risky the AI thinks reported content is.
-enum AIRiskLevel: Int, Comparable, Hashable, Sendable, Codable {
-    case low
-    case medium
-    case high
-
-    static func < (lhs: AIRiskLevel, rhs: AIRiskLevel) -> Bool {
-        lhs.rawValue < rhs.rawValue
-    }
-}
-
 /// What kind of content was reported.
 enum ReportedContentKind: String, Hashable, Sendable, Codable {
     case post
@@ -92,7 +81,6 @@ struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     var photoURLs: [URL]?
     var reason: String
     var reporterCount: Int
-    var aiRisk: AIRiskLevel
     /// Warnings the author has already received.
     var authorWarnings: Int
     var authorJoinedAt: Date
@@ -193,6 +181,8 @@ struct SubmittedDocument: Identifiable, Hashable, Sendable, Codable {
     /// File type, size and any extra detail, e.g. "PDF · 1.2 MB".
     var detail: String
     var kind: Kind
+    /// Where the file is online (Cloudinary), for documents a real expert uploaded.
+    var url: URL?
 }
 
 /// A coach or nutrition advisor waiting to be verified (Screen 15.3).
@@ -233,9 +223,9 @@ enum VerificationError: Error, Equatable {
 }
 
 enum VerificationRules {
-    /// Approving needs every check on the checklist.
-    static func canApprove(checks: Set<VerificationCheck>) -> Bool {
-        checks.count == VerificationCheck.allCases.count
+    /// Approving needs the applicant's documents and every check on the checklist.
+    static func canApprove(checks: Set<VerificationCheck>, documents: [SubmittedDocument]) -> Bool {
+        !documents.isEmpty && checks.count == VerificationCheck.allCases.count
     }
 
     /// Rejecting needs a note with some text.

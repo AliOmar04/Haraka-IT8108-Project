@@ -1,326 +1,31 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ needs help" : {
-
-    },
-    "Add Food" : {
-
-    },
-    "Add to Day" : {
-
-    },
-    "Advisor Updates" : {
-
-    },
-    "Assign Plan" : {
-
-    },
-    "Assignment" : {
-
-    },
-    "Avg pace" : {
-
-    },
-    "Avg speed" : {
-
-    },
-    "Calories this week" : {
-
-    },
-    "Client" : {
-
-    },
-    "Client goal" : {
-
-    },
-    "Create Meal Plan" : {
-
-    },
-    "Daily calories" : {
-
-    },
-    "Day" : {
-
-    },
-    "End Session" : {
-
-    },
-    "End this session?" : {
-
-    },
-    "Filter clients" : {
-
-    },
-    "Find a client" : {
-
-    },
-    "Food" : {
-
-    },
-    "Group chat" : {
-
-    },
-    "Group Chat" : {
-
-    },
-    "Join Live Session" : {
-
-    },
-    "Latest feedback" : {
-
-    },
-    "Live map of the group" : {
-
-    },
-    "LIVE · ^[%lld member](inflect: true)" : {
-
-    },
-    "Meal Plan Builder" : {
-
-    },
-    "Meals" : {
-
-    },
-    "Message the group" : {
-
-    },
-    "Needs Review" : {
-
-    },
-    "Needs review" : {
-
-    },
-    "New" : {
-
-    },
-    "New Meal Plan" : {
-
-    },
-    "New client" : {
-
-    },
-    "No feedback yet" : {
-
-    },
-    "No matching clients" : {
-
-    },
-    "No meals logged this week" : {
-
-    },
-    "No messages yet" : {
-
-    },
-    "No saved plans" : {
-
-    },
-    "Nutrition Advisor" : {
-
-    },
-    "PAUSED" : {
-
-    },
-    "Plan" : {
-
-    },
-    "Plan name" : {
-
-    },
-    "Recent meal logs" : {
-
-    },
-    "Saved Plans" : {
-
-    },
-    "Select Client" : {
-
-    },
-    "Send" : {
-
-    },
-    "Send an SOS?" : {
-
-    },
-    "Send SOS" : {
-
-    },
-    "SOS" : {
-
-    },
-    "SOS sent" : {
-
-    },
-    "The group can see where you are." : {
-
-    },
-    "The live session opens 30 minutes before the start." : {
-
-    },
-    "Time" : {
-
-    },
-    "Write feedback" : {
-
-    },
-    "Add" : {
-
-    },
-    "Add Your Own Food" : {
-
-    },
-    "Add from" : {
-
-    },
-    "Add to Current Meal" : {
-
-    },
-    "Breakfast" : {
-
-    },
-    "Built-in nutrition values are estimates. Check the serving before logging." : {
-
-    },
-    "Calories (kcal)" : {
-
-    },
-    "Camera access is off. Allow access in Settings or choose a photo." : {
-
-    },
-    "Carbs (g)" : {
-
-    },
-    "Choose Photo" : {
-
-    },
-    "Couldn’t scan that image. Try another photo." : {
-
-    },
-    "Custom Food" : {
-
-    },
-    "Diary date" : {
-
-    },
-    "Dinner" : {
-
-    },
-    "Enter 0 for nutrients the food doesn’t contain. Log the meal to save this food for future searches." : {
-
-    },
-    "Estimated Nutrition per Serving" : {
-
-    },
-    "Fat (g)" : {
-
-    },
-    "Favourites" : {
-
-    },
-    "Food or dish name" : {
-
-    },
-    "Foods to Log" : {
-
-    },
-    "Iftar" : {
-
-    },
-    "Log Meal" : {
-
-    },
-    "Lunch" : {
-
-    },
-    "Meal" : {
-
-    },
-    "Meal Photo" : {
-
-    },
-    "Meal logged" : {
-
-    },
-    "Meal name" : {
-
-    },
-    "Meal slot" : {
-
-    },
-    "Meal total" : {
-
-    },
-    "My Meals" : {
-
-    },
-    "No confident catalog match. Try a clearer photo or use Food Search." : {
-
-    },
-    "No foods logged" : {
-
-    },
-    "No matching foods" : {
-
-    },
-    "Photo recognition suggests one catalog food. Check the suggestion and set the portion before logging." : {
-
-    },
-    "Protein (g)" : {
-
-    },
-    "Ramadan Mode" : {
-
-    },
-    "Recent" : {
-
-    },
-    "Save Meal for Later" : {
-
-    },
-    "Save a meal from your diary to reuse it here." : {
-
-    },
-    "Save as Meal" : {
-
-    },
-    "Scan Meal" : {
-
-    },
-    "Scanning…" : {
-
-    },
-    "Search" : {
-
-    },
-    "Search Food" : {
-
-    },
-    "Search foods" : {
-
-    },
-    "Serving size (e.g. 1 bowl)" : {
-
-    },
-    "Snacks" : {
-
-    },
-    "Suhoor" : {
-
-    },
-    "Take Photo" : {
-
-    },
-    "scan" : {
-
-    },
-    "search" : {
-
-    },
     " · rest %lld s" : {
       "comment" : "Rest between sets, appended to the sets × reps"
     },
-    "%@" : {
+    "%@ sent a form video of %@ for you to review." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ sent a form video of %2$@ for you to review."
+          }
+        }
+      }
+    },
+    "“%@”" : {
 
+    },
+    "#%lld of %lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "#%1$lld of %2$lld · %3$@"
+          }
+        }
+      }
     },
     "%@ · %@" : {
       "localizations" : {
@@ -332,12 +37,22 @@
         }
       }
     },
-    "%@ · %@ · %lld min" : {
+    "%@ · %@ · %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ · %2$@ · %3$lld min"
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@ kcal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · %3$@ kcal"
           }
         }
       }
@@ -352,12 +67,85 @@
         }
       }
     },
+    "%@ · %@ km" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ km"
+          }
+        }
+      }
+    },
+    "%@ · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld"
+          }
+        }
+      }
+    },
+    "%@ · %lld days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld days"
+          }
+        }
+      }
+    },
+    "%@ · %lld going" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld going"
+          }
+        }
+      }
+    },
+    "%@ · %lld members" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld members"
+          }
+        }
+      }
+    },
+    "%@ · %lld min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld min"
+          }
+        }
+      }
+    },
     "%@ · ^[%lld weeks](inflect: true) · ^[%lld days](inflect: true) a week" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · ^[%2$lld weeks](inflect: true) · ^[%3$lld days](inflect: true) a week"
+          }
+        }
+      }
+    },
+    "%@ · AI estimate" : {
+
+    },
+    "%@ · Day %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · Day %2$lld"
           }
         }
       }
@@ -372,13 +160,425 @@
         }
       }
     },
+    "%@ · In person · %lld min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · In person · %2$lld min"
+          }
+        }
+      }
+    },
+    "%@ (Copy)" : {
+
+    },
+    "%@ (seconds)" : {
+
+    },
+    "%@ / %@ g" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@ g"
+          }
+        }
+      }
+    },
+    "%@ / %@ XP to Level %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ / %2$@ XP to Level %3$lld"
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ × %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@"
+          }
+        }
+      }
+    },
+    "%@ × %@ · %@ kcal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$@ · %3$@ kcal"
+          }
+        }
+      }
+    },
+    "%@ × %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ × %2$lld"
+          }
+        }
+      }
+    },
+    "%@ added %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ added %2$@"
+          }
+        }
+      }
+    },
+    "%@ and %@ are typing…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$@ are typing…"
+          }
+        }
+      }
+    },
+    "%@ approved your Haraka AI week plan." : {
+
+    },
+    "%@ asked for a session on %@. Open Schedule to accept or decline." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ asked for a session on %2$@. Open Schedule to accept or decline."
+          }
+        }
+      }
+    },
     "%@ away" : {
+
+    },
+    "%@ behind %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ behind %2$@"
+          }
+        }
+      }
+    },
+    "%@ can no longer see your meals, and their plans and feedback are hidden here." : {
+
+    },
+    "%@ can use Haraka again straight away." : {
+
+    },
+    "%@ can't take your session on %@. Please pick another time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ can't take your session on %2$@. Please pick another time."
+          }
+        }
+      }
+    },
+    "%@ cancelled the session on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ cancelled the session on %2$@."
+          }
+        }
+      }
+    },
+    "%@ cancelled your session on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ cancelled your session on %2$@."
+          }
+        }
+      }
+    },
+    "%@ confirmed your session on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ confirmed your session on %2$@."
+          }
+        }
+      }
+    },
+    "%@ couldn't take your session on %@. Choose another time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ couldn't take your session on %2$@. Choose another time."
+          }
+        }
+      }
+    },
+    "%@ days" : {
 
     },
     "%@ from central Manama" : {
 
     },
-    "%@ will get a reminder to get back on track." : {
+    "%@ g" : {
+
+    },
+    "%@ g protein · %@ g carbs · %@ g fat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ g protein · %2$@ g carbs · %3$@ g fat"
+          }
+        }
+      }
+    },
+    "%@ has no times open on this day. Try another day." : {
+
+    },
+    "%@ invited" : {
+
+    },
+    "%@ invited you" : {
+
+    },
+    "%@ is closed on %@, so you can't be booked." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is closed on %2$@, so you can't be booked."
+          }
+        }
+      }
+    },
+    "%@ is open %@ – %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is open %2$@ – %3$@."
+          }
+        }
+      }
+    },
+    "%@ is typing…" : {
+
+    },
+    "%@ joined" : {
+
+    },
+    "%@ kcal" : {
+
+    },
+    "%@ kcal · %@ g protein · %@ g carbs · %@ g fat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal · %2$@ g protein · %3$@ g carbs · %4$@ g fat"
+          }
+        }
+      }
+    },
+    "%@ kcal · %lld g protein · %@ L water" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal · %2$lld g protein · %3$@ L water"
+          }
+        }
+      }
+    },
+    "%@ kcal · protein %lld g of %lld g" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal · protein %2$lld g of %3$lld g"
+          }
+        }
+      }
+    },
+    "%@ kcal over target" : {
+
+    },
+    "%@ kcal remaining" : {
+
+    },
+    "%@ keeps their workout history, but no longer follows this program." : {
+
+    },
+    "%@ kg" : {
+
+    },
+    "%@ kg × %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kg × %2$lld"
+          }
+        }
+      }
+    },
+    "%@ km" : {
+
+    },
+    "%@ km/h" : {
+
+    },
+    "%@ logged" : {
+
+    },
+    "%@ logged · %lld kcal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ logged · %2$lld kcal"
+          }
+        }
+      }
+    },
+    "%@ members" : {
+
+    },
+    "%@ min" : {
+
+    },
+    "%@ needs help" : {
+
+    },
+    "%@ needs help. Location unknown." : {
+
+    },
+    "%@ now · %@ at the start" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ now · %2$@ at the start"
+          }
+        }
+      }
+    },
+    "%@ pinned a message" : {
+
+    },
+    "%@ removed %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ removed %2$@"
+          }
+        }
+      }
+    },
+    "%@ sent %@ for you to review." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ sent %2$@ for you to review."
+          }
+        }
+      }
+    },
+    "%@ sent a cheer" : {
+
+    },
+    "%@ sent you their Haraka AI week plan. Open Clients to review it." : {
+
+    },
+    "%@ signed up as %@ and is waiting for verification." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ signed up as %2$@ and is waiting for verification."
+          }
+        }
+      }
+    },
+    "%@ sleep" : {
+
+    },
+    "%@ sleep · bedtime %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ sleep · bedtime %2$@"
+          }
+        }
+      }
+    },
+    "%@ so far" : {
+
+    },
+    "%@ steps" : {
+
+    },
+    "%@ steps · %lld active min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ steps · %2$lld active min"
+          }
+        }
+      }
+    },
+    "%@ steps logged · %@ today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ steps logged · %2$@ today"
+          }
+        }
+      }
+    },
+    "%@ turned off sharing in Privacy, so their meals are hidden. You can still send feedback and plans." : {
+
+    },
+    "%@ will be locked out of Haraka and told the reason." : {
+
+    },
+    "%@ will see your goals, targets and logged meals." : {
+
+    },
+    "%@ will see your progress" : {
+
+    },
+    "%@ workouts" : {
 
     },
     "%@, %@" : {
@@ -391,9 +591,32 @@
         }
       }
     },
+    "%@, %@. The time becomes free for other members." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@. The time becomes free for other members."
+          }
+        }
+      }
+    },
     "%@, paused" : {
       "comment" : "If the workout is paused, the spoken value will include the word \"paused\" in parentheses.",
       "isCommentAutoGenerated" : true
+    },
+    "%@, rated %@ out of 5" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, rated %2$@ out of 5"
+          }
+        }
+      }
+    },
+    "%@'s AI plan" : {
+
     },
     "%lld" : {
       "comment" : "A label showing the value of a rating from 1 to 5.",
@@ -421,6 +644,24 @@
         }
       }
     },
+    "%lld d" : {
+
+    },
+    "%lld days" : {
+
+    },
+    "%lld days left" : {
+
+    },
+    "%lld earlier comments" : {
+
+    },
+    "%lld expert applications" : {
+
+    },
+    "%lld glasses" : {
+
+    },
     "%lld going · ^[%lld spot](inflect: true) left" : {
       "localizations" : {
         "en" : {
@@ -434,8 +675,46 @@
     "%lld going · full" : {
 
     },
+    "%lld groups flagged" : {
+
+    },
+    "%lld h" : {
+
+    },
     "%lld joined" : {
 
+    },
+    "%lld kcal" : {
+
+    },
+    "%lld meals" : {
+
+    },
+    "%lld members · %lld online" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld members · %2$lld online"
+          }
+        }
+      }
+    },
+    "%lld members will lose access to the group." : {
+
+    },
+    "%lld min" : {
+
+    },
+    "%lld min · %@ · %@ · %@ steps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld min · %2$@ · %3$@ · %4$@ steps"
+          }
+        }
+      }
     },
     "%lld min · %@ sets" : {
       "localizations" : {
@@ -467,6 +746,177 @@
         }
       }
     },
+    "%lld min · from %@'s program" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld min · from %2$@'s program"
+          }
+        }
+      }
+    },
+    "%lld min breathing · mood not logged yet" : {
+
+    },
+    "%lld min stretching · %@ steps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld min stretching · %2$@ steps"
+          }
+        }
+      }
+    },
+    "%lld mindful minutes logged" : {
+
+    },
+    "%lld minutes" : {
+
+    },
+    "%lld of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$@"
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld days"
+          }
+        }
+      }
+    },
+    "%lld of %lld days done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld days done"
+          }
+        }
+      }
+    },
+    "%lld of %lld habits done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld habits done"
+          }
+        }
+      }
+    },
+    "%lld of %lld habits today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld habits today"
+          }
+        }
+      }
+    },
+    "%lld of %lld sessions with this expert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld sessions with this expert"
+          }
+        }
+      }
+    },
+    "%lld of 5" : {
+
+    },
+    "%lld out of 5" : {
+
+    },
+    "%lld out of 5 stars" : {
+
+    },
+    "%lld people are typing…" : {
+
+    },
+    "%lld reported posts & messages" : {
+
+    },
+    "%lld reports" : {
+
+    },
+    "%lld reps" : {
+
+    },
+    "%lld times" : {
+
+    },
+    "%lld unread" : {
+
+    },
+    "%lld upcoming sessions" : {
+
+    },
+    "%lld votes" : {
+
+    },
+    "%lld votes in total" : {
+
+    },
+    "%lld years" : {
+
+    },
+    "%lld years · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld years · %2$@"
+          }
+        }
+      }
+    },
+    "%lld-day streak" : {
+
+    },
+    "%lld-day streak · %lld left: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld-day streak · %2$lld left: %3$@"
+          }
+        }
+      }
+    },
+    "%lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "^[%lld clients](inflect: true) enrolled" : {
 
     },
@@ -492,13 +942,98 @@
         }
       }
     },
+    "^[%lld weeks](inflect: true)" : {
+
+    },
+    "^[%lld workouts](inflect: true) · %lld/%lld sets · %lld reviewed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld workouts](inflect: true) · %2$lld/%3$lld sets · %4$lld reviewed"
+          }
+        }
+      }
+    },
+    "+ Add" : {
+
+    },
+    "+%lld more" : {
+
+    },
+    "+%lld XP" : {
+
+    },
+    "+1" : {
+
+    },
+    "+1 glass" : {
+
+    },
+    "+1,000" : {
+
+    },
+    "+5 min" : {
+
+    },
     "+15s" : {
       "comment" : "Text for a button that extends the rest timer by 15 seconds.",
       "isCommentAutoGenerated" : true
     },
+    "0" : {
+
+    },
+    "1 day" : {
+
+    },
     "1 Easy" : {
       "comment" : "The text for the \"1 Easy\" label.",
       "isCommentAutoGenerated" : true
+    },
+    "1 expert application" : {
+
+    },
+    "1 glass" : {
+
+    },
+    "1 group flagged" : {
+
+    },
+    "1 meal" : {
+
+    },
+    "1 member" : {
+
+    },
+    "1 member · %lld online" : {
+
+    },
+    "1 portion" : {
+
+    },
+    "1 report" : {
+
+    },
+    "1 reported post or message" : {
+
+    },
+    "1 step" : {
+
+    },
+    "1 time" : {
+
+    },
+    "1 vote" : {
+
+    },
+    "1 vote in total" : {
+
+    },
+    "1 workout" : {
+
+    },
+    "3 days" : {
+
     },
     "4-Week Beginner Strength" : {
 
@@ -507,18 +1042,230 @@
       "comment" : "The text for the maximum effort rating.",
       "isCommentAutoGenerated" : true
     },
+    "7 days" : {
+
+    },
+    "7-Day Streak" : {
+
+    },
+    "8 glasses daily" : {
+
+    },
+    "10K steps weekend" : {
+
+    },
+    "10K steps weekend with %@" : {
+
+    },
+    "10K steps weekend with %lld friends" : {
+
+    },
+    "13 to 100" : {
+
+    },
+    "13–100" : {
+
+    },
+    "22" : {
+
+    },
+    "30 days" : {
+
+    },
+    "30 to 300" : {
+
+    },
+    "30–300" : {
+
+    },
+    "82" : {
+
+    },
+    "100 to 250" : {
+
+    },
+    "100 Workouts" : {
+
+    },
+    "100–250" : {
+
+    },
+    "175" : {
+
+    },
+    "A %lld-minute workout could raise your Move score by about %lld points." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A %1$lld-minute workout could raise your Move score by about %2$lld points."
+          }
+        }
+      }
+    },
+    "A ban has no end date. It lasts until an admin lifts it from the Users tab." : {
+
+    },
+    "A member" : {
+
+    },
+    "A member reported a chat message: %@" : {
+
+    },
+    "A member reported a group: %@" : {
+
+    },
+    "A member reported a post: %@" : {
+
+    },
+    "A message can have up to %lld characters." : {
+
+    },
+    "A notification on the days it repeats" : {
+
+    },
+    "A poll needs a question and two to four different answers." : {
+
+    },
+    "A price of 0 shows as Free. Sessions are in person." : {
+
+    },
+    "A short introduction" : {
+
+    },
+    "A short walk of about %lld steps could raise your Move score by about %lld points." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A short walk of about %1$lld steps could raise your Move score by about %2$lld points."
+          }
+        }
+      }
+    },
+    "About" : {
+
+    },
+    "About you" : {
+
+    },
+    "Accept" : {
+
+    },
+    "Accept %@" : {
+
+    },
+    "Accept Plan" : {
+
+    },
+    "Accepted" : {
+
+    },
+    "Accepted · on Home and Train" : {
+
+    },
+    "Accepted sessions appear here." : {
+
+    },
+    "Accessibility" : {
+
+    },
+    "Accessibility needs" : {
+
+    },
+    "Account" : {
+
+    },
+    "Account created" : {
+
+    },
+    "Account deleted" : {
+
+    },
+    "Account settings" : {
+
+    },
+    "Accountability buddy" : {
+
+    },
+    "Accountability Buddy" : {
+
+    },
+    "Accountability buddy: %@" : {
+
+    },
+    "Achievements" : {
+
+    },
+    "Achievements & badges" : {
+
+    },
+    "Action" : {
+
+    },
+    "Action required" : {
+
+    },
+    "Active" : {
+
+    },
     "Active clients" : {
+
+    },
+    "Active minutes" : {
+
+    },
+    "Active Recovery" : {
+
+    },
+    "Activity" : {
 
     },
     "Activity Full" : {
 
     },
+    "Activity level" : {
+
+    },
     "Activity not found" : {
+
+    },
+    "Adaptive or low-impact workouts" : {
+
+    },
+    "Adaptive workouts" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add %@" : {
 
     },
     "Add 15 seconds of rest" : {
       "comment" : "A button that adds 15 seconds to the rest timer.",
       "isCommentAutoGenerated" : true
+    },
+    "Add a comment" : {
+
+    },
+    "Add a comment (optional)" : {
+
+    },
+    "Add a form video" : {
+
+    },
+    "Add a friend by name" : {
+
+    },
+    "Add a name and invite at least one friend or group" : {
+
+    },
+    "Add a note (optional)" : {
+
+    },
+    "Add Answer" : {
+
     },
     "Add Day" : {
 
@@ -529,11 +1276,66 @@
     "Add Exercise" : {
 
     },
+    "Add Food" : {
+
+    },
+    "Add food to %@" : {
+
+    },
+    "Add from" : {
+
+    },
+    "Add last workout" : {
+
+    },
+    "Add photo" : {
+
+    },
     "Add Set" : {
       "comment" : "Text for the button to add a set to an exercise.",
       "isCommentAutoGenerated" : true
     },
+    "Add someone by name" : {
+
+    },
+    "Add to chat" : {
+
+    },
+    "Add to Current Meal" : {
+
+    },
+    "Add to Day" : {
+
+    },
+    "Add to Favourites" : {
+
+    },
     "Add week" : {
+
+    },
+    "Add your age, height and weight in Edit Profile to get a suggestion. Suggestions are for adults." : {
+
+    },
+    "Add Your Own Food" : {
+
+    },
+    "Added" : {
+
+    },
+    "Adding %lld g of protein to your next meal could raise your Eat score by about %lld points." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adding %1$lld g of protein to your next meal could raise your Eat score by about %2$lld points."
+          }
+        }
+      }
+    },
+    "Adding photo" : {
+
+    },
+    "Adjust meals & workouts while fasting" : {
 
     },
     "Adjust Next Week" : {
@@ -542,74 +1344,684 @@
     "Admin" : {
 
     },
+    "Admin · Haraka" : {
+
+    },
     "Advanced" : {
 
     },
     "Advisor" : {
 
     },
+    "Advisor Updates" : {
+
+    },
+    "After 7 PM" : {
+
+    },
+    "Age" : {
+
+    },
+    "Age, height and weight are optional. Whole numbers for age and height, for example 22 and 175." : {
+
+    },
+    "AI Coach Settings" : {
+
+    },
     "AI plan sent for your review" : {
+
+    },
+    "AI plan: %@" : {
 
     },
     "All" : {
 
     },
+    "All %lld" : {
+
+    },
+    "All caught up" : {
+
+    },
+    "All done" : {
+
+    },
+    "Allow friend requests" : {
+
+    },
+    "An admin approved your expert account." : {
+
+    },
+    "An admin asked you to make sure %@ follows the community rules." : {
+
+    },
+    "An admin banned this account. You can't use Haraka until an admin lifts the ban." : {
+
+    },
+    "An admin didn't approve your expert account." : {
+
+    },
+    "An admin has to add you again to come back." : {
+
+    },
+    "An admin is checking your account. Members can find and book you once it is approved. You can fill in your profile now." : {
+
+    },
+    "An admin removed %@ because it breaks the community rules." : {
+
+    },
+    "Answer %lld" : {
+
+    },
+    "Answers" : {
+
+    },
+    "Anyone can see its posts." : {
+
+    },
+    "Application" : {
+
+    },
+    "Application not approved" : {
+
+    },
+    "Application not found" : {
+
+    },
+    "Applications waiting" : {
+
+    },
+    "Applied as %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Applied as %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Approve" : {
+
+    },
+    "Approve Plan" : {
+
+    },
+    "Approved" : {
+
+    },
+    "Approved by %@" : {
+
+    },
+    "Arabic" : {
+
+    },
+    "Ask AI" : {
+
+    },
+    "Ask Haraka AI" : {
+
+    },
+    "Ask your coach" : {
+
+    },
+    "Asks before cancelling this session" : {
+
+    },
     "Assign" : {
+
+    },
+    "Assign Plan" : {
+
+    },
+    "Assign this program to clients from the Program Builder." : {
 
     },
     "Assign to Clients" : {
 
     },
+    "Assigned" : {
+
+    },
+    "Assignment" : {
+
+    },
+    "At least 8 characters" : {
+
+    },
+    "Available" : {
+
+    },
+    "Average %lld" : {
+
+    },
+    "Average %lld over %lld days" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Average %1$lld over %2$lld days"
+          }
+        }
+      }
+    },
     "avg %lld bpm" : {
+
+    },
+    "Avg pace" : {
+
+    },
+    "Avg speed" : {
+
+    },
+    "Awaiting confirmation" : {
+
+    },
+    "Awful" : {
+
+    },
+    "Badge unlocked!" : {
+
+    },
+    "Badges" : {
+
+    },
+    "Ban" : {
+
+    },
+    "Ban %@?" : {
+
+    },
+    "Ban User" : {
+
+    },
+    "Banned" : {
+
+    },
+    "Beat your best weight in an exercise." : {
+
+    },
+    "Bedtime reminder" : {
 
     },
     "Beginner" : {
 
     },
-    "bpm (Watch)" : {
-      "comment" : "Label for the heart rate stat in the active workout view.",
-      "isCommentAutoGenerated" : true
+    "Best" : {
+
+    },
+    "Bike ride" : {
+
+    },
+    "Block a single time" : {
+
+    },
+    "Blocked" : {
+
+    },
+    "Book a session with a fitness coach first. Your workouts go to that coach." : {
+
+    },
+    "Book a session with a fitness coach in Train › Find an Expert, then send them your plan." : {
+
+    },
+    "Book Session" : {
+
+    },
+    "Booked" : {
+
+    },
+    "Booked through Haraka" : {
+
+    },
+    "Booking requests" : {
+
+    },
+    "Booking updates and coach feedback appear here." : {
+
+    },
+    "Bookings, feedback and updates" : {
+
+    },
+    "Breakfast" : {
+
+    },
+    "Breaks the community rules" : {
+
+    },
+    "Build a week of meals, then assign it to a client." : {
+
+    },
+    "Build muscle" : {
+
+    },
+    "Built-in nutrition values are estimates. Check the serving before logging." : {
+
+    },
+    "Busiest day %@, %@ sign-ups" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Busiest day %1$@, %2$@ sign-ups"
+          }
+        }
+      }
+    },
+    "Calm" : {
+
+    },
+    "Calories" : {
+
+    },
+    "Calories (kcal)" : {
+
+    },
+    "Calories close to %@ kcal, protein (target %lld g) and water (target %lld glasses), a third each. Foods in your Nutrition Diary count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Calories close to %1$@ kcal, protein (target %2$lld g) and water (target %3$lld glasses), a third each. Foods in your Nutrition Diary count."
+          }
+        }
+      }
+    },
+    "Calories this week" : {
+
+    },
+    "Camera access is off. Allow access in Settings or choose a photo." : {
+
+    },
+    "Can't load your chats" : {
+
+    },
+    "Can't open this chat" : {
+
+    },
+    "Can't reach the group. Your time still counts, and we keep trying." : {
+
+    },
+    "Can't search" : {
+
+    },
+    "Can't search. Try Again" : {
+
     },
     "Cancel" : {
+
+    },
+    "Cancel Challenge" : {
+
+    },
+    "Cancel request to %@" : {
+
+    },
+    "Cancel Session" : {
+
+    },
+    "Cancel this challenge?" : {
+
+    },
+    "Cancel this session?" : {
+
+    },
+    "Cancelled" : {
+
+    },
+    "Carbs" : {
+
+    },
+    "Carbs (g)" : {
+
+    },
+    "Cardio" : {
+
+    },
+    "Certificate is valid & readable" : {
+
+    },
+    "Certified" : {
+
+    },
+    "Challenge chat" : {
+
+    },
+    "Challenge name" : {
+
+    },
+    "Challenge not found" : {
+
+    },
+    "Challenge type" : {
+
+    },
+    "Challenge Win" : {
+
+    },
+    "Challenges" : {
+
+    },
+    "Challenges finished" : {
+
+    },
+    "Change password" : {
+
+    },
+    "Change Password" : {
+
+    },
+    "Change video" : {
+
+    },
+    "Changes the servings or the meal" : {
+
+    },
+    "Chat" : {
+
+    },
+    "Check in with your mood and take %lld minutes of mindful breathing to raise your Mind score." : {
+
+    },
+    "Check in with your mood to raise your Mind score." : {
+
+    },
+    "Check your connection and try again." : {
+
+    },
+    "Check your email" : {
+
+    },
+    "Check your internet connection and try again." : {
+
+    },
+    "Check your internet connection and try again. If you close this screen, the workout may not be saved." : {
+
+    },
+    "Check your internet connection." : {
+
+    },
+    "Checklist" : {
+
+    },
+    "Cheer sent" : {
+
+    },
+    "Cheer sent to everyone" : {
+
+    },
+    "Choose a buddy in Habits first" : {
+
+    },
+    "Choose a longer password (at least 8 characters)." : {
+
+    },
+    "Choose a password you haven't used here." : {
+
+    },
+    "Choose a time to see the summary." : {
+
+    },
+    "Choose an Advisor" : {
+
+    },
+    "Choose at least one day." : {
+
+    },
+    "Choose Photo" : {
+
+    },
+    "Choose someone to keep you going" : {
+
+    },
+    "Chooses or changes your buddy" : {
+
+    },
+    "Clean Week" : {
+
+    },
+    "Clear name" : {
+
+    },
+    "Client" : {
+
+    },
+    "Client goal" : {
 
     },
     "Clients" : {
 
     },
+    "Close" : {
+
+    },
+    "Close Anyway" : {
+
+    },
+    "Closed" : {
+
+    },
+    "Closes" : {
+
+    },
+    "cm" : {
+
+    },
     "Coach" : {
+
+    },
+    "Coach feedback" : {
+
+    },
+    "Coach Feedback" : {
+
+    },
+    "Coaches" : {
+
+    },
+    "Coaches and advisors upload certificates after sign-up and are verified by our team before they can accept clients." : {
+
+    },
+    "Coaches can only be booked while the gym is open." : {
+
+    },
+    "Coaching style" : {
+
+    },
+    "Coaching tone" : {
+
+    },
+    "Collapsed" : {
+
+    },
+    "Comments" : {
 
     },
     "Community" : {
 
     },
+    "Community host" : {
+
+    },
+    "Complete a habit 7 days in a row." : {
+
+    },
+    "Complete a habit on 10 days of Ramadan." : {
+
+    },
+    "Complete a workout to send it to your coach." : {
+
+    },
+    "Completed" : {
+
+    },
     "Completed %@" : {
 
     },
+    "Completed %lld of %lld shared habits today" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Completed %1$lld of %2$lld shared habits today"
+          }
+        }
+      }
+    },
     "Completed sets are kept when you end and review." : {
+
+    },
+    "Confirm Booking" : {
+
+    },
+    "Confirm new password" : {
+
+    },
+    "Confirm New Time" : {
+
+    },
+    "Confirmed" : {
+
+    },
+    "Confirmed · starts in %@" : {
+
+    },
+    "Consistent Mover" : {
+
+    },
+    "Continue" : {
 
     },
     "Continue program" : {
       "comment" : "A label displayed above the coach's program.",
       "isCommentAutoGenerated" : true
     },
+    "Copy" : {
+
+    },
+    "Couldn't add a photo" : {
+
+    },
+    "Couldn't approve the plan" : {
+
+    },
     "Couldn't assign the program" : {
+
+    },
+    "Couldn't book this session" : {
+
+    },
+    "Couldn't cancel this session" : {
+
+    },
+    "Couldn't change your password" : {
+
+    },
+    "Couldn't check for new updates." : {
+
+    },
+    "Couldn't create the challenge" : {
+
+    },
+    "Couldn't create the group" : {
+
+    },
+    "Couldn't delete the workout" : {
+
+    },
+    "Couldn't delete your account" : {
 
     },
     "Couldn't join" : {
 
     },
-    "Check your internet connection and try again." : {
+    "Couldn't lift this decision" : {
 
     },
     "Couldn't load activities" : {
 
     },
+    "Couldn't load experts" : {
+
+    },
+    "Couldn't load the advisors" : {
+
+    },
+    "Couldn't load the applications" : {
+
+    },
+    "Couldn't load the feed" : {
+
+    },
+    "Couldn't load the meals" : {
+
+    },
+    "Couldn't load the overview" : {
+
+    },
+    "Couldn't load the reports" : {
+
+    },
+    "Couldn't load the video." : {
+
+    },
+    "Couldn't load your advisor" : {
+
+    },
+    "Couldn't load your badges" : {
+
+    },
+    "Couldn't load your challenges" : {
+
+    },
     "Couldn't load your clients" : {
+
+    },
+    "Couldn't load your day" : {
+
+    },
+    "Couldn't load your diary" : {
+
+    },
+    "Couldn't load your friends." : {
+
+    },
+    "Couldn't load your groups" : {
+
+    },
+    "Couldn't load your habits" : {
+
+    },
+    "Couldn't load your history" : {
+
+    },
+    "Couldn't load your meal plans" : {
 
     },
     "Couldn't load your workouts" : {
       "comment" : "Title of a content unavailable view when the user can't load their workouts.",
       "isCommentAutoGenerated" : true
+    },
+    "Couldn't open your diary" : {
+
+    },
+    "Couldn't publish your post" : {
+
+    },
+    "Couldn't remove the client" : {
+
+    },
+    "Couldn't save" : {
+
+    },
+    "Couldn't save that" : {
+
+    },
+    "Couldn't save the change" : {
+
+    },
+    "Couldn't save the hours" : {
+
     },
     "Couldn't save the program" : {
 
@@ -618,19 +2030,154 @@
       "comment" : "The title of an alert that appears when a workout can't be saved.",
       "isCommentAutoGenerated" : true
     },
+    "Couldn't save this decision" : {
+
+    },
+    "Couldn't save today's progress" : {
+
+    },
+    "Couldn't save your choices" : {
+
+    },
+    "Couldn't save your decision" : {
+
+    },
+    "Couldn't save your post" : {
+
+    },
+    "Couldn't save your profile" : {
+
+    },
+    "Couldn't save your review" : {
+
+    },
+    "Couldn't save. Check your internet connection and try again." : {
+
+    },
+    "Couldn’t scan that image. Try another photo." : {
+
+    },
+    "Couldn't send the feedback" : {
+
+    },
     "Couldn't send the nudge" : {
+
+    },
+    "Couldn't send the plan" : {
+
+    },
+    "Couldn't send the poll" : {
+
+    },
+    "Couldn't send the workout" : {
+
+    },
+    "Couldn't send your cheer" : {
+
+    },
+    "Couldn't send your comment" : {
 
     },
     "Couldn't send your feedback" : {
 
     },
+    "Couldn't start the chat" : {
+
+    },
+    "Couldn't update notifications" : {
+
+    },
+    "Create" : {
+
+    },
     "Create a program to assign it to your clients." : {
+
+    },
+    "Create an account" : {
+
+    },
+    "Create Challenge" : {
+
+    },
+    "Create Group" : {
+
+    },
+    "Create Meal Plan" : {
+
+    },
+    "Create your account" : {
+
+    },
+    "Created" : {
+
+    },
+    "Creating Account…" : {
+
+    },
+    "Credentials" : {
+
+    },
+    "Current activity level" : {
+
+    },
+    "Current password" : {
+
+    },
+    "Custom" : {
+
+    },
+    "Custom Food" : {
 
     },
     "Cycle" : {
 
     },
+    "Daily calories" : {
+
+    },
+    "Daily check-in reminder" : {
+
+    },
+    "Daily goal" : {
+
+    },
+    "Daily goal: %@" : {
+
+    },
+    "Daily nutrition targets" : {
+
+    },
+    "Daily target" : {
+
+    },
+    "Daily target · %@ kcal" : {
+
+    },
+    "Daily Targets" : {
+
+    },
+    "Daily totals" : {
+
+    },
+    "Dangerous advice" : {
+
+    },
+    "Data Haraka AI can use" : {
+
+    },
+    "Data Haraka AI uses" : {
+
+    },
+    "Date" : {
+
+    },
     "Date & time" : {
+
+    },
+    "Dates" : {
+
+    },
+    "Day" : {
 
     },
     "Day %lld" : {
@@ -646,7 +2193,130 @@
         }
       }
     },
+    "Day streak" : {
+
+    },
+    "Days" : {
+
+    },
+    "Days done" : {
+
+    },
+    "Days done each week" : {
+
+    },
+    "Days you met the goal" : {
+
+    },
+    "Decline" : {
+
+    },
+    "Decline %@" : {
+
+    },
+    "Decline this invitation?" : {
+
+    },
+    "Declined" : {
+
+    },
+    "Delete" : {
+
+    },
+    "DELETE" : {
+
+    },
+    "Delete %@?" : {
+
+    },
+    "Delete account" : {
+
+    },
+    "Delete Account" : {
+
+    },
+    "Delete AI chat history" : {
+
+    },
+    "Delete chat history?" : {
+
+    },
+    "Delete Goal" : {
+
+    },
+    "Delete group" : {
+
+    },
+    "Delete Group" : {
+
+    },
+    "Delete My Account" : {
+
+    },
+    "Delete Plan" : {
+
+    },
+    "Delete Post" : {
+
+    },
+    "Delete the weight of %@" : {
+
+    },
+    "Delete this goal?" : {
+
+    },
+    "Delete this meal plan?" : {
+
+    },
+    "Delete this post?" : {
+
+    },
+    "Delete this workout?" : {
+
+    },
+    "Deleted group" : {
+
+    },
+    "Demo account: these numbers are sample data." : {
+
+    },
+    "Description" : {
+
+    },
+    "Diary date" : {
+
+    },
+    "Dinner" : {
+
+    },
+    "Direct" : {
+
+    },
+    "Discard" : {
+
+    },
+    "Discard Challenge" : {
+
+    },
     "Discard Changes" : {
+
+    },
+    "Discard Comment" : {
+
+    },
+    "Discard Group" : {
+
+    },
+    "Discard Post" : {
+
+    },
+    "Discard post?" : {
+
+    },
+    "Discard this challenge?" : {
+
+    },
+    "Discard this group?" : {
 
     },
     "Discard Workout" : {
@@ -656,24 +2326,103 @@
     "Discard your changes?" : {
 
     },
+    "Discard your comment?" : {
+
+    },
+    "Discover" : {
+
+    },
+    "Dismiss" : {
+
+    },
+    "Dismissed" : {
+
+    },
     "Distance" : {
+
+    },
+    "Document" : {
 
     },
     "Done" : {
       "comment" : "The label of a button that dismisses a sheet and ends the current",
       "isCommentAutoGenerated" : true
     },
+    "Done for Today" : {
+
+    },
     "Draft" : {
+
+    },
+    "Drink water" : {
+
+    },
+    "Drinking %lld more glasses of water could raise your Eat score by about %lld points." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Drinking %1$lld more glasses of water could raise your Eat score by about %2$lld points."
+          }
+        }
+      }
+    },
+    "Duplicate" : {
+
+    },
+    "Duplicate Plan" : {
 
     },
     "Duration" : {
       "comment" : "Label for the duration stat in the workout summary.",
       "isCommentAutoGenerated" : true
     },
+    "Early Bird" : {
+
+    },
+    "Earned" : {
+
+    },
+    "Earned on %@" : {
+
+    },
     "Easy" : {
 
     },
     "Eat" : {
+
+    },
+    "Eat healthier" : {
+
+    },
+    "Eat healthy meals" : {
+
+    },
+    "Eating" : {
+
+    },
+    "Edit" : {
+
+    },
+    "Edit %@" : {
+
+    },
+    "Edit Expert Profile" : {
+
+    },
+    "Edit Food" : {
+
+    },
+    "Edit Goal" : {
+
+    },
+    "Edit Post" : {
+
+    },
+    "Edit profile" : {
+
+    },
+    "Edit Profile" : {
 
     },
     "Edit Program" : {
@@ -682,9 +2431,24 @@
     "Edit Sets and Reps" : {
 
     },
+    "Edit Targets" : {
+
+    },
+    "Edit Workout" : {
+
+    },
+    "Edited" : {
+
+    },
+    "Effort" : {
+
+    },
     "Effort %lld of 5" : {
       "comment" : "A button that shows the effort level for a given value. The first argument is the value of the effort level. The second argument is the maximum effort level.",
       "isCommentAutoGenerated" : true
+    },
+    "Email" : {
+
     },
     "End" : {
       "comment" : "A button that ends a workout.",
@@ -694,9 +2458,70 @@
       "comment" : "The text of a button that ends a workout and shows a review screen.",
       "isCommentAutoGenerated" : true
     },
+    "End Session" : {
+
+    },
+    "End this session?" : {
+
+    },
     "End this workout?" : {
       "comment" : "The title of a confirmation dialog that lets the user end their workout.",
       "isCommentAutoGenerated" : true
+    },
+    "Ended" : {
+
+    },
+    "Ended %@" : {
+
+    },
+    "Ends" : {
+
+    },
+    "Ends %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ends %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Enrolled clients" : {
+
+    },
+    "Enter 0 for nutrients the food doesn’t contain. Log the meal to save this food for future searches." : {
+
+    },
+    "Enter 1,200 to 6,000 kcal, and 1 to 1,000 g for each of the others." : {
+
+    },
+    "Enter a valid email address." : {
+
+    },
+    "Enter a weight between 25 and 350 kg." : {
+
+    },
+    "Enter your name." : {
+
+    },
+    "Estimated Nutrition per Serving" : {
+
+    },
+    "Events" : {
+
+    },
+    "Every day" : {
+
+    },
+    "Every evening at 8:00 PM" : {
+
+    },
+    "Everyone" : {
+
+    },
+    "Everyone has been reviewed" : {
+
     },
     "Exercise %lld of %lld · tap for form guide" : {
       "comment" : "A subheading that shows the exercise number and the total number of exercises in the workout.",
@@ -710,6 +2535,9 @@
         }
       }
     },
+    "Exercise in the video" : {
+
+    },
     "Exercises" : {
       "comment" : "Section header title for the exercise library",
       "isCommentAutoGenerated" : true
@@ -717,32 +2545,128 @@
     "Exercises or muscle groups" : {
 
     },
+    "Expanded" : {
+
+    },
+    "Experience" : {
+
+    },
+    "Expert" : {
+
+    },
+    "Expert not found" : {
+
+    },
+    "Expert Profile" : {
+
+    },
+    "Expert type" : {
+
+    },
+    "Fair" : {
+
+    },
+    "Fake or impersonating account" : {
+
+    },
+    "Fat" : {
+
+    },
+    "Fat (g)" : {
+
+    },
+    "Favourites" : {
+
+    },
+    "Feed" : {
+
+    },
     "Feedback" : {
 
     },
+    "Feedback from your coach" : {
+
+    },
     "Feedback sent %@" : {
+
+    },
+    "Feels like %@ now. Walk after 7 PM or try an indoor session." : {
 
     },
     "Felt strong, shoulder OK…" : {
       "comment" : "A placeholder text for the notes field in the workout summary.",
       "isCommentAutoGenerated" : true
     },
+    "Female coach" : {
+
+    },
+    "Filter clients" : {
+
+    },
+    "Find a client" : {
+
+    },
+    "Find an advisor" : {
+
+    },
     "Find an Expert" : {
       "comment" : "Title of the screen for finding an expert.",
       "isCommentAutoGenerated" : true
+    },
+    "Find Friends" : {
+
+    },
+    "Find people" : {
+
     },
     "Finish" : {
       "comment" : "Text for the button that ends the workout.",
       "isCommentAutoGenerated" : true
     },
+    "Finish 10 workouts that start before 7 AM." : {
+
+    },
+    "Finish 100 workouts." : {
+
+    },
+    "Finish an outdoor run." : {
+
+    },
+    "Finish first in a challenge with friends." : {
+
+    },
+    "Finished" : {
+
+    },
     "Finished workouts appear here." : {
       "comment" : "A description of the content of the section below the title.",
       "isCommentAutoGenerated" : true
+    },
+    "First Run" : {
+
     },
     "Fitness Coach" : {
 
     },
     "Fitness Coach · Coach %@" : {
+
+    },
+    "Fitness Coaches" : {
+
+    },
+    "Flagged groups" : {
+
+    },
+    "Food" : {
+
+    },
+    "Food or dish name" : {
+
+    },
+    "Foods to Log" : {
+
+    },
+    "For example, an injury or a goal" : {
 
     },
     "For example, each side" : {
@@ -751,16 +2675,46 @@
     "For example, Full Body A" : {
 
     },
+    "For example, please upload a clearer profile photo" : {
+
+    },
     "For You" : {
       "comment" : "Title of the For You section in the Train Hub.",
       "isCommentAutoGenerated" : true
     },
-    "Form-check video · %@" : {
+    "Forgot password?" : {
+
+    },
+    "Form video of %@" : {
+
+    },
+    "Form video · %@" : {
+
+    },
+    "Four pillars, four colours" : {
+
+    },
+    "Free" : {
+
+    },
+    "Fresh Start" : {
+
+    },
+    "Friends" : {
 
     },
     "Friends can cheer you on" : {
       "comment" : "A description of the benefits of sharing a workout with friends.",
       "isCommentAutoGenerated" : true
+    },
+    "Friends only" : {
+
+    },
+    "From" : {
+
+    },
+    "From %@" : {
+
     },
     "From %lld to %lld beats per minute" : {
       "localizations" : {
@@ -775,10 +2729,68 @@
     "Full" : {
 
     },
+    "Full name" : {
+
+    },
+    "Generated by Haraka AI for your goals" : {
+
+    },
+    "Getting your video…" : {
+
+    },
+    "Give your goal a name." : {
+
+    },
+    "Goal" : {
+
+    },
+    "Goal type" : {
+
+    },
+    "Goal: %@" : {
+
+    },
+    "Goals" : {
+
+    },
+    "Going to bed %lld minutes earlier could raise your Rest score by about %lld points." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Going to bed %1$lld minutes earlier could raise your Rest score by about %2$lld points."
+          }
+        }
+      }
+    },
+    "Good" : {
+
+    },
+    "Good afternoon" : {
+
+    },
     "Good depth! Push knees out on the way up…" : {
 
     },
+    "Good evening" : {
+
+    },
+    "Good morning" : {
+
+    },
+    "Great" : {
+
+    },
+    "Great balance today. Keep it up!" : {
+
+    },
     "Great depth" : {
+
+    },
+    "Greyed-out times overlap another of your sessions." : {
+
+    },
+    "Group" : {
 
     },
     "Group Activities" : {
@@ -789,7 +2801,106 @@
       "comment" : "Title of a link to a screen showing group activities in the area.",
       "isCommentAutoGenerated" : true
     },
+    "Group chat" : {
+
+    },
+    "Group Chat" : {
+
+    },
+    "Group name" : {
+
+    },
+    "Group not found" : {
+
+    },
+    "Group removed" : {
+
+    },
+    "Group ride" : {
+
+    },
+    "Group rules" : {
+
+    },
+    "Group walk" : {
+
+    },
+    "Groups" : {
+
+    },
+    "Groups that members report will show up here." : {
+
+    },
+    "Groups you might like" : {
+
+    },
+    "Gym hours" : {
+
+    },
+    "Gym operating hours" : {
+
+    },
+    "Gyms" : {
+
+    },
+    "Gyms that coaches work from will show up here." : {
+
+    },
+    "Habit" : {
+
+    },
+    "Habits" : {
+
+    },
+    "Habits & goals" : {
+
+    },
+    "Habits completed" : {
+
+    },
+    "Haraka AI" : {
+
+    },
+    "Haraka AI (Google Gemini) looks at your photo and suggests the foods. AI estimates can be wrong, so check them before logging. Haraka doesn’t save the photo." : {
+
+    },
+    "Haraka AI found %@. Check each food and its portion before logging." : {
+
+    },
+    "Haraka AI is planning your week…" : {
+
+    },
+    "Haraka AI is thinking…" : {
+
+    },
+    "Haraka AI isn't a doctor. For medical advice, see a professional." : {
+
+    },
+    "Haraka AI isn't a doctor. Stop if something hurts, and ask a professional before a big change." : {
+
+    },
+    "Haraka AI will forget your past conversations. Your workouts and meals are not affected." : {
+
+    },
+    "Haraka AI: %@" : {
+
+    },
+    "Haraka Legend" : {
+
+    },
+    "Haraka Pro" : {
+
+    },
+    "Harassment" : {
+
+    },
+    "Harassment or bullying" : {
+
+    },
     "Hard" : {
+
+    },
+    "Hasn't shared any progress today" : {
 
     },
     "Heart rate" : {
@@ -799,6 +2910,15 @@
 
     },
     "Heart rate during workout" : {
+
+    },
+    "Height (cm)" : {
+
+    },
+    "Hide password" : {
+
+    },
+    "High" : {
 
     },
     "HIIT" : {
@@ -812,23 +2932,111 @@
     "Home" : {
 
     },
+    "Host" : {
+
+    },
     "Hosted by %@" : {
+
+    },
+    "How are you feeling today?" : {
+
+    },
+    "How do you feel?" : {
 
     },
     "How hard was it?" : {
       "comment" : "A label for the user to rate the difficulty of the workout.",
       "isCommentAutoGenerated" : true
     },
+    "How is my score calculated?" : {
+
+    },
+    "How long did you sleep last night?" : {
+
+    },
+    "How was your day?" : {
+
+    },
+    "How was your session with %@?" : {
+
+    },
+    "Hydrated" : {
+
+    },
+    "I am joining as a…" : {
+
+    },
+    "I Did It Today" : {
+
+    },
+    "I just earned the %@ badge on Haraka! %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "I just earned the %1$@ badge on Haraka! %2$@"
+          }
+        }
+      }
+    },
+    "If %@ has a Haraka account, we sent a link to reset the password." : {
+
+    },
+    "If it is in iCloud, check your internet connection and try again." : {
+
+    },
+    "Iftar" : {
+
+    },
     "In person" : {
+
+    },
+    "In person · %lld BD" : {
+
+    },
+    "In person · 60 min" : {
+
+    },
+    "In this chat" : {
+
+    },
+    "Inappropriate content" : {
 
     },
     "Increase weight" : {
 
     },
+    "Intensity" : {
+
+    },
     "Intermediate" : {
 
     },
-    "Sets, short rests" : {
+    "Invite" : {
+
+    },
+    "Invite friends" : {
+
+    },
+    "Invited" : {
+
+    },
+    "Invites" : {
+
+    },
+    "Invites (%lld)" : {
+
+    },
+    "It ends for everyone, and the scores are deleted." : {
+
+    },
+    "It is removed from your history and can't be brought back." : {
+
+    },
+    "It may already have been decided." : {
+
+    },
+    "It may already have been handled." : {
 
     },
     "It may have been cancelled." : {
@@ -837,13 +3045,34 @@
     "It may have been removed." : {
 
     },
+    "It was closed, or you are no longer in this group." : {
+
+    },
     "Join" : {
 
     },
     "Join %@" : {
 
     },
+    "Join %@ on Haraka" : {
+
+    },
+    "Join a group first." : {
+
+    },
+    "Join a live group activity." : {
+
+    },
     "Join Activity" : {
+
+    },
+    "Join Event" : {
+
+    },
+    "Join Group" : {
+
+    },
+    "Join Live Session" : {
 
     },
     "Join me at %@ – %@, %@. Meeting point: %@. Found on Haraka." : {
@@ -856,20 +3085,32 @@
         }
       }
     },
-    "Join the session with %@" : {
+    "Join the group first" : {
 
     },
-    "Join will open the video call once video sessions are added to Haraka." : {
+    "Join to chat" : {
 
     },
     "Joined" : {
+
+    },
+    "Just now" : {
 
     },
     "kcal" : {
       "comment" : "Label for the kilocalorie stat in the workout view.",
       "isCommentAutoGenerated" : true
     },
+    "Keep" : {
+
+    },
+    "Keep answers under %lld characters." : {
+
+    },
     "Keep back flat" : {
+
+    },
+    "Keep Challenge" : {
 
     },
     "Keep Editing" : {
@@ -878,34 +3119,278 @@
     "Keep Going" : {
 
     },
+    "Keep going in %@!" : {
+
+    },
+    "Keep Session" : {
+
+    },
+    "Keep the name and place under %lld characters and the description under %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep the name and place under %1$lld characters and the description under %2$lld."
+          }
+        }
+      }
+    },
+    "Keep the question under %lld characters." : {
+
+    },
+    "Keep this plan" : {
+
+    },
+    "Keep Writing" : {
+
+    },
+    "Keeping your next meal light could bring your calories closer to your target." : {
+
+    },
     "kg" : {
       "comment" : "A unit of measurement for weight.",
       "isCommentAutoGenerated" : true
     },
+    "kg lifted" : {
+
+    },
+    "Kilograms" : {
+
+    },
     "Knees out" : {
+
+    },
+    "Language" : {
+
+    },
+    "Languages" : {
+
+    },
+    "Last 5 weeks" : {
+
+    },
+    "Last 8 weeks" : {
+
+    },
+    "Last day" : {
+
+    },
+    "Last night" : {
+
+    },
+    "Last night isn't logged yet" : {
+
+    },
+    "Last night: %@" : {
+
+    },
+    "Last night's sleep against a target of %@." : {
+
+    },
+    "Later today" : {
+
+    },
+    "Latest feedback" : {
+
+    },
+    "Leave %@?" : {
 
     },
     "Leave Activity" : {
 
     },
+    "Leave Challenge" : {
+
+    },
+    "Leave Group" : {
+
+    },
     "Leave this activity?" : {
 
     },
+    "Leave this challenge?" : {
+
+    },
+    "Leave this group?" : {
+
+    },
+    "Less" : {
+
+    },
+    "Let's go" : {
+
+    },
     "Level" : {
+
+    },
+    "Level %lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Level %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "Level %lld · %@ steps/day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Level %1$lld · %2$@ steps/day"
+          }
+        }
+      }
+    },
+    "Level 10" : {
 
     },
     "Library" : {
       "comment" : "Display name for the library section of the Train Hub.",
       "isCommentAutoGenerated" : true
     },
+    "Lift" : {
+
+    },
+    "Lift for %@" : {
+
+    },
+    "Lift this decision?" : {
+
+    },
+    "Light" : {
+
+    },
+    "Like" : {
+
+    },
+    "LIVE · ^[%lld member](inflect: true)" : {
+
+    },
+    "Live map of the group" : {
+
+    },
+    "Loading" : {
+
+    },
+    "Loading Haraka" : {
+
+    },
+    "Location & weather" : {
+
+    },
+    "Location is off. Distances are from central Manama." : {
+
+    },
+    "Location is off. The group can't see where you are, and your distance isn't counted." : {
+
+    },
+    "Locked, %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Locked, %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Log" : {
+
+    },
+    "Log %@" : {
+
+    },
+    "Log again" : {
+
+    },
+    "Log anything in one tap" : {
+
+    },
+    "Log Meal" : {
+
+    },
     "Log sets & reps" : {
+
+    },
+    "Log Sleep" : {
+
+    },
+    "Log Today's Steps" : {
+
+    },
+    "Log weight" : {
+
+    },
+    "Log Weight" : {
+
+    },
+    "Log your meals today so your Eat score can count your calories." : {
+
+    },
+    "Logged" : {
+
+    },
+    "Longest streak in days" : {
+
+    },
+    "Lose weight" : {
+
+    },
+    "Loser buys karak for everyone" : {
+
+    },
+    "Low" : {
+
+    },
+    "Low-impact workouts" : {
+
+    },
+    "Lunch" : {
+
+    },
+    "Made by the offline coach" : {
+
+    },
+    "Make a new plan" : {
+
+    },
+    "Mark all read" : {
 
     },
     "Mark set %lld done" : {
       "comment" : "A label for the accessibility element representing the button.",
       "isCommentAutoGenerated" : true
     },
+    "Meal" : {
+
+    },
+    "Meal logged" : {
+
+    },
+    "Meal name" : {
+
+    },
+    "Meal Photo" : {
+
+    },
+    "Meal Plan Builder" : {
+
+    },
     "Meal Plans" : {
+
+    },
+    "Meal slot" : {
+
+    },
+    "Meal total" : {
+
+    },
+    "Meals" : {
+
+    },
+    "Meals & nutrition" : {
 
     },
     "Meeting point" : {
@@ -914,13 +3399,52 @@
     "Member" : {
 
     },
+    "Members" : {
+
+    },
+    "Members can find and book you once an admin approves your account." : {
+
+    },
+    "Members can only book you inside these hours." : {
+
+    },
+    "Message" : {
+
+    },
     "Message %@" : {
+
+    },
+    "Message %@ about changes" : {
+
+    },
+    "Message not sent. Check your internet connection and try again." : {
+
+    },
+    "Message removed" : {
+
+    },
+    "Message the group" : {
 
     },
     "Messages" : {
 
     },
+    "Milestones" : {
+
+    },
+    "min planned" : {
+
+    },
     "Mind" : {
+
+    },
+    "Mindful" : {
+
+    },
+    "Mindful · %lld min" : {
+
+    },
+    "Mindful breathing" : {
 
     },
     "Minute" : {
@@ -929,25 +3453,174 @@
     "Minutes" : {
 
     },
+    "Misleading health advice" : {
+
+    },
     "Missed ^[%lld workouts](inflect: true) this week" : {
 
     },
     "Moderate" : {
 
     },
+    "Month" : {
+
+    },
+    "Mood" : {
+
+    },
+    "Mood · %@" : {
+
+    },
+    "Mood & mindfulness" : {
+
+    },
+    "Mood & Weight" : {
+
+    },
+    "Mood and weight history" : {
+
+    },
+    "Mood logged · %@" : {
+
+    },
+    "Mood, last 30 days" : {
+
+    },
+    "Mood: %@ · %lld min breathing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mood: %1$@ · %2$lld min breathing"
+          }
+        }
+      }
+    },
+    "More" : {
+
+    },
+    "More actions" : {
+
+    },
+    "More options" : {
+
+    },
+    "Morning" : {
+
+    },
+    "Motivating" : {
+
+    },
     "Move" : {
 
     },
+    "Move · %@ steps" : {
+
+    },
+    "Move %lld, Eat %lld, Rest %lld, Mind %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move %1$lld, Eat %2$lld, Rest %3$lld, Mind %4$lld"
+          }
+        }
+      }
+    },
     "Move Down" : {
+
+    },
+    "Move together" : {
+
+    },
+    "Move together. Feel the energy." : {
 
     },
     "Move Up" : {
 
     },
+    "My available hours" : {
+
+    },
+    "My Meals" : {
+
+    },
     "My programs" : {
 
     },
+    "My working days" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name matches ID" : {
+
+    },
+    "Name, e.g. Read 10 pages" : {
+
+    },
+    "Name, goals, age, height and weight" : {
+
+    },
+    "name@example.com" : {
+
+    },
+    "Naser Alrayes" : {
+
+    },
+    "Needed to reject. The applicant sees it." : {
+
+    },
     "Needs attention" : {
+
+    },
+    "Needs review" : {
+
+    },
+    "New" : {
+
+    },
+    "New booking request" : {
+
+    },
+    "New challenge" : {
+
+    },
+    "New Challenge" : {
+
+    },
+    "New chat" : {
+
+    },
+    "New Chat" : {
+
+    },
+    "New client" : {
+
+    },
+    "New expert application" : {
+
+    },
+    "New expert applications will show up here." : {
+
+    },
+    "New feedback from your coach" : {
+
+    },
+    "New Goal" : {
+
+    },
+    "New group" : {
+
+    },
+    "New Group" : {
+
+    },
+    "New Meal Plan" : {
+
+    },
+    "New password" : {
 
     },
     "New personal record: %@ %@ kg × %lld" : {
@@ -962,7 +3635,43 @@
         }
       }
     },
+    "New plan to review" : {
+
+    },
+    "New Poll" : {
+
+    },
+    "New post" : {
+
+    },
+    "New Post" : {
+
+    },
+    "New PR: %@" : {
+
+    },
     "New Program" : {
+
+    },
+    "New report" : {
+
+    },
+    "New sign-ups" : {
+
+    },
+    "New sign-ups this week" : {
+
+    },
+    "New this week" : {
+
+    },
+    "New to Haraka?" : {
+
+    },
+    "New workout to review" : {
+
+    },
+    "Next" : {
 
     },
     "Next Exercise" : {
@@ -972,37 +3681,262 @@
     "Next session · %@" : {
 
     },
+    "Next: %@" : {
+
+    },
+    "No active challenges" : {
+
+    },
+    "No advisors found" : {
+
+    },
+    "No banned users" : {
+
+    },
+    "No chats found" : {
+
+    },
+    "No chats yet" : {
+
+    },
+    "No client" : {
+
+    },
+    "No clients enrolled" : {
+
+    },
+    "No clients yet. Members choose you in Nutrition → Choose an Advisor." : {
+
+    },
+    "No coach program right now" : {
+
+    },
+    "No coach yet" : {
+
+    },
+    "No comments yet" : {
+
+    },
+    "No confident catalog match. Try a clearer photo or use Food Search." : {
+
+    },
+    "No connection. Check the internet and try again." : {
+
+    },
+    "No documents uploaded yet. Ask the applicant for their certificates before approving." : {
+
+    },
     "No exercises yet. Add one from the library." : {
+
+    },
+    "No expert applications" : {
+
+    },
+    "No experts found" : {
+
+    },
+    "No feedback yet" : {
+
+    },
+    "No feedback yet. Your coach reviews your workouts and replies here." : {
+
+    },
+    "No flagged groups" : {
+
+    },
+    "No foods logged" : {
+
+    },
+    "No friends yet" : {
+
+    },
+    "No goals added yet" : {
+
+    },
+    "No goals yet" : {
+
+    },
+    "No groups flagged" : {
+
+    },
+    "No groups yet" : {
+
+    },
+    "No gyms yet" : {
 
     },
     "No heart-rate data for this workout." : {
 
     },
+    "No invitations" : {
+
+    },
+    "No matching clients" : {
+
+    },
+    "No matching foods" : {
+
+    },
+    "No meal plans yet" : {
+
+    },
+    "No meals logged this week" : {
+
+    },
+    "No messages yet" : {
+
+    },
+    "No moods yet" : {
+
+    },
     "No more sessions today" : {
+
+    },
+    "No name" : {
+
+    },
+    "No notes" : {
+
+    },
+    "No notifications" : {
+
+    },
+    "No open reports" : {
 
     },
     "No place found" : {
 
     },
+    "No posts yet" : {
+
+    },
     "No programs yet" : {
 
     },
+    "No records yet" : {
+
+    },
+    "No reports are waiting for review." : {
+
+    },
+    "No requests waiting. New bookings from members appear here." : {
+
+    },
     "No rest" : {
+
+    },
+    "No results" : {
+
+    },
+    "No reviews yet" : {
+
+    },
+    "No reviews yet." : {
+
+    },
+    "No saved plans" : {
+
+    },
+    "No saved workouts" : {
+
+    },
+    "No scores yet" : {
+
+    },
+    "No sets were logged." : {
+
+    },
+    "No sign-ups yet this week" : {
+
+    },
+    "No suspended users" : {
+
+    },
+    "No upcoming events" : {
+
+    },
+    "No users yet" : {
+
+    },
+    "No weights yet" : {
+
+    },
+    "No workouts completed yet" : {
 
     },
     "No workouts yet" : {
       "comment" : "Title of a view that shows when a user has no workouts.",
       "isCommentAutoGenerated" : true
     },
+    "Nobody scored" : {
+
+    },
+    "None" : {
+
+    },
+    "None chosen yet" : {
+
+    },
     "Not assigned yet" : {
+
+    },
+    "Not done" : {
+
+    },
+    "Not due" : {
+
+    },
+    "Not due today" : {
+
+    },
+    "Not rated" : {
+
+    },
+    "Not started" : {
+
+    },
+    "Not using your data" : {
+
+    },
+    "Not verified yet" : {
 
     },
     "Note" : {
 
     },
+    "Note for %@ (optional)" : {
+
+    },
+    "Note to applicant" : {
+
+    },
     "Notes" : {
       "comment" : "A label displayed above the text field for adding notes.",
       "isCommentAutoGenerated" : true
+    },
+    "Nothing completed yet" : {
+
+    },
+    "Nothing due on this day" : {
+
+    },
+    "Nothing is waiting for review" : {
+
+    },
+    "Nothing to review" : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Notifications are off" : {
+
+    },
+    "Notifications are off for Haraka. Turn them on in the iPhone's Settings app, then try again." : {
+
+    },
+    "Notifications, %lld unread" : {
+
     },
     "Nudge" : {
 
@@ -1010,17 +3944,86 @@
     "Nudge %@" : {
 
     },
-    "Nudge sent" : {
+    "Nudged" : {
 
     },
     "Nutrition" : {
+
+    },
+    "Nutrition Advisor" : {
+
+    },
+    "Nutrition Advisors" : {
+
+    },
+    "Offline coach" : {
 
     },
     "OK" : {
       "comment" : "The label of a button that dismisses an alert.",
       "isCommentAutoGenerated" : true
     },
-    "Online video" : {
+    "Okay" : {
+
+    },
+    "Oldest waiting %lld days" : {
+
+    },
+    "Oldest waiting 1 day" : {
+
+    },
+    "Oldest waiting less than a day" : {
+
+    },
+    "On hold. Open it to start again." : {
+
+    },
+    "On-device AI" : {
+
+    },
+    "Online" : {
+
+    },
+    "Only me" : {
+
+    },
+    "Only members can see its posts." : {
+
+    },
+    "Open" : {
+
+    },
+    "Open reports" : {
+
+    },
+    "Opens" : {
+
+    },
+    "Opens Habits" : {
+
+    },
+    "Opens Nutrition" : {
+
+    },
+    "Opens the application" : {
+
+    },
+    "Opens the expert's profile" : {
+
+    },
+    "Opens the group chat" : {
+
+    },
+    "Opens the photo full screen" : {
+
+    },
+    "Opens the report" : {
+
+    },
+    "Opens the times you can move this session to" : {
+
+    },
+    "Opens Train" : {
 
     },
     "Options for %@" : {
@@ -1029,9 +4032,21 @@
     "Options for day %lld" : {
 
     },
+    "Or just say it: “I drank 2 glasses”" : {
+
+    },
+    "Other" : {
+
+    },
+    "Other workouts" : {
+
+    },
     "Outdoor Run" : {
       "comment" : "Name of a workout kind.",
       "isCommentAutoGenerated" : true
+    },
+    "Overall" : {
+
     },
     "Overview" : {
 
@@ -1039,19 +4054,140 @@
     "Pace" : {
 
     },
+    "Password" : {
+
+    },
+    "Password changed" : {
+
+    },
+    "Password strength: %@" : {
+
+    },
+    "Past sessions" : {
+
+    },
     "Pause" : {
       "comment" : "Text for the pause button in the active workout view.",
       "isCommentAutoGenerated" : true
+    },
+    "Pause Goal" : {
+
     },
     "Paused" : {
       "comment" : "A label displayed when a workout is paused.",
       "isCommentAutoGenerated" : true
     },
+    "PAUSED" : {
+
+    },
+    "Pausing keeps your streak." : {
+
+    },
+    "Pending experts" : {
+
+    },
+    "Photo %lld of %lld from %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Photo %1$lld of %2$lld from %3$@"
+          }
+        }
+      }
+    },
+    "Photo attached" : {
+
+    },
+    "Photo post" : {
+
+    },
+    "Pillar" : {
+
+    },
+    "Pillars, last 7 days" : {
+
+    },
+    "Pillars, last 30 days" : {
+
+    },
+    "Pin" : {
+
+    },
+    "Pinned:" : {
+
+    },
+    "Place" : {
+
+    },
+    "Plan" : {
+
+    },
+    "Plan name" : {
+
+    },
+    "Platform today" : {
+
+    },
+    "Please check your connection and try again." : {
+
+    },
+    "Please log one thing at a time, such as “ran 2 km”." : {
+
+    },
     "Please try again." : {
       "comment" : "The text in the alert that appears when saving a workout fails.",
       "isCommentAutoGenerated" : true
     },
+    "Poll" : {
+
+    },
+    "Poll: %@" : {
+
+    },
+    "Post" : {
+
+    },
+    "Posting" : {
+
+    },
+    "Posts" : {
+
+    },
+    "PR: %@" : {
+
+    },
+    "Previous warnings" : {
+
+    },
+    "Price" : {
+
+    },
+    "Price in BD" : {
+
+    },
+    "Price per session" : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Private group" : {
+
+    },
     "Profile" : {
+
+    },
+    "Profile photo & bio appropriate" : {
+
+    },
+    "Profile visibility" : {
+
+    },
+    "Profile visible to" : {
+
+    },
+    "Profile, password and notifications" : {
 
     },
     "Program name" : {
@@ -1064,6 +4200,21 @@
     "Programs" : {
 
     },
+    "Progress" : {
+
+    },
+    "Protein" : {
+
+    },
+    "Protein (g)" : {
+
+    },
+    "Public group" : {
+
+    },
+    "Question" : {
+
+    },
     "Quick Log" : {
 
     },
@@ -1071,17 +4222,137 @@
       "comment" : "Section header title for quick-start tiles.",
       "isCommentAutoGenerated" : true
     },
+    "Ramadan Mode" : {
+
+    },
+    "Ramadan Strong" : {
+
+    },
+    "Range" : {
+
+    },
+    "Rating" : {
+
+    },
+    "Reach level 10." : {
+
+    },
+    "Reach your healthy eating target on 7 days." : {
+
+    },
+    "Reach your mindful minutes on 30 days." : {
+
+    },
+    "Reach your water target on 7 days." : {
+
+    },
+    "Read" : {
+
+    },
+    "Read more" : {
+
+    },
     "Ready" : {
       "comment" : "The text displayed when the rest timer is ready.",
       "isCommentAutoGenerated" : true
     },
+    "Reason" : {
+
+    },
+    "Reason sent to the author" : {
+
+    },
+    "Recent" : {
+
+    },
+    "Recent meal logs" : {
+
+    },
+    "Recent workouts" : {
+
+    },
+    "Record Breaker" : {
+
+    },
+    "Records" : {
+
+    },
+    "Reduce stress" : {
+
+    },
+    "Refresh" : {
+
+    },
+    "Regenerate" : {
+
+    },
+    "Reject" : {
+
+    },
+    "Rejected" : {
+
+    },
+    "Reminder" : {
+
+    },
     "Remove" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove answer %lld" : {
 
     },
     "Remove Day" : {
 
     },
+    "Remove Friend" : {
+
+    },
+    "Remove from Favourites" : {
+
+    },
+    "Remove from Program" : {
+
+    },
+    "Remove from this program?" : {
+
+    },
+    "Remove Message" : {
+
+    },
+    "Remove photo" : {
+
+    },
+    "Remove Post" : {
+
+    },
+    "Remove this friend?" : {
+
+    },
+    "Remove this group?" : {
+
+    },
+    "Remove this message?" : {
+
+    },
+    "Remove this person?" : {
+
+    },
+    "Remove video" : {
+
+    },
     "Remove Week" : {
+
+    },
+    "Remove workout" : {
+
+    },
+    "Remove your account and data for good" : {
+
+    },
+    "Removed" : {
 
     },
     "Rename" : {
@@ -1093,7 +4364,43 @@
     "Rename Day" : {
 
     },
+    "Repeat" : {
+
+    },
+    "Repeated rule violations" : {
+
+    },
+    "Replace your accepted plan?" : {
+
+    },
+    "Report" : {
+
+    },
+    "Report #%@" : {
+
+    },
+    "Report group" : {
+
+    },
+    "Report not found" : {
+
+    },
+    "Report sent" : {
+
+    },
+    "Reported by %lld users" : {
+
+    },
+    "Reported by 1 user" : {
+
+    },
     "Reports" : {
+
+    },
+    "Reports to review" : {
+
+    },
+    "reps" : {
 
     },
     "Reps" : {
@@ -1102,7 +4409,31 @@
     "Reps: %lld" : {
 
     },
+    "Request declined" : {
+
+    },
+    "Requested" : {
+
+    },
+    "Requests" : {
+
+    },
+    "Reschedule" : {
+
+    },
+    "Reschedule Session" : {
+
+    },
+    "Rescheduled" : {
+
+    },
     "Rest" : {
+
+    },
+    "Rest day" : {
+
+    },
+    "Rest Day" : {
 
     },
     "Rest timer" : {
@@ -1125,23 +4456,92 @@
     "Review %@'s workout" : {
 
     },
+    "Review Session" : {
+
+    },
+    "Reviews" : {
+
+    },
     "Route map from %@" : {
 
     },
     "Run" : {
 
     },
+    "Safety answer" : {
+
+    },
+    "Safety check" : {
+
+    },
+    "Saturday run time?" : {
+
+    },
     "Save" : {
+
+    },
+    "Save a meal from your diary to reuse it here." : {
+
+    },
+    "Save as Meal" : {
+
+    },
+    "Save Changes" : {
+
+    },
+    "Save Meal for Later" : {
+
+    },
+    "Save Privacy" : {
 
     },
     "Save Workout" : {
       "comment" : "Text for the button that saves the workout.",
       "isCommentAutoGenerated" : true
     },
+    "Saved" : {
+
+    },
+    "Saved Plans" : {
+
+    },
+    "Saving…" : {
+
+    },
+    "Scan Meal" : {
+
+    },
+    "Scan or search" : {
+
+    },
+    "Scanning…" : {
+
+    },
     "Schedule" : {
 
     },
+    "Score" : {
+
+    },
+    "Search" : {
+
+    },
     "Search area, e.g. Seef, Riffa" : {
+
+    },
+    "Search by name" : {
+
+    },
+    "Search by name or specialty" : {
+
+    },
+    "Search chats" : {
+
+    },
+    "Search Food" : {
+
+    },
+    "Search foods" : {
 
     },
     "Seconds: %lld" : {
@@ -1154,15 +4554,93 @@
     "See all" : {
 
     },
+    "Seen" : {
+
+    },
+    "Send" : {
+
+    },
+    "Send a Cheer" : {
+
+    },
+    "Send a finished workout so your coach can review it. Add a video of one exercise to get your form checked." : {
+
+    },
+    "Send a new video" : {
+
+    },
+    "Send a workout or form video · read replies" : {
+
+    },
+    "Send an SOS?" : {
+
+    },
     "Send Feedback" : {
+
+    },
+    "Send SOS" : {
+
+    },
+    "Send this plan to %@?" : {
+
+    },
+    "Send to Coach" : {
+
+    },
+    "Send to my coach for review" : {
+
+    },
+    "Send Warning" : {
+
+    },
+    "Sending" : {
+
+    },
+    "Sending your video. This can take a minute." : {
+
+    },
+    "Sent" : {
+
+    },
+    "Sent a form video · %@" : {
+
+    },
+    "Sent to %@ in Messages" : {
+
+    },
+    "Sent you a plan" : {
+
+    },
+    "Serving size (e.g. 1 bowl)" : {
+
+    },
+    "Servings: %@" : {
+
+    },
+    "Session cancelled" : {
+
+    },
+    "Session confirmed" : {
+
+    },
+    "Session reminder" : {
+
+    },
+    "Sessions" : {
 
     },
     "Sessions today" : {
 
     },
+    "Sessions: In person" : {
+
+    },
     "Set" : {
       "comment" : "The name of the column for the set number.",
       "isCommentAutoGenerated" : true
+    },
+    "Set %lld" : {
+
     },
     "Set %lld done" : {
       "comment" : "A label for the accessibility element representing the button.",
@@ -1176,9 +4654,18 @@
       "comment" : "A label for the weight field in a workout set. The argument is the set number.",
       "isCommentAutoGenerated" : true
     },
+    "Set a daily goal and build a streak" : {
+
+    },
+    "Set opening and closing times for each day" : {
+
+    },
     "sets" : {
       "comment" : "Label for the number of sets completed and total.",
       "isCommentAutoGenerated" : true
+    },
+    "Sets, short rests" : {
+
     },
     "Sets: %lld" : {
 
@@ -1189,9 +4676,57 @@
     "Share" : {
 
     },
+    "Share a workout" : {
+
+    },
+    "Share group" : {
+
+    },
+    "Share progress with my coach and advisor" : {
+
+    },
+    "Share to Community" : {
+
+    },
     "Share to Community feed" : {
       "comment" : "A label for a toggle that allows users to share their progress on the app's social media.",
       "isCommentAutoGenerated" : true
+    },
+    "Share with my buddy" : {
+
+    },
+    "Share your diary and get meal plans" : {
+
+    },
+    "Share your diary?" : {
+
+    },
+    "Shared" : {
+
+    },
+    "Shared a workout" : {
+
+    },
+    "Shared a workout: %@" : {
+
+    },
+    "Show" : {
+
+    },
+    "Show less" : {
+
+    },
+    "Show me under \"Female coach\"" : {
+
+    },
+    "Show password" : {
+
+    },
+    "Shows how your score is made" : {
+
+    },
+    "Shows its history, and edit, pause and delete" : {
+
     },
     "Shows the activity details" : {
 
@@ -1200,10 +4735,115 @@
       "comment" : "A hint for the user that shows the form guide.",
       "isCommentAutoGenerated" : true
     },
+    "Shows the sets, effort and notes" : {
+
+    },
+    "Shows your week plan" : {
+
+    },
+    "Sign In" : {
+
+    },
+    "Sign in instead" : {
+
+    },
+    "Sign out" : {
+
+    },
+    "Sign Out" : {
+
+    },
+    "Sign out of Haraka?" : {
+
+    },
+    "Sign-ups" : {
+
+    },
+    "Signing In…" : {
+
+    },
+    "Skip" : {
+
+    },
+    "Skip for now" : {
+
+    },
+    "Sleep" : {
+
+    },
+    "Sleep · %@" : {
+
+    },
+    "Sleep & mood" : {
+
+    },
+    "Sleep & recovery" : {
+
+    },
+    "Sleep %@" : {
+
+    },
+    "Sleep better" : {
+
+    },
+    "Sleep duration" : {
+
+    },
+    "Sleep logged · %@" : {
+
+    },
+    "Sleep not logged yet" : {
+
+    },
     "Slow down" : {
 
     },
+    "Snack · %lld kcal" : {
+
+    },
+    "Snacks" : {
+
+    },
+    "Someone you invited is no longer a friend. Choose who to invite again." : {
+
+    },
+    "Something else" : {
+
+    },
     "Something went wrong" : {
+
+    },
+    "Something went wrong. Try again." : {
+
+    },
+    "SOS" : {
+
+    },
+    "SOS not sent" : {
+
+    },
+    "SOS sent" : {
+
+    },
+    "Spam" : {
+
+    },
+    "Spam or advertising" : {
+
+    },
+    "Spam or scams" : {
+
+    },
+    "Specialties" : {
+
+    },
+    "Specialties, separated by commas" : {
+
+    },
+    "Stakes" : {
+
+    },
+    "Stakes: %@" : {
 
     },
     "Start" : {
@@ -1214,28 +4854,331 @@
       "comment" : "A button that starts a workout. The label is generated from the workout's name.",
       "isCommentAutoGenerated" : true
     },
+    "Start Again" : {
+
+    },
+    "Start Chat" : {
+
+    },
+    "Start now" : {
+
+    },
     "Start Workout" : {
       "comment" : "Label for the primary button in the program card.",
       "isCommentAutoGenerated" : true
+    },
+    "Starts" : {
+
+    },
+    "starts %@" : {
+
+    },
+    "Starts %@" : {
+
     },
     "Starts a workout" : {
       "comment" : "A hint for the accessibility of a quick-start tile.",
       "isCommentAutoGenerated" : true
     },
+    "starts tomorrow" : {
+
+    },
+    "Starts tomorrow" : {
+
+    },
+    "Status" : {
+
+    },
     "Stay" : {
 
     },
+    "Stay active" : {
+
+    },
+    "Steady Mover" : {
+
+    },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Step 1 of %lld" : {
+
+    },
+    "Step 2 of 3 · Pick all that apply" : {
+
+    },
+    "Steps" : {
+
+    },
+    "Steps (target %@) and active minutes (target %lld), half each. Saved workouts count as active minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Steps (target %1$@) and active minutes (target %2$lld), half each. Saved workouts count as active minutes."
+          }
+        }
+      }
+    },
+    "Still to earn" : {
+
+    },
+    "Stop Sharing" : {
+
+    },
+    "Stop Sharing with %@" : {
+
+    },
+    "Stop sharing your diary?" : {
+
+    },
+    "Streak" : {
+
+    },
     "Strength" : {
+
+    },
+    "Strong" : {
+
+    },
+    "Style and language work with the online and on-device AI. The offline coach answers in English." : {
+
+    },
+    "Submit Review" : {
+
+    },
+    "Submitted by %@. This is a sample document, so there is no file to show yet." : {
+
+    },
+    "Submitted documents" : {
+
+    },
+    "Suggest from My Profile" : {
+
+    },
+    "Suggested %@ · %@ confidence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Suggested %1$@ · %2$@ confidence"
+          }
+        }
+      }
+    },
+    "Suggested for you" : {
+
+    },
+    "Suhoor" : {
 
     },
     "Summary" : {
       "comment" : "The title of the screen.",
       "isCommentAutoGenerated" : true
     },
+    "Suspend" : {
+
+    },
+    "Suspend or Ban" : {
+
+    },
+    "Suspend or ban someone from a report or from All. They will be listed here." : {
+
+    },
+    "Suspend User" : {
+
+    },
+    "Suspended" : {
+
+    },
+    "Suspended until %@" : {
+
+    },
     "Swap Exercise" : {
 
     },
+    "Swim" : {
+
+    },
+    "Take a minute to check in with Haraka AI." : {
+
+    },
+    "Take it easy · %@ steps if you feel like it" : {
+
+    },
+    "Take Photo" : {
+
+    },
+    "Taking %lld minutes of mindful breathing could raise your Mind score." : {
+
+    },
+    "Target" : {
+
+    },
+    "Team" : {
+
+    },
+    "Team Player" : {
+
+    },
+    "Team streak" : {
+
+    },
+    "Thanks!" : {
+
+    },
+    "That didn't work. Check your internet connection and try again." : {
+
+    },
+    "That isn't your current password." : {
+
+    },
+    "The email or password is wrong. Check them and try again." : {
+
+    },
+    "The form video you sent" : {
+
+    },
+    "The goal and its history leave your Habits. The XP it earned stays." : {
+
+    },
+    "The group and its posts disappear for everyone." : {
+
+    },
+    "The group can see the last place your phone knew, not where you are now." : {
+
+    },
+    "The group can see where you are." : {
+
+    },
+    "The group didn't get it. Check your internet connection and try again. In an emergency, call 999." : {
+
+    },
+    "The group knows you need help, but not where you are. Tell them in the chat. In an emergency, call 999." : {
+
+    },
+    "The host cancelled this challenge." : {
+
+    },
+    "The live session opens 30 minutes before the start." : {
+
+    },
+    "The member is told, and the hour opens up again." : {
+
+    },
+    "The message is hidden for everyone." : {
+
+    },
+    "The new plan won't be on Home and Train until you accept it." : {
+
+    },
+    "The orange + next to the tab bar opens Quick Log on every screen: water, a meal, a workout, your mood or last night's sleep." : {
+
+    },
+    "The passwords don't match." : {
+
+    },
+    "The post is hidden for everyone." : {
+
+    },
+    "The seven days repeat every week." : {
+
+    },
+    "The suggestion is an estimate from your age, height, weight, activity level and goals. It isn't medical advice." : {
+
+    },
+    "There is no food in this photo. Try another photo or use Food Search." : {
+
+    },
+    "They cannot use Haraka until an admin lifts the ban." : {
+
+    },
+    "They get the week and your nutrition targets to approve, and a chat message." : {
+
+    },
+    "They see your workouts and meals, so they can give better feedback." : {
+
+    },
+    "They will get a warning about this content. The content stays visible." : {
+
+    },
     "This activity is full." : {
+
+    },
+    "This also removes the plan from the assigned member’s Advisor Updates." : {
+
+    },
+    "This can't be undone" : {
+
+    },
+    "This chat isn't available" : {
+
+    },
+    "This email is already registered. Sign in instead?" : {
+
+    },
+    "this expert" : {
+
+    },
+    "This expert doesn't offer that session type." : {
+
+    },
+    "This expert may no longer be available." : {
+
+    },
+    "This group is private" : {
+
+    },
+    "This group was deleted. Choose another one." : {
+
+    },
+    "This is no longer there. The host may have deleted it." : {
+
+    },
+    "This isn't available yet." : {
+
+    },
+    "This post was deleted." : {
+
+    },
+    "This request is no longer there." : {
+
+    },
+    "This session has already started." : {
+
+    },
+    "This time is no longer available. Please choose another." : {
+
+    },
+    "This user is already suspended or banned." : {
+
+    },
+    "This video can't be opened. Choose another one." : {
+
+    },
+    "This video is too long. Choose a shorter one." : {
+
+    },
+    "This week" : {
+
+    },
+    "Time" : {
+
+    },
+    "Time for today's habits! You can do it 💪" : {
+
+    },
+    "Time for your habit. Log it in Haraka to keep your streak." : {
+
+    },
+    "Time trained" : {
 
     },
     "Timed (hold for seconds)" : {
@@ -1253,60 +5196,241 @@
       "comment" : "A workout that is timed. The argument is the name of the workout.",
       "isCommentAutoGenerated" : true
     },
-    "Timed session. Tap Finish when you're done." : {
-      "comment" : "A description of a workout that is not in progress.",
-      "isCommentAutoGenerated" : true
+    "Tip from Haraka AI" : {
+
+    },
+    "To" : {
+
     },
     "To review" : {
+
+    },
+    "Today" : {
 
     },
     "Today, %@" : {
 
     },
+    "Today: %@" : {
+
+    },
+    "Today's habits · %lld of %lld done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's habits · %1$lld of %2$lld done"
+          }
+        }
+      }
+    },
+    "Today's steps" : {
+
+    },
     "Tomorrow, %@" : {
 
     },
+    "Too many attempts. Wait a minute and try again." : {
+
+    },
+    "Too short" : {
+
+    },
+    "Total users" : {
+
+    },
+    "Total: %lld BD" : {
+
+    },
+    "Total: Free" : {
+
+    },
+    "Totals" : {
+
+    },
+    "Track workouts, meals, sleep and mood in one place, and do it with friends, groups and verified coaches." : {
+
+    },
     "Train" : {
+
+    },
+    "Train for a race" : {
+
+    },
+    "Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes”, “ran 2 km” or “feeling great”." : {
+
+    },
+    "Try %@ a day" : {
 
     },
     "Try Again" : {
       "comment" : "A button that reloads the Train Hub when it fails to load.",
       "isCommentAutoGenerated" : true
     },
-    "Try another area, for example Seef, Riffa or Muharraq." : {
+    "Try another search or remove a filter." : {
 
     },
-    "Uploaded a form-check video · %@" : {
+    "Turned-off data is never sent to the AI. Weekly plans also use the goals and activity level in your profile, but never your name or email." : {
+
+    },
+    "Two answers are the same." : {
+
+    },
+    "Type DELETE to confirm" : {
+
+    },
+    "Unassign Plan" : {
+
+    },
+    "Undo" : {
+
+    },
+    "Unlike" : {
+
+    },
+    "Unpin" : {
+
+    },
+    "Unread" : {
+
+    },
+    "Until %@" : {
+
+    },
+    "Until an admin lifts it" : {
+
+    },
+    "Up to 10 BD" : {
+
+    },
+    "Upcoming sessions" : {
+
+    },
+    "Use a new password to sign in" : {
+
+    },
+    "Use at least %lld characters." : {
+
+    },
+    "Use Standard Targets" : {
+
+    },
+    "Use the Meal button above for food and drinks, so the calories are counted." : {
 
     },
     "Users" : {
 
     },
+    "Verified" : {
+
+    },
     "Verified coach" : {
 
     },
-    "Verified experts · online or in person" : {
+    "Verified experts · in person" : {
 
     },
     "Verify" : {
 
     },
-    "Video playback is coming soon." : {
+    "Video sent · %@" : {
 
     },
-    "Video sessions are coming soon" : {
+    "View" : {
+
+    },
+    "View %@" : {
+
+    },
+    "View Full Program" : {
 
     },
     "Volume" : {
       "comment" : "Label for the volume of a workout.",
       "isCommentAutoGenerated" : true
     },
+    "Votes for this answer" : {
+
+    },
+    "Waiting for your decision" : {
+
+    },
     "Walk" : {
+
+    },
+    "Walk %@ steps" : {
 
     },
     "Walks, runs and classes on a map" : {
       "comment" : "Text describing group activities near you.",
       "isCommentAutoGenerated" : true
+    },
+    "Warming Up" : {
+
+    },
+    "Warn %@?" : {
+
+    },
+    "Warn Author" : {
+
+    },
+    "Warn Owner" : {
+
+    },
+    "Warned" : {
+
+    },
+    "Warned %@" : {
+
+    },
+    "Warning tells the group's owner to fix the problem. Removing closes the group for everyone." : {
+
+    },
+    "Water" : {
+
+    },
+    "Water · %lld glasses" : {
+
+    },
+    "Water logged · %lld of %lld glasses" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Water logged · %1$lld of %2$lld glasses"
+          }
+        }
+      }
+    },
+    "We removed your content because it broke the community rules." : {
+
+    },
+    "We removed your content because it gave advice that could hurt someone." : {
+
+    },
+    "We removed your content because it gave misleading health advice." : {
+
+    },
+    "We removed your content because it harassed or bullied another member." : {
+
+    },
+    "We removed your content because it was not appropriate for Haraka." : {
+
+    },
+    "We removed your content because it was spam or advertising." : {
+
+    },
+    "Weak" : {
+
+    },
+    "Weather" : {
+
+    },
+    "Weather: Open-Meteo" : {
+
+    },
+    "Week" : {
+
     },
     "Week %lld" : {
 
@@ -1323,12 +5447,105 @@
         }
       }
     },
+    "Week %lld · Day %lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Week %1$lld · Day %2$lld · %3$@"
+          }
+        }
+      }
+    },
+    "Week %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Week %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Week of %@" : {
+
+    },
+    "Weekdays" : {
+
+    },
+    "Weekend Steps Battle" : {
+
+    },
+    "Weekly" : {
+
+    },
+    "Weight" : {
+
+    },
+    "Weight (kg)" : {
+
+    },
+    "Weight lifted per exercise" : {
+
+    },
+    "Welcome to Haraka" : {
+
+    },
+    "Wellness Score" : {
+
+    },
+    "Wellness Score %lld" : {
+
+    },
+    "What they did" : {
+
+    },
+    "What's on your mind?" : {
+
+    },
+    "Who can see this?" : {
+
+    },
+    "Who can see your profile and activity" : {
+
+    },
+    "Who sees your profile and progress" : {
+
+    },
+    "Why are you reporting this group?" : {
+
+    },
+    "Why are you reporting this post?" : {
+
+    },
+    "Why are you reporting this?" : {
+
+    },
+    "Why this plan?" : {
+
+    },
+    "With %@ you have the maximum of %lld upcoming sessions. Once one is done or cancelled you can book another." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "With %1$@ you have the maximum of %2$lld upcoming sessions. Once one is done or cancelled you can book another."
+          }
+        }
+      }
+    },
     "Women-only" : {
 
     },
     "Work with a coach or advisor" : {
       "comment" : "Title of a link in the For You section of the Train Hub.",
       "isCommentAutoGenerated" : true
+    },
+    "Working on %@" : {
+
+    },
+    "Workout" : {
+
     },
     "Workout complete!" : {
       "comment" : "The title of the workout summary screen.",
@@ -1345,9 +5562,39 @@
       "comment" : "Section header title for the list of available workouts",
       "isCommentAutoGenerated" : true
     },
+    "Workouts & steps" : {
+
+    },
+    "Workouts finished" : {
+
+    },
     "Workouts, exercises, programs" : {
       "comment" : "A placeholder text for the search bar in the Train Hub.",
       "isCommentAutoGenerated" : true
+    },
+    "Workouts, steps and nutrition for 7 days" : {
+
+    },
+    "Write feedback" : {
+
+    },
+    "Write something first." : {
+
+    },
+    "Written by Haraka AI" : {
+
+    },
+    "Written on your iPhone, checked by Haraka" : {
+
+    },
+    "Years" : {
+
+    },
+    "Years of experience" : {
+
+    },
+    "Yesterday" : {
+
     },
     "Yoga" : {
 
@@ -1359,10 +5606,103 @@
     "You" : {
 
     },
+    "You already have a %@ goal. Open it in Habits to change it." : {
+
+    },
+    "You already have a booking with %@ that day. Choose another day." : {
+
+    },
+    "You already have a session at that time. Choose another time." : {
+
+    },
+    "You beat your best weight in an exercise." : {
+
+    },
+    "You can use Haraka again on %@." : {
+
+    },
+    "You can't do that in this chat." : {
+
+    },
+    "You completed a habit 7 days in a row." : {
+
+    },
+    "You finished 10 workouts before 7 AM." : {
+
+    },
+    "You finished 100 workouts." : {
+
+    },
+    "You finished first in a challenge." : {
+
+    },
+    "You finished your first outdoor run." : {
+
+    },
+    "You joined a live group activity." : {
+
+    },
+    "You kept your habits going on 10 days of Ramadan." : {
+
+    },
+    "You missed some workouts this week. A short session today keeps you on track." : {
+
+    },
+    "You moved up to #%lld!" : {
+
+    },
+    "You rated this session %lld out of 5" : {
+
+    },
+    "You reached level 10." : {
+
+    },
+    "You reached your healthy eating target on 7 days." : {
+
+    },
+    "You reached your mindful minutes on 30 days." : {
+
+    },
+    "You reached your water target on 7 days." : {
+
+    },
+    "You: %@" : {
+
+    },
+    "You'll need your email and password to sign in again." : {
+
+    },
     "You're all caught up. New reviews and missed workouts will appear here." : {
 
     },
+    "You're Going" : {
+
+    },
     "You're going · Leave" : {
+
+    },
+    "You're in the lead." : {
+
+    },
+    "You're now #%lld." : {
+
+    },
+    "You're verified" : {
+
+    },
+    "Your account is banned" : {
+
+    },
+    "Your account is suspended" : {
+
+    },
+    "Your account is suspended, so you can't add friends." : {
+
+    },
+    "Your account is suspended, so you can't change posts." : {
+
+    },
+    "Your account is suspended, so you can't create groups." : {
 
     },
     "Your account is suspended, so you can't post or comment." : {
@@ -1371,13 +5711,148 @@
     "Your account is suspended, so you can't send messages." : {
 
     },
+    "Your advisor sees your goals, targets and logged meals, and can send you feedback and meal plans. You can stop sharing at any time." : {
+
+    },
+    "Your badge couldn't be shared. Check your internet connection and try again." : {
+
+    },
+    "Your buddy" : {
+
+    },
+    "Your buddy only sees how many shared goals you finish." : {
+
+    },
+    "Your clients" : {
+
+    },
+    "Your coach" : {
+
+    },
+    "Your coach approved your plan" : {
+
+    },
+    "Your coach checked in" : {
+
+    },
+    "Your coach reviewed %@. Open Train › Coach Feedback to read it." : {
+
+    },
+    "Your coach reviews your workouts and replies here." : {
+
+    },
+    "Your daily active minutes" : {
+
+    },
+    "Your daily steps" : {
+
+    },
+    "Your daily workouts" : {
+
+    },
+    "Your entry couldn't be saved. Check your internet connection and try again." : {
+
+    },
+    "Your entry couldn't be saved. Try again." : {
+
+    },
+    "Your expert profile" : {
+
+    },
+    "Your form video" : {
+
+    },
+    "Your goal couldn't be saved. Check your internet connection and try again." : {
+
+    },
+    "Your goal is saved, but its reminder can't arrive. Turn on notifications for Haraka in the Settings app." : {
+
+    },
+    "Your goals" : {
+
+    },
+    "Your group was reported" : {
+
+    },
+    "Your groups" : {
+
+    },
+    "Your last entry couldn't be undone. Try again." : {
+
+    },
     "Your location is shared with the group, including the host, so they can find you." : {
+
+    },
+    "Your location isn't known, so the group will see that you need help but not where you are." : {
+
+    },
+    "Your mood check-in and mindful minutes (target %lld), half each." : {
+
+    },
+    "Your mood is low today. A short walk or a call with a friend can help, then check in again." : {
+
+    },
+    "Your name" : {
+
+    },
+    "Your nudge couldn't be sent. Check your internet connection and try again." : {
+
+    },
+    "Your profile, workouts, meals, posts and bookings are removed for good. Coaches and advisors you work with lose access to your progress." : {
+
+    },
+    "Your Program" : {
+
+    },
+    "Your scores are removed. The others keep playing." : {
+
+    },
+    "Your session ended. Sign in again." : {
+
+    },
+    "Your session with %@ starts in 1 hour." : {
+
+    },
+    "Your sessions with %@" : {
 
     },
     "Your spot will be given to someone else." : {
 
     },
     "Your time is saved, and you stop sharing your location." : {
+
+    },
+    "Your training" : {
+
+    },
+    "Your upcoming sessions" : {
+
+    },
+    "Your Week Plan" : {
+
+    },
+    "Your wellness coach" : {
+
+    },
+    "Your wellness coach · Runs on your iPhone" : {
+
+    },
+    "Your wellness coach · Works offline" : {
+
+    },
+    "Your Wellness Score" : {
+
+    },
+    "Your Wellness Score combines everything you do. Each pillar keeps the same colour everywhere in Haraka, so you always know what you're looking at." : {
+
+    },
+    "Your Wellness Score is the average of four pillars, 25% each. Each pillar is scored from 0 to 100 against your daily targets." : {
+
+    },
+    "Your work" : {
+
+    },
+    "Zen Month" : {
 
     }
   },

@@ -2,12 +2,12 @@ import SwiftUI
 
 // Building blocks for the report queue and Review Report (Screen 15.2).
 
-/// A small rounded label such as "AI risk: High" or "Reported by 5 users".
+/// A small rounded label such as "Post" or "Reported by 5 users".
 struct ReportPill: View {
     enum Style {
-        /// Reversed text on the strongest fill, for the highest risk.
+        /// Reversed text on the strongest fill, for the most serious state.
         case dark
-        /// A warm tint, for medium risk.
+        /// A warm tint, for a state to watch.
         case caution
         /// The neutral grey used for plain facts.
         case neutral
@@ -42,34 +42,6 @@ struct ReportPill: View {
         case .dark: .textPrimary
         case .caution: .amberTint
         case .neutral: .border
-        }
-    }
-}
-
-extension AIRiskLevel {
-    /// "AI risk: High".
-    var pillText: Text {
-        switch self {
-        case .low: Text("AI risk: Low")
-        case .medium: Text("AI risk: Medium")
-        case .high: Text("AI risk: High")
-        }
-    }
-
-    var pillStyle: ReportPill.Style {
-        switch self {
-        case .low: .neutral
-        case .medium: .caution
-        case .high: .dark
-        }
-    }
-
-    /// "High risk" for VoiceOver and filters.
-    var spokenName: LocalizedStringKey {
-        switch self {
-        case .low: "low risk"
-        case .medium: "medium risk"
-        case .high: "high risk"
         }
     }
 }

@@ -197,19 +197,37 @@ struct ClientWorkout: Identifiable, Hashable, Sendable, Codable {
     var plannedSets: Int
     /// Heart rate across the session (from Apple Watch in the full app).
     var heartRate: [HeartRateSample]
-    /// A form-check video from an older version of the app. Videos are no longer sent; these stay
-    /// so workouts saved with one still load.
+    /// The exercise the client filmed for a form check, if they sent a video.
     var formVideoExercise: String?
+    /// Where that video is stored online (Cloudinary).
     var formVideoURL: URL?
+    var formVideoSentAt: Date?
     var feedback: CoachFeedback?
 
-    var isReviewed: Bool { feedback != nil }
+    /// The coach replied. A video sent after the reply needs a new one.
+    var isReviewed: Bool {
+        guard let feedback else { return false }
+        return (formVideoSentAt ?? .distantPast) <= feedback.sentAt
+    }
+
+    mutating func attach(_ video: FormVideo) {
+        formVideoExercise = video.exercise
+        formVideoURL = video.url
+        formVideoSentAt = video.sentAt
+    }
 
     /// Average of the heart-rate readings, or nil when there are none.
     var averageHeartRate: Int? {
         guard !heartRate.isEmpty else { return nil }
         return heartRate.map(\.bpm).reduce(0, +) / heartRate.count
     }
+}
+
+/// A form-check video that is already uploaded, with the exercise it shows.
+struct FormVideo: Hashable, Sendable {
+    var url: URL
+    var exercise: String
+    var sentAt: Date
 }
 
 /// How far a client has got in their program (Screen 13.5).
@@ -253,8 +271,9 @@ struct AttentionItem: Identifiable, Hashable, Sendable {
 
     var client: Client
     var kind: Kind
-    /// For reviews: the workout name.
+    /// For reviews: the workout name, or the filmed exercise when there is a form video.
     var detail: String
+    var hasFormVideo = false
 
     var id: String {
         switch kind {

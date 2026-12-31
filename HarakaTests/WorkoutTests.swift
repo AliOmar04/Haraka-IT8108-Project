@@ -313,7 +313,7 @@ struct WorkoutStoreTests {
         #expect(!store.didFailToLoad)
         #expect(store.program?.name == "4-Week Strength Builder")
         #expect(store.templates.count == 4)
-        #expect(store.exercises.count == 13)
+        #expect(store.exercises == ExerciseLibrary.all)
         #expect(store.history.map(\.name) == ["Lower Body A", "Upper Body B", "20-min HIIT"])
     }
 
@@ -346,11 +346,13 @@ struct WorkoutStoreTests {
         let bench = store.search("bench")
         #expect(bench.workouts.map(\.name).contains("Upper Body A"), "Found through its exercises")
         #expect(bench.workouts.map(\.name).contains("Full Body Strength"))
-        #expect(bench.exercises.map(\.name) == ["Dumbbell Bench Press"])
+        #expect(bench.exercises.map(\.name).contains("Dumbbell Bench Press"))
+        #expect(bench.exercises.allSatisfy { $0.name.localizedCaseInsensitiveContains("bench") })
 
+        // Every back exercise is found by its body part, case-insensitively.
         let back = store.search("BACK")
-        #expect(back.exercises.allSatisfy { $0.muscleGroup == "Back" })
-        #expect(back.exercises.count == 3)
+        let backExercises = ExerciseLibrary.all.filter { $0.muscleGroup == "Back" }
+        #expect(backExercises.allSatisfy { exercise in back.exercises.contains(exercise) })
 
         #expect(store.search("   ").workouts.isEmpty)
         #expect(store.search("zzz").exercises.isEmpty)
@@ -521,4 +523,45 @@ private struct HistoryFailsService: WorkoutService {
     }
     func save(_ workout: CompletedWorkout) async throws { throw DeadlineError() }
     func delete(_ id: CompletedWorkout.ID) async throws { throw DeadlineError() }
+}
+
+/// The exercise library coaches build programs from and members add exercises from.
+struct ExerciseLibraryTests {
+    @Test func hasMoreThanFiftyRealExercisesWithUniqueIDs() {
+        let all = ExerciseLibrary.all
+        #expect(all.count >= 50)
+        #expect(Set(all.map(\.id)).count == all.count)
+        #expect(Set(all.map { $0.name.lowercased() }).count == all.count)
+    }
+
+    @Test func everyExerciseHasABodyPartAndFormCues() {
+        for exercise in ExerciseLibrary.all {
+            #expect(ExerciseLibrary.bodyParts.contains(exercise.muscleGroup), "\(exercise.name)")
+            #expect(!exercise.formCues.isEmpty, "\(exercise.name)")
+        }
+    }
+
+    @Test func mostBodyPartsHaveAtLeastTwelveExercises() {
+        let sections = ExerciseLibrary.sections(of: ExerciseLibrary.all)
+        #expect(sections.map(\.bodyPart) == ExerciseLibrary.bodyParts)
+        // Calves have only a handful of genuinely different exercises.
+        for section in sections where section.bodyPart != "Calves" {
+            #expect(section.exercises.count >= 12, "\(section.bodyPart)")
+        }
+    }
+
+    @Test func theOriginalExercisesKeepTheirIDs() {
+        let ids = Set(ExerciseLibrary.all.map(\.id))
+        for exercise in SampleWorkouts.exercises + [SampleCoaching.plank, SampleCoaching.kneePushUp] {
+            #expect(ids.contains(exercise.id))
+        }
+    }
+
+    @Test func theFullProgramTravelsWithTheAssignedProgram() throws {
+        var program = CoachProgram(name: "Strong Start")
+        program.weeks[0].days[0].exercises = [ProgramExercise(exercise: SampleWorkouts.gobletSquat, sets: 3, target: 10)]
+        let assigned = try #require(Program(program, coachName: "Coach", completed: []))
+        let isSamePlan = assigned.plan == program
+        #expect(isSamePlan)
+    }
 }

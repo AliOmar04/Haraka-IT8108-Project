@@ -88,20 +88,14 @@ final class AdminStore {
 
     // MARK: Overview numbers (15.1)
 
-    /// Reports that still need a decision, riskiest first: AI risk, then number of reporters, then newest.
+    /// Reports that still need a decision, most reported first, then newest.
     var openReports: [ModerationReport] {
         reports
             .filter { $0.status == .open }
             .sorted { lhs, rhs in
-                if lhs.aiRisk != rhs.aiRisk { return lhs.aiRisk > rhs.aiRisk }
                 if lhs.reporterCount != rhs.reporterCount { return lhs.reporterCount > rhs.reporterCount }
                 return lhs.id > rhs.id
             }
-    }
-
-    /// Open reports the AI marked high-risk.
-    var highRiskCount: Int {
-        openReports.filter { $0.aiRisk == .high }.count
     }
 
     /// Applications still waiting for a decision, oldest first.
@@ -271,7 +265,8 @@ final class AdminStore {
 
     /// Approves an application. Every check on the checklist must be confirmed first.
     func approve(_ applicationID: ExpertApplication.ID, checks: Set<VerificationCheck>) async throws {
-        guard VerificationRules.canApprove(checks: checks) else { throw VerificationError.checklistIncomplete }
+        let documents = application(id: applicationID)?.documents ?? []
+        guard VerificationRules.canApprove(checks: checks, documents: documents) else { throw VerificationError.checklistIncomplete }
         try await decide(applicationID, approved: true, note: "")
     }
 

@@ -28,9 +28,22 @@ final class FirestoreWorkoutService: WorkoutService {
     }
 
     /// The program a coach assigned to the member (Feature 13 saves it in `coachPrograms`).
+    /// The coach writes a copy to `members/{memberID}/assignedProgram/current` when assigning it;
+    /// programs assigned before that copy existed are found in `coachPrograms`.
     func program(completed: [CompletedWorkout]) async throws -> Program? {
+        let copy = database.collection("members").document(memberID()).collection("assignedProgram").document("current")
+        let saved = try? await withDeadline(timeout) { try await copy.getDocument() }
+        if let snapshot = saved,
+           let assigned = try? snapshot.data(as: CoachProgram.self) {
+            let coachName = snapshot.get("coachName") as? String ?? String(localized: "Your coach")
+            return Program(assigned, coachName: coachName, completed: completed)
+        }
         let query = database.collection("coachPrograms").whereField("assignedClientIDs", arrayContains: memberID())
-        let documents = try await withDeadline(timeout) { try await query.getDocuments().documents }
+        // An older program the rules don't let this member search for is simply not shown.
+        let found = try? await withDeadline(timeout) { try await query.getDocuments().documents }
+        guard let documents = found else {
+            return nil
+        }
         for document in documents {
             guard let assigned = try? document.data(as: CoachProgram.self) else { continue }
             let coachName = document.get("coachName") as? String ?? String(localized: "Your coach")
@@ -40,7 +53,7 @@ final class FirestoreWorkoutService: WorkoutService {
     }
 
     func templates() async throws -> [WorkoutPlan] { SampleWorkouts.templates }
-    func exercises() async throws -> [Exercise] { SampleWorkouts.exercises }
+    func exercises() async throws -> [Exercise] { ExerciseLibrary.all }
 
     func history() async throws -> [CompletedWorkout] {
         let query = workouts.order(by: "startedAt", descending: true)

@@ -11,7 +11,7 @@ import Foundation
 /// - `coachPrograms/{programID}`: a `CoachProgram` plus `coachID` and `coachName`. The members in
 ///   `assignedClientIDs` read it (Feature 4).
 /// - `clientWorkouts/{workoutID}`: a `ClientWorkout` the member sent to their coach from Coach Feedback,
-///   plus `coachID` and `clientName`. The coach adds `feedback` to it.
+///   plus `coachID` and `clientName`. A form video is an address in Cloudinary. The coach adds `feedback` to it.
 /// - `planReviews/{planID}`: a Haraka AI plan a member sent to their coach (`PlanReview`). Only the
 ///   coach changes its `status` to "approved".
 ///
@@ -121,7 +121,31 @@ final class FirestoreCoachService: CoachService {
         fields["coachID"] = coachID
         // Shown to the member on the "Continue program" card (Feature 4).
         fields["coachName"] = accountName()
-        try await withDeadline(timeout) { try await self.programsCollection.document(program.id.uuidString).setData(fields) }
+        let reference = programsCollection.document(program.id.uuidString)
+        // Who had it before, so a client taken off it loses their copy.
+        let before = (try? await withDeadline(timeout) { try await reference.getDocument() })?
+            .get("assignedClientIDs") as? [String] ?? []
+        let saved = fields
+        try await withDeadline(timeout) { try await reference.setData(saved) }
+
+        // Each client also gets their own copy, in their account: their app reads it there, so it
+        // never has to search every coach's programs (which the database rules can refuse).
+        let programID = program.id.uuidString
+        try await withDeadline(timeout) {
+            for clientID in program.assignedClientIDs {
+                try await self.assignedProgram(of: clientID).setData(saved)
+            }
+            for clientID in Set(before).subtracting(program.assignedClientIDs) {
+                let copy = self.assignedProgram(of: clientID)
+                let current = try? await copy.getDocument()
+                if current?.get("id") as? String == programID { try await copy.delete() }
+            }
+        }
+    }
+
+    /// `members/{clientID}/assignedProgram/current`: the program the client follows (Feature 4).
+    private func assignedProgram(of clientID: Client.ID) -> DocumentReference {
+        database.collection("members").document(clientID).collection("assignedProgram").document("current")
     }
 
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws {
@@ -224,10 +248,16 @@ final class FirestoreCoachService: CoachService {
         return memberWorkouts
     }
 
-    /// Shares the workout with the member's coach and tells the coach, so they can review it.
-    func share(_ workoutID: ClientWorkout.ID) async throws {
-        guard isSignedIn else { return try await sample.share(workoutID) }
-        guard let workout = memberWorkouts.first(where: { $0.id == workoutID }) else { return }
+    func checkHasCoach() async throws {
+        if isSignedIn { _ = try await memberCoachID() }
+    }
+
+    /// Shares the workout, with its form video if there is one, with the member's coach and tells
+    /// the coach, so they can review it.
+    func share(_ workoutID: ClientWorkout.ID, video: FormVideo?) async throws {
+        guard isSignedIn else { return try await sample.share(workoutID, video: video) }
+        guard var workout = memberWorkouts.first(where: { $0.id == workoutID }) else { return }
+        if let video { workout.attach(video) }
         let coach = try await memberCoachID()
         var fields = try Firestore.Encoder().encode(workout)
         // The coach's feedback, if any, stays: it is not in `fields` when merging.
@@ -241,7 +271,8 @@ final class FirestoreCoachService: CoachService {
         await notifier.send(AppNotification(
             kind: .coachFeedback,
             title: String(localized: "New workout to review"),
-            message: String(localized: "\(accountName()) sent \(workout.workout.name) for you to review."),
+            message: video.map { String(localized: "\(accountName()) sent a form video of \($0.exercise) for you to review.") }
+                ?? String(localized: "\(accountName()) sent \(workout.workout.name) for you to review."),
             date: .now
         ), to: .expert(coach))
     }

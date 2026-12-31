@@ -161,7 +161,7 @@ struct ForYouSection: View {
                 symbol: .messages,
                 tint: .igniteStrong,
                 title: "Coach feedback",
-                subtitle: "Send a workout · read your coach's replies"
+                subtitle: "Send a workout or form video · read replies"
             )
         }
         .buttonStyle(.plain)
@@ -173,6 +173,7 @@ struct ForYouSection: View {
 private struct ProgramCard: View {
     let program: Program
     let start: () -> Void
+    @State private var isShowingPlan = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -224,6 +225,20 @@ private struct ProgramCard: View {
 
             PrimaryButton("Start Workout", symbol: .play, action: start)
                 .accessibilityIdentifier("train.program.start")
+
+            // Every week and day with the coach's sets, reps, rest and notes.
+            if program.plan != nil {
+                Button("View Full Program") { isShowingPlan = true }
+                    .font(.haraka.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget)
+                    .accessibilityIdentifier("train.program.viewAll")
+            }
+        }
+        .sheet(isPresented: $isShowingPlan) {
+            if let plan = program.plan {
+                AssignedProgramSheet(program: plan, coachName: program.coachName,
+                                     currentWeek: program.currentWeek, currentDay: program.currentDay)
+            }
         }
         .padding(Spacing.cardPadding)
         .background(.igniteTint, in: .rect(cornerRadius: Radius.card, style: .continuous))
@@ -536,6 +551,81 @@ struct TrainSearchResults: View {
                         ExerciseRow(exercise: exercise)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// The program the member's coach assigned, in full: each week and day with the exercises, their
+/// sets × reps (or seconds), rest and the coach's notes. The next workout is marked.
+struct AssignedProgramSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let program: CoachProgram
+    let coachName: String
+    let currentWeek: Int
+    let currentDay: Int
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                        Text(verbatim: program.name)
+                            .font(.haraka.headline)
+                            .foregroundStyle(.textPrimary)
+                        program.summary
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                        Text("From \(coachName)")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ForEach(Array(program.weeks.enumerated()), id: \.element.id) { weekIndex, week in
+                    ForEach(Array(week.days.enumerated()), id: \.element.id) { dayIndex, day in
+                        Section {
+                            if day.exercises.isEmpty {
+                                Text("Rest day")
+                                    .foregroundStyle(.textSecondary)
+                            }
+                            ForEach(day.exercises) { item in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: item.exercise.name)
+                                        .font(.haraka.headline)
+                                        .foregroundStyle(.textPrimary)
+                                    Text(verbatim: "\(item.exercise.muscleGroup) · \(item.prescription)")
+                                        .font(.haraka.subheadline)
+                                        .foregroundStyle(.textSecondary)
+                                }
+                                .accessibilityElement(children: .combine)
+                            }
+                        } header: {
+                            header(week: weekIndex + 1, day: dayIndex + 1, name: day.name)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Your Program")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .accessibilityIdentifier("assignedProgram.sheet")
+    }
+
+    private func header(week: Int, day: Int, name: String) -> some View {
+        let isNext = week == currentWeek && day == currentDay
+        let title = name.isEmpty ? Text("Week \(week) · Day \(day)") : Text("Week \(week) · Day \(day) · \(name)")
+        return HStack {
+            title
+            if isNext {
+                Spacer()
+                Text("Next")
+                    .foregroundStyle(.primaryAction)
             }
         }
     }
