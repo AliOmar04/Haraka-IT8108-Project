@@ -103,9 +103,9 @@ struct ExpertVerificationView: View {
             FieldLabel("Submitted documents")
             HarakaCard {
                 VStack(spacing: Spacing.cardGap) {
-                    // Accounts made in the app don't upload documents at sign-up.
+                    // The applicant is asked for them each time they sign in until they send them.
                     if application.documents.isEmpty {
-                        Text("No documents uploaded yet. Ask the applicant for their certificates before approving.")
+                        Text("No documents uploaded yet. The applicant is asked for their ID and certificates when they sign in.")
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,7 +188,7 @@ struct ExpertVerificationView: View {
                 isSuccess: outcome == .approved,
                 successTitle: "Approved"
             ) { decide(.approved, for: application) }
-                .disabled(!VerificationRules.canApprove(checks: checks))
+                .disabled(!VerificationRules.canApprove(checks: checks, documents: application.documents))
                 .opacity(outcome == .rejected ? 0.35 : 1)
                 .allowsHitTesting(deciding == nil && outcome == nil)
                 .accessibilityIdentifier("verify.approve")
@@ -267,7 +267,8 @@ private struct DocumentRow: View {
     }
 }
 
-/// An in-app preview of a submitted document. The sample documents have no real file behind them.
+/// An in-app preview of a submitted document: the uploaded photo, with a link to the original,
+/// or the first page of a PDF. The sample documents have no real file behind them.
 private struct DocumentPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -276,6 +277,65 @@ private struct DocumentPreviewSheet: View {
 
     var body: some View {
         NavigationStack {
+            if let url = document.url {
+                uploaded(url)
+            } else {
+                sample
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    /// Cloudinary turns a PDF's first page into a picture when asked for `.jpg`.
+    private func previewURL(for url: URL) -> URL {
+        url.pathExtension.lowercased() == "pdf" ? url.deletingPathExtension().appendingPathExtension("jpg") : url
+    }
+
+    private func uploaded(_ url: URL) -> some View {
+        ScrollView {
+            VStack(spacing: Spacing.cardGap) {
+                AsyncImage(url: previewURL(for: url)) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit()
+                            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+                            .accessibilityLabel(Text(verbatim: document.title))
+                    case .failure:
+                        Label("Couldn't load the preview", symbol: .warning)
+                            .foregroundStyle(.textSecondary)
+                            .frame(maxWidth: .infinity, minHeight: 200)
+                    default:
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                    }
+                }
+                Text("\(document.detail) · Submitted by \(applicantName)")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+                    .multilineTextAlignment(.center)
+                // Cloudinary doesn't hand out PDF files on the free plan, only pictures of their pages.
+                if url.pathExtension.lowercased() != "pdf" {
+                    Link("Open Original", destination: url)
+                        .font(.haraka.headline)
+                        .frame(minHeight: Size.minTouchTarget)
+                        .accessibilityIdentifier("document.open")
+                }
+            }
+            .padding(Spacing.cardPadding)
+        }
+        .background(.appBackground)
+        .navigationTitle(Text(verbatim: document.title))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { doneButton }
+    }
+
+    private var doneButton: some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
+                .accessibilityIdentifier("document.done")
+        }
+    }
+
+    private var sample: some View {
             VStack(spacing: Spacing.cardGap) {
                 Image(symbol: document.kind == .identity ? .profile : .review)
                     .font(.system(size: 56))
@@ -299,14 +359,7 @@ private struct DocumentPreviewSheet: View {
             .background(.appBackground)
             .navigationTitle("Document")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("document.done")
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
+            .toolbar { doneButton }
     }
 }
 

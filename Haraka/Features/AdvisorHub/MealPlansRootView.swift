@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The advisor's saved meal plans. Swipe a plan to duplicate it.
 struct MealPlansRootView: View {
+    @Environment(\.expertVerification) private var verification
     @Environment(AdvisorHubStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var saveFailed = false
@@ -9,7 +10,14 @@ struct MealPlansRootView: View {
     var body: some View {
         List {
             Section {
+                // Only a verified advisor creates and assigns meal plans (Feature 15).
+                if !verification.isVerified {
+                    VerificationRequiredNote(action: "create and assign meal plans")
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
                 NavigationLink("New Meal Plan") { AdvisorMealPlanBuilder() }
+                    .disabled(!verification.isVerified)
             }
             Section("Saved Plans") {
                 if !store.hasLoaded {
@@ -46,6 +54,7 @@ struct MealPlansRootView: View {
                     }
                     .swipeActions {
                         Button("Duplicate") { duplicate(plan) }.tint(.primaryAction)
+                            .disabled(!verification.isVerified)
                     }
                 }
             }
@@ -67,6 +76,7 @@ struct MealPlansRootView: View {
 }
 
 struct AdvisorMealPlanBuilder: View {
+    @Environment(\.expertVerification) private var verification
     @Environment(\.dismiss) private var dismiss
     @Environment(AdvisorHubStore.self) private var store
 
@@ -168,7 +178,7 @@ struct AdvisorMealPlanBuilder: View {
                 }
                 .accessibilityIdentifier("advisor.plan.client")
                 PrimaryButton("Assign Plan", isLoading: isSaving, isSuccess: didAssign, successTitle: "Assigned") { assign() }
-                    .disabled(!valid || selectedClientID == nil || didAssign)
+                    .disabled(!valid || selectedClientID == nil || didAssign || !verification.isVerified)
                 if plan.clientID != nil {
                     Button("Unassign Plan") {
                         save(assigningTo: nil)
@@ -180,7 +190,7 @@ struct AdvisorMealPlanBuilder: View {
             if isSaved {
                 Section {
                     Button("Duplicate Plan") { duplicate() }
-                        .disabled(!valid || isSaving)
+                        .disabled(!valid || isSaving || !verification.isVerified)
                     Button("Delete Plan", role: .destructive) { confirmsDeletion = true }
                         .disabled(isSaving)
                         .confirmationDialog("Delete this meal plan?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
@@ -204,7 +214,7 @@ struct AdvisorMealPlanBuilder: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { save(assigningTo: selectedClientID) }
-                    .disabled(!valid || didAssign || isSaving)
+                    .disabled(!valid || didAssign || isSaving || !verification.isVerified)
             }
         }
     }

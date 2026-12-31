@@ -193,6 +193,8 @@ struct SubmittedDocument: Identifiable, Hashable, Sendable, Codable {
     /// File type, size and any extra detail, e.g. "PDF · 1.2 MB".
     var detail: String
     var kind: Kind
+    /// Where the file is online (Cloudinary), for documents a real expert uploaded.
+    var url: URL?
 }
 
 /// A coach or nutrition advisor waiting to be verified (Screen 15.3).
@@ -233,9 +235,9 @@ enum VerificationError: Error, Equatable {
 }
 
 enum VerificationRules {
-    /// Approving needs every check on the checklist.
-    static func canApprove(checks: Set<VerificationCheck>) -> Bool {
-        checks.count == VerificationCheck.allCases.count
+    /// Approving needs the applicant's documents and every check on the checklist.
+    static func canApprove(checks: Set<VerificationCheck>, documents: [SubmittedDocument]) -> Bool {
+        !documents.isEmpty && checks.count == VerificationCheck.allCases.count
     }
 
     /// Rejecting needs a note with some text.

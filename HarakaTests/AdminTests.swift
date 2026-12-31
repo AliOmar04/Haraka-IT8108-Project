@@ -384,10 +384,16 @@ struct AdminStoreTests {
 
 @MainActor
 struct VerificationRulesTests {
+    private let documents = [SubmittedDocument(title: "Photo ID", detail: "Photo · 1 MB", kind: .identity)]
+
     @Test func approvingNeedsAllThreeChecks() {
-        #expect(VerificationRules.canApprove(checks: Set(VerificationCheck.allCases)))
-        #expect(!VerificationRules.canApprove(checks: []))
-        #expect(!VerificationRules.canApprove(checks: [.certificateValid, .nameMatchesID]))
+        #expect(VerificationRules.canApprove(checks: Set(VerificationCheck.allCases), documents: documents))
+        #expect(!VerificationRules.canApprove(checks: [], documents: documents))
+        #expect(!VerificationRules.canApprove(checks: [.certificateValid, .nameMatchesID], documents: documents))
+    }
+
+    @Test func approvingNeedsDocuments() {
+        #expect(!VerificationRules.canApprove(checks: Set(VerificationCheck.allCases), documents: []))
     }
 
     @Test func rejectingNeedsSomeText() {

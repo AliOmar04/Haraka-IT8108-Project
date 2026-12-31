@@ -8,6 +8,7 @@ struct StaffProfileView: View {
     let role: UserRole
 
     @Environment(AppState.self) private var appState
+    @Environment(\.expertVerification) private var verification
     @Environment(AccountSettingsStore.self) private var settings
     @Environment(ExpertStore.self) private var experts
     @Environment(CoachStore.self) private var coach
@@ -40,10 +41,11 @@ struct StaffProfileView: View {
             ProfileIdentityCard(name: displayName, role: role, email: appState.currentUser?.email)
             switch role {
             case .coach, .advisor:
-                if isRealAccount, expert?.isVerified != true {
-                    Text("An admin is checking your account. Members can find and book you once it is approved. You can fill in your profile now.")
-                        .font(.haraka.subheadline)
-                        .foregroundStyle(.textSecondary)
+                if !verification.isVerified {
+                    // Members can book them, and they can create plans, once an admin verifies them.
+                    VerificationRequiredNote(action: role == .coach
+                        ? "take bookings, create programs and set your availability"
+                        : "take bookings, create meal plans and set your availability")
                         .accessibilityIdentifier("profile.expertPending")
                 }
                 expertCards
