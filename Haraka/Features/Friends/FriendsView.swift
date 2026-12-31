@@ -14,18 +14,14 @@ struct FriendsView: View {
     /// "Try Again" bumps this, which starts listening again.
     @State private var attempt = 0
     @State private var removing: ChatPerson?
+    /// The chat to open, after tapping a friend's message button.
+    @State private var openChat: ChatTarget?
     @State private var errorMessage: LocalizedStringResource?
 
     var body: some View {
         List {
             Section {
-                TextField("Search by name", text: $search.text)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("friends.search")
-            } footer: {
-                Text("Friends can join your challenges and see posts you share with Friends.")
+                AddPersonField(prompt: "Add a friend by name", text: $search.text, identifier: "friends.search")
             }
 
             if search.status == .idle {
@@ -34,6 +30,7 @@ struct FriendsView: View {
                 searchResults
             }
         }
+        .contentMargins(.top, Spacing.small, for: .scrollContent)
         .readableListWidth()
         .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
         .scrollContentBackground(.hidden)
@@ -41,6 +38,7 @@ struct FriendsView: View {
         .background(.appBackground)
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openChat) { ChatRoomView(target: $0) }
         .task(id: attempt) { await store.watch() }
         .task(id: search.text) { await search.run(store.search) }
         .confirmationDialog(
@@ -49,12 +47,10 @@ struct FriendsView: View {
             titleVisibility: .visible,
             presenting: removing
         ) { person in
-            Button("Remove Friend", role: .destructive) {
+            Button("Remove \(person.name)", role: .destructive) {
                 run { try await store.remove(person) }
             }
             Button("Keep", role: .cancel) {}
-        } message: { person in
-            Text("You and \(person.name) will no longer see each other's Friends posts.")
         }
         .alert(
             Text("Something went wrong"),
@@ -87,23 +83,30 @@ struct FriendsView: View {
                     ForEach(store.requests) { row($0) }
                 }
             }
-            Section("Your friends") {
-                if store.friends.isEmpty {
-                    Text("No friends yet. Search for someone to add them.")
-                        .foregroundStyle(.textSecondary)
+            if !store.friends.isEmpty {
+                Section {
+                    ForEach(store.friends) { row($0) }
+                } header: {
+                    // The screen is already called Friends, so only name them beside other lists.
+                    if hasRequests { Text("Friends") }
                 }
-                ForEach(store.friends) { row($0) }
             }
             if !store.sentRequests.isEmpty {
-                Section("Sent requests") {
+                Section("Sent") {
                     ForEach(store.sentRequests) { row($0) }
                 }
+            }
+            if store.friends.isEmpty && !hasRequests {
+                ContentUnavailableView { Label("No friends yet", symbol: .community) }
+                    .listRowBackground(Color.clear)
             }
         }
     }
 
+    private var hasRequests: Bool { !store.requests.isEmpty || !store.sentRequests.isEmpty }
+
     private var searchResults: some View {
-        Section("Results") {
+        Section {
             switch search.status {
             case .idle, .searching:
                 ProgressView().frame(maxWidth: .infinity)
@@ -112,8 +115,8 @@ struct FriendsView: View {
                     Task { await search.run(store.search) }
                 }
             case .empty:
-                Text("No members found. Names are matched from the start.")
-                    .foregroundStyle(.textSecondary)
+                ContentUnavailableView { Label("No results", symbol: .search) }
+                    .listRowBackground(Color.clear)
             case .found:
                 ForEach(search.results) { row($0) }
             }
@@ -130,7 +133,8 @@ struct FriendsView: View {
                 .foregroundStyle(.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if store.working.contains(person.id) {
+            // Until the friends are known, a friend found by searching would show "Add".
+            if store.working.contains(person.id) || !store.hasLoaded {
                 ProgressView()
             } else {
                 actions(for: person)
@@ -141,38 +145,36 @@ struct FriendsView: View {
         .accessibilityIdentifier("friends.row.\(person.id)")
     }
 
-    /// Bordered buttons, so each one is its own target inside a list row.
     @ViewBuilder
     private func actions(for person: ChatPerson) -> some View {
         switch store.relation(to: person.id) {
         case .notFriends:
-            Button("Add") {
+            PersonIconButton(symbol: .addUser, isProminent: true, label: Text("Add \(person.name)")) {
                 run { try await store.add(person) }
             }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Add \(person.name)")
             .accessibilityIdentifier("friends.add.\(person.id)")
         case .requestSent:
-            Button("Cancel") {
+            Button("Requested") {
                 run { try await store.remove(person) }
             }
             .buttonStyle(.bordered)
+            .tint(.textSecondary)
             .accessibilityLabel("Cancel request to \(person.name)")
             .accessibilityIdentifier("friends.withdraw.\(person.id)")
         case .requestReceived:
-            Button("Decline") {
+            PersonIconButton(symbol: .close, label: Text("Decline \(person.name)")) {
                 run { try await store.remove(person) }
             }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Decline \(person.name)")
             .accessibilityIdentifier("friends.decline.\(person.id)")
-            Button("Accept") {
+            PersonIconButton(symbol: .done, isProminent: true, label: Text("Accept \(person.name)")) {
                 run { try await store.accept(person) }
             }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Accept \(person.name)")
             .accessibilityIdentifier("friends.accept.\(person.id)")
         case .friends:
+            PersonIconButton(symbol: .messages, isProminent: true, label: Text("Message \(person.name)")) {
+                openChat = .person(id: person.id, name: person.name)
+            }
+            .accessibilityIdentifier("friends.message.\(person.id)")
             Menu {
                 Button(role: .destructive) {
                     removing = person
@@ -208,4 +210,7 @@ struct FriendsView: View {
         FriendsView()
     }
     .environment(FriendStore())
+    .environment(ChatStore())
+    .environment(AppState())
+    .environment(WorkoutStore())
 }

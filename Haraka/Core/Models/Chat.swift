@@ -18,18 +18,29 @@ enum ChatKind: String, Hashable, Sendable, Codable {
 /// The filter chips on Screen 12.1.
 enum ChatFilter: String, CaseIterable, Identifiable, Hashable, Sendable {
     case all
+    case friends
     case groups
     case coaches
-    case unread
+    /// Every one-to-one chat, for coaches and advisors.
+    case direct
 
     var id: Self { self }
 
     var title: LocalizedStringResource {
         switch self {
         case .all: "All"
+        case .friends: "Friends"
         case .groups: "Groups"
         case .coaches: "Coaches"
-        case .unread: "Unread"
+        case .direct: "Direct"
+        }
+    }
+
+    /// The chips an account sees. Only members have friends and coaches of their own.
+    static func options(for role: UserRole?) -> [ChatFilter] {
+        switch role {
+        case .coach, .advisor: [.all, .direct, .groups]
+        default: [.all, .friends, .groups, .coaches]
         }
     }
 }
@@ -202,6 +213,15 @@ struct ChatMessage: Identifiable, Hashable, Sendable, Codable {
         votes = try values.decodeIfPresent([String: String].self, forKey: .votes) ?? [:]
         createdAt = try values.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
         isRemoved = try values.decodeIfPresent(Bool.self, forKey: .isRemoved) ?? false
+    }
+
+    /// "Khalid joined", shown when someone enters a group's or a challenge's chat. The id is made from
+    /// the person, so leaving and joining again moves the note instead of adding another.
+    static func joined(_ person: ChatPerson, at date: Date) -> ChatMessage {
+        ChatMessage(
+            id: "joined-\(person.id)", kind: .system, senderID: person.id, senderName: person.name,
+            text: String(localized: "\(person.name) joined"), createdAt: date
+        )
     }
 
     /// One line for the inbox and the notification-style preview.

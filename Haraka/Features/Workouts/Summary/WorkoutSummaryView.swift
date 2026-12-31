@@ -49,7 +49,7 @@ struct WorkoutSummaryView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Save Workout", isLoading: isSaving, action: save)
+            PrimaryButton("Save Workout", isLoading: isSaving) { save() }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()
                 .padding(.vertical, Spacing.small)
@@ -62,7 +62,7 @@ struct WorkoutSummaryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .alert("Couldn't save the workout", isPresented: $saveFailed) {
-            Button("Try Again", action: save)
+            Button("Try Again") { save(after: .milliseconds(600)) }
             Button("Close Anyway", role: .destructive, action: onClose)
         } message: {
             Text("Check your internet connection and try again. If you close this screen, the workout may not be saved.")
@@ -99,10 +99,13 @@ struct WorkoutSummaryView: View {
         .padding(.vertical, Spacing.small)
     }
 
-    private func save() {
+    /// - Parameter delay: lets the "Couldn't save" alert finish closing before trying again. If the
+    ///   new try failed while it was still closing, its own alert would never show.
+    private func save(after delay: Duration = .zero) {
         guard !isSaving else { return }
         isSaving = true
         Task {
+            try? await Task.sleep(for: delay)
             do {
                 try await onSave(workout)
             } catch {

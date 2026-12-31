@@ -13,10 +13,11 @@ struct ChallengesView: View {
     /// The draft being edited on New Challenge, if the sheet is open.
     @State private var newChallenge: NewChallengeRequest?
     @State private var declining: Challenge?
+    @State private var accepting: Challenge.ID?
     @State private var errorMessage: LocalizedStringResource?
 
-    /// Scores the saved workouts. An empty history that hasn't loaded, or couldn't, must not
-    /// overwrite the scores with zeros.
+    /// Tries again what `tracksProgress()` couldn't score, for example without internet. An empty
+    /// history that hasn't loaded, or couldn't, must not overwrite the scores with zeros.
     private func recordWorkouts() async {
         guard workoutStore.hasLoaded, !workoutStore.didFailToLoadHistory else { return }
         await store.recordActivity(workoutStore.history)
@@ -51,14 +52,6 @@ struct ChallengesView: View {
             }
             await recordWorkouts()
         }
-        .onChange(of: workoutStore.history.count) {
-            Task { await recordWorkouts() }
-        }
-        // A challenge just created or accepted counts workouts already saved today.
-        // Recording the same scores again changes nothing, so this doesn't loop.
-        .onChange(of: store.challenges) {
-            Task { await recordWorkouts() }
-        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -80,12 +73,10 @@ struct ChallengesView: View {
             titleVisibility: .visible,
             presenting: declining
         ) { challenge in
-            Button("Decline Invitation", role: .destructive) {
+            Button("Decline \(challenge.name)", role: .destructive) {
                 run { try await store.decline(challenge) }
             }
             Button("Keep", role: .cancel) {}
-        } message: { challenge in
-            Text("\(challenge.name) will be removed from your invitations.")
         }
         .alert(
             Text("Something went wrong"),
@@ -148,7 +139,7 @@ struct ChallengesView: View {
         switch filter {
         case .active:
             if shown.isEmpty {
-                emptyState("No active challenges", "Create one and invite your friends.")
+                emptyState("No active challenges")
             }
             CardGrid {
                 ForEach(shown) { challengeLink($0) }
@@ -160,14 +151,14 @@ struct ChallengesView: View {
             }
         case .invites:
             if shown.isEmpty {
-                emptyState("No invitations", "Invitations from friends appear here.")
+                emptyState("No invitations")
             }
             CardGrid {
                 ForEach(shown) { invitationCard($0) }
             }
         case .completed:
             if shown.isEmpty {
-                emptyState("Nothing completed yet", "Finished challenges appear here.")
+                emptyState("Nothing completed yet")
             }
             CardGrid {
                 ForEach(shown) { challengeLink($0) }
@@ -175,11 +166,9 @@ struct ChallengesView: View {
         }
     }
 
-    private func emptyState(_ title: LocalizedStringKey, _ message: LocalizedStringKey) -> some View {
+    private func emptyState(_ title: LocalizedStringKey) -> some View {
         ContentUnavailableView {
             Label(title, symbol: .record)
-        } description: {
-            Text(message)
         }
     }
 
@@ -217,8 +206,12 @@ struct ChallengesView: View {
                 }
                 .accessibilityIdentifier("invite.decline.\(challenge.id)")
 
-                PrimaryButton("Accept") {
-                    run { try await store.accept(challenge) }
+                PrimaryButton("Accept", isLoading: accepting == challenge.id) {
+                    accepting = challenge.id
+                    run {
+                        defer { accepting = nil }
+                        try await store.accept(challenge)
+                    }
                 }
                 .accessibilityIdentifier("invite.accept.\(challenge.id)")
             }
@@ -274,12 +267,9 @@ struct ChallengesView: View {
 
     private func suggestionText(_ friends: [Friend]) -> Text {
         if friends.count == 1, let friend = friends.first {
-            return Text("“10K steps weekend” with \(friend.name)")
+            return Text("10K steps weekend with \(friend.name)")
         }
-        // The level is only known for the sample friends.
-        return friends.allSatisfy { $0.averageDailySteps != nil }
-            ? Text("“10K steps weekend” with \(friends.count) friends at your level")
-            : Text("“10K steps weekend” with \(friends.count) of your friends")
+        return Text("10K steps weekend with \(friends.count) friends")
     }
 
     private func run(_ action: @escaping () async throws -> Void) {
@@ -320,9 +310,11 @@ private struct ChallengeCard: View {
                     ChallengeBadge(text: badgeText)
                 }
 
-                Text(verbatim: summary)
-                    .font(.haraka.subheadline)
-                    .foregroundStyle(.textSecondary)
+                if let summary {
+                    Text(verbatim: summary)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                }
 
                 if let progress {
                     ChallengeProgressBar(value: progress)
@@ -352,25 +344,26 @@ private struct ChallengeCard: View {
         return Text(verbatim: ChallengeFormat.timeLeft(challenge, now: store.now))
     }
 
-    private var summary: String {
+    private var summary: String? {
         let now = store.now
-        // The badge already says when it starts.
         if challenge.phase(at: now) == .upcoming {
-            return String(localized: "Waiting to start · \(challenge.durationDays) days")
+            // The badge says when it starts, except on a team challenge, where it says "Team".
+            return challenge.kind.isTeam ? ChallengeFormat.timeLeft(challenge, now: now) : nil
         }
         if challenge.kind.isTeam {
             let met = challenge.teamDaysMet(at: now)
             let done = String(localized: "\(met) of \(challenge.durationDays) days")
-            let goal = challenge.habitGoal.map { String(localized: "Group goal: \($0)") }
-                ?? String(localized: "Team streak")
+            let goal = challenge.habitGoal ?? String(localized: "Team streak")
             return "\(goal) · \(done)"
         }
-        guard let mine = store.myStanding(in: challenge) else { return "" }
+        guard let mine = store.myStanding(in: challenge) else { return nil }
+        // With no scores everyone would be #1.
+        guard challenge.hasScores else {
+            return challenge.phase(at: now) == .ended ? String(localized: "Nobody scored") : String(localized: "No scores yet")
+        }
         let count = challenge.acceptedParticipants.count
         let score = ChallengeFormat.score(mine.score, challenge.kind)
-        return challenge.phase(at: now) == .ended
-            ? String(localized: "You finished #\(mine.rank) of \(count) · \(score)")
-            : String(localized: "You are #\(mine.rank) of \(count) · \(score)")
+        return String(localized: "#\(mine.rank) of \(count) · \(score)")
     }
 
     /// Team: days done. Competition: the member's score against the leader's.

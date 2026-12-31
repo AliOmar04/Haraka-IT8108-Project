@@ -150,7 +150,7 @@ enum AppSymbol: String, CaseIterable, Sendable {
     case comment = "bubble.left"
     /// Add or show a photo.
     case photo = "photo"
-    /// Community guidelines and privacy notices.
+    /// Group rules.
     case guidelines = "shield"
     /// A private group.
     case privateGroup = "lock"

@@ -395,7 +395,7 @@ private final class SwitchingAccountService: CommunityService {
     func setLiked(_ liked: Bool, postID: CommunityPost.ID) async throws -> CommunityPost {
         throw CommunityError.notFound
     }
-    func addComment(_ text: String, to postID: CommunityPost.ID) async throws -> CommunityPost {
+    func addComment(_ text: String, id: PostComment.ID, to postID: CommunityPost.ID) async throws -> CommunityPost {
         throw CommunityError.notFound
     }
     func setJoined(_ joined: Bool, groupID: CommunityGroup.ID) async throws -> CommunityGroup {

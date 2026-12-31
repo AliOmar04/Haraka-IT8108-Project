@@ -835,6 +835,8 @@ final class HarakaUITests: XCTestCase {
         app.buttons["Send SOS"].tap()
         XCTAssertTrue(app.alerts["SOS not sent"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.alerts["SOS sent"].exists)
+        app.alerts["SOS not sent"].buttons["Try Again"].tap()
+        XCTAssertTrue(app.alerts["SOS not sent"].waitForExistence(timeout: 5), "A second failure is shown too")
         app.alerts["SOS not sent"].buttons["Cancel"].tap()
         XCTAssertTrue(element("live.offline").exists)
     }
@@ -926,6 +928,22 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("friends.withdraw.sample-omar").waitForExistence(timeout: 5), "The request is sent")
     }
 
+    /// Friends → the message button on a friend → the chat with them opens and a message is sent.
+    @MainActor
+    func testMessageAFriendFromTheFriendsList() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+        element("community.friends").tap()
+
+        element("friends.message.khalid").tap()
+        element("chat.input").tap()
+        element("chat.input").typeText("Walk today?")
+        element("chat.send").tap()
+
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Walk today?'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5))
+    }
+
     /// A habit challenge → "I Did It Today" → the button is used up for the day.
     @MainActor
     func testLogAHabitForToday() throws {
@@ -973,6 +991,41 @@ final class HarakaUITests: XCTestCase {
         element("comments.send").tap()
 
         XCTAssertTrue(app.staticTexts["Well done Fatima"].waitForExistence(timeout: 5))
+    }
+
+    /// Tap a post's photo → it opens full screen → swipe to the next, zoom, and close.
+    @MainActor
+    func testPhotoOpensFullScreen() throws {
+        app.terminate()
+        app.launchArguments += ["-photoPosts"]
+        app.launch()
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        // A photo that can't be read offers "Try Again", which must not open the viewer.
+        let broken = app.descendants(matching: .any)["post.card.photo-1"].firstMatch
+        let tryAgain = broken.buttons["Try Again"].firstMatch
+        for _ in 0..<6 where !tryAgain.exists || !tryAgain.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(tryAgain.waitForExistence(timeout: 5))
+        tryAgain.tap()
+        XCTAssertFalse(app.descendants(matching: .any)["viewer.close"].firstMatch.waitForExistence(timeout: 2))
+
+        // The next post has four photos.
+        let card = app.descendants(matching: .any)["post.card.photo-2"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let photo = card.descendants(matching: .any)["post.photo.0"].firstMatch
+        for _ in 0..<6 where !photo.exists || !photo.isHittable { app.swipeUp(velocity: .slow) }
+        photo.tap()
+
+        let first = element("viewer.photo.0")
+        XCTAssertTrue(first.isHittable)
+        app.swipeLeft()
+        let second = element("viewer.photo.1")
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        second.doubleTap()
+        element("viewer.close").tap()
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5), "Back in the feed")
+        XCTAssertTrue(card.exists)
     }
 
     /// Report another member's post → it leaves the feed.
@@ -1249,8 +1302,15 @@ final class HarakaUITests: XCTestCase {
         element("messages.filter.coaches").tap()
         XCTAssertTrue(app.descendants(matching: .any)["messages.row.challenge_weekly-steps-battle"].firstMatch.waitForNonExistence(timeout: 5))
 
-        element("messages.filter.unread").tap()
-        XCTAssertTrue(element("messages.row.group_morning-runners").exists, "Runners has unread messages")
+        let friendRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'messages.row.' AND label CONTAINS 'Fatima K.'")).firstMatch
+        XCTAssertFalse(friendRow.exists, "A friend isn't a coach")
+
+        element("messages.filter.friends").tap()
+        XCTAssertTrue(friendRow.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["messages.row.group_morning-runners"].firstMatch.exists)
+
+        element("messages.filter.groups").tap()
+        XCTAssertTrue(element("messages.row.group_morning-runners").exists)
     }
 
     /// Messages → Steps Battle → write a message → it appears in the chat.
@@ -1988,6 +2048,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("newChat.person.sample-sara").exists)
         // Everyone else is hidden until a search finds them.
         XCTAssertFalse(app.descendants(matching: .any)["newChat.person.sample-ali"].firstMatch.exists)
+
+        // Friends are listed without searching.
+        XCTAssertTrue(element("newChat.person.khalid").exists)
 
         // New Chat's own search field (the Messages list behind it has a different prompt).
         let search = app.searchFields["Search by name"].firstMatch

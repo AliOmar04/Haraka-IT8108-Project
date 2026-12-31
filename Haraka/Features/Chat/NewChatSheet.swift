@@ -4,10 +4,11 @@ import SwiftUI
 /// `onStart` receives the chat to open once the sheet has closed.
 ///
 /// It never lists everyone, so it still works when the app has many members: before anything is
-/// typed it shows the people the member already chats with, and a search (two letters or more)
-/// finds anyone else by the start of their name, a few at a time.
+/// typed it shows the people the member already chats with and their friends, and a search (two
+/// letters or more) finds anyone else by the start of their name, a few at a time.
 struct NewChatSheet: View {
     @Environment(ChatStore.self) private var store
+    @Environment(FriendStore.self) private var friendStore
     @Environment(\.dismiss) private var dismiss
 
     let onStart: (ChatTarget) -> Void
@@ -26,6 +27,7 @@ struct NewChatSheet: View {
     @State private var search = ""
     @State private var isStarting = false
     @State private var didFailToStart = false
+    @State private var failure = ""
 
     private var term: String? { ChatLogic.searchTerm(search) }
     private var isGroup: Bool { chosen.count > 1 }
@@ -36,6 +38,12 @@ struct NewChatSheet: View {
 
     private var recents: [ChatPerson] {
         store.recentPeople.filter { !isChosen($0) }
+    }
+
+    /// Friends the member hasn't chatted with yet. The others are under Recent.
+    private var friends: [ChatPerson] {
+        let recentIDs = Set(store.recentPeople.map(\.id))
+        return friendStore.friends.filter { !recentIDs.contains($0.id) && !isChosen($0) }
     }
 
     /// The people the latest search found, once it matches what is typed. While the text has
@@ -73,20 +81,18 @@ struct NewChatSheet: View {
                     Section {
                         TextField("Group name", text: $groupName)
                             .accessibilityIdentifier("newChat.groupName")
-                    } footer: {
-                        Text("You will be the admin of this group.")
                     }
                 }
 
                 if !chosen.isEmpty {
-                    Section("Chosen") {
+                    Section {
                         ForEach(chosen) { row(for: $0) }
                     }
                 }
 
                 if term != nil {
                     if !foundPeople.isEmpty {
-                        Section("Results") {
+                        Section {
                             ForEach(foundPeople) { row(for: $0) }
                         }
                     } else if !chosen.isEmpty, searchStatus != .found {
@@ -94,13 +100,16 @@ struct NewChatSheet: View {
                         // so the state is one row in the list instead.
                         Section { statusRow }
                     }
-                } else if !recents.isEmpty {
-                    Section {
-                        ForEach(recents) { row(for: $0) }
-                    } header: {
-                        Text("Recent")
-                    } footer: {
-                        Text("Search by name to find anyone else.")
+                } else {
+                    if !recents.isEmpty {
+                        Section("Recent") {
+                            ForEach(recents) { row(for: $0) }
+                        }
+                    }
+                    if !friends.isEmpty {
+                        Section("Friends") {
+                            ForEach(friends) { row(for: $0) }
+                        }
                     }
                 }
             }
@@ -117,6 +126,7 @@ struct NewChatSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(isStarting)
                         .accessibilityIdentifier("newChat.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -134,9 +144,11 @@ struct NewChatSheet: View {
             .alert("Couldn't start the chat", isPresented: $didFailToStart) {
                 Button("OK") {}
             } message: {
-                Text("Check your internet connection and try again.")
+                Text(verbatim: failure)
             }
         }
+        // Closing now would open the chat by itself later.
+        .interactiveDismissDisabled(isStarting)
         // Waits a moment after the last key press, and is cancelled by the next one.
         .task(id: SearchKey(term: term, retry: retry)) { await runSearch() }
     }
@@ -185,11 +197,9 @@ struct NewChatSheet: View {
         if chosen.isEmpty {
             switch searchStatus {
             case .idle:
-                if recents.isEmpty {
+                if recents.isEmpty && friends.isEmpty {
                     ContentUnavailableView {
                         Label("Find people", symbol: .people)
-                    } description: {
-                        Text("Type at least two letters of a name to search for coaches, advisors and other members.")
                     }
                 }
             case .searching:
@@ -215,11 +225,11 @@ struct NewChatSheet: View {
     private var statusRow: some View {
         switch searchStatus {
         case .searching:
-            HStack { ProgressView(); Text("Searching…").foregroundStyle(.textSecondary) }
+            ProgressView().frame(maxWidth: .infinity)
         case .failed:
             Button("Can't search. Try Again") { retry += 1 }
         case .empty:
-            Text("No people found. Names are matched from the start.")
+            Text("No results")
                 .foregroundStyle(.textSecondary)
         case .idle, .found:
             EmptyView()
@@ -268,6 +278,7 @@ struct NewChatSheet: View {
             onStart(target)
             dismiss()
         } catch {
+            failure = ChatRoomStore.message(for: error)
             didFailToStart = true
         }
     }
@@ -279,4 +290,5 @@ struct NewChatSheet: View {
             NewChatSheet { _ in }
         }
         .environment(ChatStore())
+        .environment(FriendStore())
 }

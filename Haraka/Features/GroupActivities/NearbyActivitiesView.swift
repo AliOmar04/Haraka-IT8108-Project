@@ -82,8 +82,6 @@ struct NearbyActivitiesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .alert("No place found", isPresented: $searchFailed) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Try another area, for example Seef, Riffa or Muharraq.")
         }
         .navigationDestination(for: ActivityDetailsRoute.self) { route in
             ActivityDetailsView(activityID: route.id)

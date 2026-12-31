@@ -48,9 +48,7 @@ final class MockChallengeService: ChallengeService {
 
     func accept(_ challengeID: Challenge.ID) async throws -> Challenge {
         try update(challengeID) { challenge in
-            if let index = challenge.participants.firstIndex(where: { $0.id == member.id }) {
-                challenge.participants[index].hasAccepted = true
-            }
+            challenge.accept(memberID: member.id, at: now(), calendar: calendar)
         }
     }
 

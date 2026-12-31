@@ -103,7 +103,7 @@ struct LiveSessionView: View {
             presenting: session.sosResult
         ) { result in
             if result == .failed {
-                Button("Try Again") { sendSOS() }
+                Button("Try Again") { sendSOS(after: .milliseconds(600)) }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
@@ -122,10 +122,13 @@ struct LiveSessionView: View {
         }
     }
 
-    private func sendSOS() {
+    /// - Parameter delay: lets the "SOS not sent" alert finish closing before trying again. If the
+    ///   new try failed while it was still closing, the member would never be told.
+    private func sendSOS(after delay: Duration = .zero) {
         guard !isSendingSOS else { return }
         isSendingSOS = true
         Task {
+            try? await Task.sleep(for: delay)
             await session.sendSOS()
             isSendingSOS = false
         }

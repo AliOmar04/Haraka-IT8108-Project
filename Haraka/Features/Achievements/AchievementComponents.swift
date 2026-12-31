@@ -61,6 +61,20 @@ private struct ProgressTracking: ViewModifier {
     @Environment(WorkoutStore.self) private var workouts
     @Environment(ChallengeStore.self) private var challenges
     @Environment(GroupActivityStore.self) private var activities
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// Saved workouts score in the member's challenges whichever tab is open, so friends see them
+    /// without the member opening Challenges.
+    private struct ScoreKey: Equatable {
+        var workouts: [CompletedWorkout]
+        var challenges: [Challenge]
+    }
+
+    /// `nil` until both have loaded: an empty history that couldn't load must not score zeros.
+    private var scoreKey: ScoreKey? {
+        guard workouts.hasLoaded, !workouts.didFailToLoadHistory, challenges.hasLoaded else { return nil }
+        return ScoreKey(workouts: workouts.history, challenges: challenges.challenges)
+    }
 
     private var stats: ActivityStats {
         ActivityStats(
@@ -103,6 +117,21 @@ private struct ProgressTracking: ViewModifier {
             }
             .task(id: syncKey) {
                 if habits.hasLoaded, wellness.hasLoaded { await habits.sync(with: wellness.days) }
+            }
+            // Recording the same scores again changes nothing, so this doesn't loop.
+            .task(id: scoreKey) {
+                if let scoreKey { await challenges.recordActivity(scoreKey.workouts) }
+            }
+            // Back in the app, perhaps the next day: new invitations and scores, and a new "today".
+            .onChange(of: scenePhase) {
+                guard scenePhase == .active, challenges.hasLoaded else { return }
+                challenges.dayChanged()
+                Task { await challenges.load() }
+            }
+            .task {
+                for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                    challenges.dayChanged()
+                }
             }
             .task(id: stats) { await achievements.update(with: stats) }
     }

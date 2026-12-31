@@ -196,7 +196,7 @@ struct HabitDetailView: View {
                 change { habit.isPaused ? try await store.resume(habit) : try await store.pause(habit) }
             }
             .accessibilityIdentifier("habit.pause")
-            Text("While it's paused, the goal and its reminder are off and your streak is safe.")
+            Text("Pausing keeps your streak.")
                 .font(.haraka.caption)
                 .foregroundStyle(.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

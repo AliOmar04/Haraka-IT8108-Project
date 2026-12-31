@@ -95,10 +95,16 @@ final class MockChatService: ChatService {
             guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
             let needsAdmin = chat.adminIDs.isEmpty
             if chat.kind != .direct, !chat.memberIDs.contains(memberID) || needsAdmin {
-                if !chat.memberIDs.contains(memberID) { chat.memberIDs.append(memberID) }
+                let isNew = !chat.memberIDs.contains(memberID)
+                if isNew { chat.memberIDs.append(memberID) }
                 if needsAdmin { chat.adminIDs = [memberID] }
                 chat.memberNames[memberID] = memberName
                 save(chat)
+                if isNew {
+                    let note = ChatMessage.joined(ChatPerson(id: memberID, name: memberName), at: now())
+                    storedMessages[chat.id]?.removeAll { $0.id == note.id }
+                    append(note, to: chat.id, countsAsActivity: false)
+                }
             }
             return chat
         }
@@ -362,6 +368,10 @@ enum SampleChat {
     static let drMaryam = ChatPerson(id: "sample-maryam", name: "Dr. Maryam (Nutrition)", role: .advisor)
 
     /// People New Chat lists in sample mode.
+    /// A friend in the sample Friends list.
+    static let fatima = ChatPerson(id: "fatima", name: "Fatima K.", role: .member)
+    static let coachIDs: Set<String> = [coachSara.id, drMaryam.id]
+
     static let people = [coachSara, drMaryam, ali, khalid, ahmed]
 
     private static let replies = [
@@ -394,20 +404,22 @@ enum SampleChat {
             votes: ["v1": "option0", "v2": "option0", "v3": "option0", "v4": "option0", "v5": "option1", "v6": "option1"],
             createdAt: ago(hours: 1, minutes: 20)
         )
+        // The sample Steps Battle ends three days from now.
+        let lastDay = now.addingTimeInterval(3 * 86_400).formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US")))
         let stepsMessages = [
             text("steps-1", khalid, "Who is up for the evening walk at Arad Fort?", ago(hours: 2)),
             text("steps-2", ChatPerson(id: memberID, name: memberName, role: .member), "I'm in! 7 PM?", ago(hours: 1, minutes: 50)),
             walk,
             poll,
-            text("steps-3", ali, "2k more steps and I pass you !", ago(minutes: 12)),
+            text("steps-3", ali, "2k more steps and I pass you!", ago(minutes: 12)),
         ]
         let steps = ChatConversation(
             id: stepsID, kind: .challenge, title: "Steps Battle",
             memberIDs: [memberID, ali.id, khalid.id, ahmed.id, "sample-noor", "sample-omar"],
             memberNames: [memberID: memberName, ali.id: ali.name, khalid.id: khalid.name, ahmed.id: ahmed.name,
                           "sample-noor": "Noor", "sample-omar": "Omar"],
-            adminIDs: [memberID], pinned: "Challenge ends Saturday 11:59 PM",
-            lastText: "2k more steps and I pass you !", lastSenderID: ali.id, lastSenderName: ali.name,
+            adminIDs: [memberID], pinned: "Challenge ends \(lastDay) 11:59 PM",
+            lastText: "2k more steps and I pass you!", lastSenderID: ali.id, lastSenderName: ali.name,
             lastMessageAt: ago(minutes: 12), unread: [memberID: 3], reads: [:], createdAt: ago(days: 4)
         )
 
@@ -447,7 +459,17 @@ enum SampleChat {
             lastMessageAt: ago(days: 3), createdAt: ago(days: 20)
         )
 
+        // Fatima K., a friend.
+        let fatimaID = ChatLogic.directID(memberID, fatima.id)
+        let friend = ChatConversation(
+            id: fatimaID, kind: .direct, title: fatima.name,
+            memberIDs: [memberID, fatima.id], memberNames: [memberID: memberName, fatima.id: fatima.name],
+            lastText: "Same time tomorrow?", lastSenderID: fatima.id, lastSenderName: fatima.name,
+            lastMessageAt: ago(hours: 5), createdAt: ago(days: 12)
+        )
+
         let messages: [String: [ChatMessage]] = [
+            fatimaID: [text("fatima-1", fatima, "Same time tomorrow?", ago(hours: 5))],
             stepsID: stepsMessages,
             saraID: [
                 text("sara-1", ChatPerson(id: memberID, name: memberName, role: .member), "Finished the upper body session.", ago(hours: 1)),
@@ -457,6 +479,6 @@ enum SampleChat {
             maryamID: [text("maryam-1", drMaryam, "Sent you a new meal plan", ago(days: 3))],
             "live_sunset-walk": [text("sunset-1", ali, "Location sharing ended", ago(days: 1))],
         ]
-        return ([steps, sara, runners, sunset, maryam], messages)
+        return ([steps, sara, runners, friend, sunset, maryam], messages)
     }
 }

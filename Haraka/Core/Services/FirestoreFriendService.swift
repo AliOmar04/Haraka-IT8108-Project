@@ -101,16 +101,24 @@ final class FirestoreFriendService: FriendService {
         try await withDeadline(timeout) {
             // The request may have been withdrawn since it was shown.
             guard try await reference.getDocument().exists else { throw FriendError.notFound }
-            try await reference.updateData(["status": Friendship.Status.accepted.rawValue])
         }
+        try await queued { try await reference.updateData(["status": Friendship.Status.accepted.rawValue]) }
     }
 
     func remove(_ friendshipID: Friendship.ID) async throws {
         let reference = collection.document(friendshipID)
-        try await withDeadline(timeout) {
-            // Already removed by the other member: nothing left to do.
-            guard try await reference.getDocument().exists else { return }
-            try await reference.delete()
+        // Already removed by the other member: nothing left to do.
+        guard try await withDeadline(timeout, { try await reference.getDocument().exists }) else { return }
+        try await queued { try await reference.delete() }
+    }
+
+    /// Runs a write and waits for the server. No answer in time isn't a failure: Firestore keeps the
+    /// write, already shows it, and delivers it when the connection is back.
+    private func queued(_ write: @escaping () async throws -> Void) async throws {
+        do {
+            try await withDeadline(timeout, write)
+        } catch is DeadlineError {
+            return
         }
     }
 

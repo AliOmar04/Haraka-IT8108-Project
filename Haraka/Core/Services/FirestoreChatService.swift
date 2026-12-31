@@ -123,6 +123,7 @@ final class FirestoreChatService: ChatService {
             return try await startDirectChat(with: ChatPerson(id: personID, name: target.title))
         }
         let reference = chatsCollection.document(target.id)
+        let notes = messageCollection(target.id)
         let member = memberID
         let name = memberName
         let date = now()
@@ -135,6 +136,7 @@ final class FirestoreChatService: ChatService {
                 // Opening a group or a challenge chat for the first time joins it. If its last
                 // admin has left, whoever opens it next takes over, so someone can still moderate.
                 let needsAdmin = chat.adminIDs.isEmpty
+                let isNew = !chat.memberIDs.contains(member)
                 if chat.kind != .direct, !chat.memberIDs.contains(member) || needsAdmin {
                     var fields: [String: Any] = [
                         "memberIDs": FieldValue.arrayUnion([member]),
@@ -145,7 +147,12 @@ final class FirestoreChatService: ChatService {
                         chat.adminIDs = [member]
                     }
                     try await reference.setData(fields, merge: true)
-                    if !chat.memberIDs.contains(member) { chat.memberIDs.append(member) }
+                    if isNew {
+                        chat.memberIDs.append(member)
+                        // Being in the chat matters more than the note, so a failed note is ignored.
+                        let note = ChatMessage.joined(ChatPerson(id: member, name: name), at: date)
+                        try? await notes.document(note.id).setData(Firestore.Encoder().encode(note))
+                    }
                     chat.memberNames[member] = name
                 }
                 return chat
@@ -194,7 +201,11 @@ final class FirestoreChatService: ChatService {
                 id: id, kind: .direct, title: person.name,
                 memberIDs: [member, person.id], memberNames: [member: name, person.id: person.name], createdAt: date
             )
-            try await reference.setData(try Firestore.Encoder().encode(chat))
+            do {
+                try await reference.setData(try Firestore.Encoder().encode(chat))
+            } catch where error.isFirestoreRefusal {
+                throw await Self.reason(for: member)
+            }
             return chat
         }
     }
@@ -213,7 +224,13 @@ final class FirestoreChatService: ChatService {
         let fields = try Firestore.Encoder().encode(chat)
         let reference = chatsCollection.document(chat.id)
 
-        try await withDeadline(timeout) { try await reference.setData(fields) }
+        // Queued, so a slow connection doesn't say it failed and leave a second group behind on
+        // the next try.
+        do {
+            try await queued { try await reference.setData(fields) }
+        } catch where error.isFirestoreRefusal {
+            throw await Self.reason(for: memberID)
+        }
         return chat
     }
 
@@ -253,8 +270,8 @@ final class FirestoreChatService: ChatService {
                 throw ChatError.notFound
             }
             guard ChatLogic.canManagePeople(in: chat, viewer: member) else { throw ChatError.notAllowed }
-            try await batch.commit()
         }
+        try await queued { try await batch.commit() }
     }
 
     // MARK: ChatService: messages
@@ -392,16 +409,26 @@ final class FirestoreChatService: ChatService {
 
     // MARK: Helpers
 
+    /// Why the database refused a write: the member is suspended, or no longer in the chat.
+    private static func reason(for memberID: String) async -> ChatError {
+        await FirebaseAdminService.isSanctioned(memberID) ? .suspended : .notAllowed
+    }
+
     /// Writes a message and updates the chat's latest message and everyone's unread count together.
     private func post(_ message: ChatMessage, in chatID: String) async throws {
-        // A suspended or banned member can still read, but not send.
-        if await FirebaseAdminService.isSanctioned(message.senderID) { throw ChatError.suspended }
+        // A suspended or banned member can still read, but not send. Only what the phone knows is
+        // checked first, so a weak connection doesn't hold the message back; the Firestore rules
+        // refuse it anyway. The server is asked before saying no, as a suspension may be over.
+        if await FirebaseAdminService.isSanctioned(message.senderID, source: .cache),
+           await FirebaseAdminService.isSanctioned(message.senderID) { throw ChatError.suspended }
         let chat = try await fetchChat(chatID)
         // Removed from a private group while the chat was still open.
         guard ChatLogic.mayTakePart(in: chat, viewer: message.senderID) else { throw ChatError.notAllowed }
         let chatReference = chatsCollection.document(chatID)
 
-        var unread: [String: Any] = [message.senderID: 0]
+        // Not the sender's own count: a nudge is sent without opening the chat, so messages waiting
+        // there are still unread. An open chat marks itself read.
+        var unread: [String: Any] = [:]
         for other in chat.memberIDs where other != message.senderID {
             unread[other] = FieldValue.increment(Int64(1))
         }
@@ -416,7 +443,11 @@ final class FirestoreChatService: ChatService {
         let batch = database.batch()
         batch.setData(try Firestore.Encoder().encode(message), forDocument: messageCollection(chatID).document(message.id))
         batch.setData(chatFields, forDocument: chatReference, merge: true)
-        try await queued { try await batch.commit() }
+        do {
+            try await queued { try await batch.commit() }
+        } catch where error.isFirestoreRefusal {
+            throw await Self.reason(for: message.senderID)
+        }
     }
 
     private func fetchChat(_ chatID: String) async throws -> ChatConversation {

@@ -25,8 +25,11 @@ final class ChatStore {
     var memberName: String { service.memberName }
 
     /// The inbox as the filter chips and the search field show it, newest first.
-    var visibleConversations: [ChatConversation] {
-        ChatLogic.inbox(conversations, filter: filter, search: searchText, memberID: memberID)
+    func visibleConversations(friendIDs: Set<String> = [], coachIDs: Set<String> = []) -> [ChatConversation] {
+        ChatLogic.inbox(
+            conversations, filter: filter, search: searchText, memberID: memberID,
+            friendIDs: friendIDs, coachIDs: coachIDs
+        )
     }
 
     var unreadTotal: Int {
@@ -42,6 +45,8 @@ final class ChatStore {
             watchedMemberID = memberID
             conversations = []
             hasLoaded = false
+            searchText = ""
+            filter = .all
         }
         didFailToLoad = false
 
@@ -103,8 +108,9 @@ final class ChatStore {
         await service.close(ChatTarget.group(id: groupID, name: "").id)
     }
 
-    /// Makes the chat of a group or challenge the member just created, so they are its admin, not
-    /// whoever opens it first. If it fails, the chat is made when someone opens it.
+    /// Enters the chat of a group or challenge the member just created or joined, without showing it.
+    /// Whoever creates it is its admin, and joining leaves a "Khalid joined" note. If it fails, it
+    /// happens when they open the chat.
     func prepareChat(for target: ChatTarget) async {
         _ = try? await service.open(target)
     }
@@ -331,9 +337,12 @@ final class ChatRoomStore {
         let latest = messages.last
         guard latest?.id != lastMarkedMessageID || !hasMarkedRead else { return }
         let isFirstTime = !hasMarkedRead
+        // Everything since last time: someone else's message can arrive together with the member's own.
+        let lastMarked = messages.lastIndex { $0.id == lastMarkedMessageID }
+        let newMessages = messages.suffix(from: lastMarked.map { $0 + 1 } ?? 0)
         hasMarkedRead = true
         lastMarkedMessageID = latest?.id
-        guard isFirstTime || latest?.senderID != memberID, !isNoLongerMember else { return }
+        guard isFirstTime || newMessages.contains(where: { $0.senderID != memberID }), !isNoLongerMember else { return }
         try? await service.markRead(target.id)
     }
 
@@ -363,8 +372,9 @@ final class ChatRoomStore {
         guard !text.isEmpty else { return }
         draft = ""
         lastTypingSent = nil
-        if await send(.text(text)) == false, draft.isEmpty {
-            draft = text
+        if await send(.text(text)) == false {
+            // The next message may already be started: keep both.
+            draft = draft.isEmpty ? text : text + "\n" + draft
         }
         await service.updatePresence(in: target.id, typing: false)
     }

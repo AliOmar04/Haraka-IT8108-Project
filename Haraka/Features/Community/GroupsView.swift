@@ -49,8 +49,6 @@ struct GroupsView: View {
         if joined.isEmpty && others.isEmpty {
             ContentUnavailableView {
                 Label("No groups yet", symbol: .community)
-            } description: {
-                Text("Groups near you appear here.")
             }
         }
         if !joined.isEmpty {

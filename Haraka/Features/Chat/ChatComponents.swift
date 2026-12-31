@@ -2,10 +2,12 @@ import SwiftUI
 
 // Pieces of the chat screens (12.1 Messages and 12.2 Group Chat).
 
-/// The round or rounded-square icon of a chat: a person for a direct chat, a trophy for a challenge,
-/// a route for a live activity and two people for a group.
+/// The picture of a chat: a person for a direct chat, a trophy for a challenge, a route for a live
+/// activity, and the first letters of its name for a group, so two groups never look the same.
 struct ChatIcon: View {
     let kind: ChatKind
+    /// The chat's name, for a group's letters.
+    var title = ""
     var size: CGFloat = Size.iconCircle
 
     private var symbol: AppSymbol {
@@ -20,7 +22,7 @@ struct ChatIcon: View {
     private var foreground: Color {
         switch kind {
         case .direct: .ai
-        case .group: .textPrimary
+        case .group: .lagoonStrong
         case .challenge: .reward
         case .live: .textLink
         }
@@ -29,19 +31,33 @@ struct ChatIcon: View {
     private var background: Color {
         switch kind {
         case .direct: .indigoTint
-        case .group: .border
+        case .group: .lagoonTint
         case .challenge: .amberTint
         case .live: .igniteTint
         }
     }
 
     var body: some View {
-        Image(symbol: symbol)
-            .font(.haraka.subheadline)
+        picture
             .foregroundStyle(foreground)
             .frame(width: size, height: size)
             .background(background, in: kind == .direct ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous)))
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        let initials = ChatLogic.initials(of: title)
+        if kind == .group, !initials.isEmpty {
+            Text(verbatim: initials)
+                .font(.haraka.subheadline.bold())
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(2)
+        } else {
+            Image(symbol: symbol)
+                .font(.haraka.subheadline)
+        }
     }
 }
 
@@ -59,6 +75,8 @@ struct PinnedBanner: View {
             Text("\(Text("Pinned:").bold()) \(Text(verbatim: text))")
                 .font(.haraka.subheadline)
                 .foregroundStyle(.textPrimary)
+                // A long announcement must leave room for the chat. The message itself has the rest.
+                .lineLimit(3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.cardGap)
@@ -143,19 +161,19 @@ struct PollCard: View {
                     .foregroundStyle(.textSecondary)
             }
 
-            Label {
-                Text(verbatim: message.text)
-            } icon: {
-                Image(symbol: .poll)
-            }
-            .font(.haraka.headline)
-            .foregroundStyle(.textPrimary)
-
             if message.isRemoved {
                 Text("Message removed")
                     .font(.haraka.body.italic())
                     .foregroundStyle(.textSecondary)
             } else {
+                Label {
+                    Text(verbatim: message.text)
+                } icon: {
+                    Image(symbol: .poll)
+                }
+                .font(.haraka.headline)
+                .foregroundStyle(.textPrimary)
+
                 ForEach(message.pollOptions) { option in
                     optionRow(option, isChosen: option.id == myVote)
                 }

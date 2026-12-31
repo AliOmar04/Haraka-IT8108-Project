@@ -25,10 +25,10 @@ struct CreateGroupView: View {
                 Section {
                     TextField("Group name", text: $draft.name)
                         .accessibilityIdentifier("createGroup.name")
-                    TextField("What is it about? (optional)", text: $draft.about, axis: .vertical)
+                    TextField("Description", text: $draft.about, axis: .vertical)
                         .lineLimit(2...5)
                         .accessibilityIdentifier("createGroup.about")
-                    TextField("Place, e.g. Seef (optional)", text: $draft.location)
+                    TextField("Place", text: $draft.location)
                         .accessibilityIdentifier("createGroup.location")
                 } footer: {
                     if draft.isTooLong {
@@ -41,15 +41,8 @@ struct CreateGroupView: View {
                         .accessibilityIdentifier("createGroup.public")
                 } footer: {
                     Text(draft.isPublic
-                         ? "Anyone can see its posts and members."
-                         : "Only people who join can see its posts and members.")
-                }
-                Section {
-                    ForEach(SampleCommunity.defaultRules, id: \.self) { Text(verbatim: $0) }
-                } header: {
-                    Text("Group rules")
-                } footer: {
-                    Text("You will be the host of this group. You can delete it later.")
+                         ? "Anyone can see its posts."
+                         : "Only members can see its posts.")
                 }
             }
             .disabled(isWorking)

@@ -26,7 +26,7 @@ struct ChatMembersSheet: View {
                     addSection
                 }
 
-                Section("In this chat") {
+                Section {
                     ForEach(room.people) { memberRow($0) }
                 }
 
@@ -55,12 +55,10 @@ struct ChatMembersSheet: View {
                 titleVisibility: .visible,
                 presenting: removing
             ) { person in
-                Button("Remove", role: .destructive) {
+                Button("Remove \(person.name)", role: .destructive) {
                     change(person) { try await room.removePerson(person) }
                 }
                 Button("Keep", role: .cancel) {}
-            } message: { person in
-                Text("\(person.name) will no longer see this chat.")
             }
             .confirmationDialog("Leave this group?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
                 Button("Leave Group", role: .destructive) {
@@ -89,12 +87,8 @@ struct ChatMembersSheet: View {
     // MARK: Adding
 
     private var addSection: some View {
-        Section("Add people") {
-            TextField("Search by name", text: $search.text)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .accessibilityIdentifier("members.search")
+        Section {
+            AddPersonField(prompt: "Add someone by name", text: $search.text, identifier: "members.search")
 
             switch search.status {
             case .idle:
@@ -106,7 +100,7 @@ struct ChatMembersSheet: View {
                     Task { await search.run(room.searchPeople) }
                 }
             case .empty:
-                Text("No people found. Names are matched from the start.")
+                Text("No results")
                     .foregroundStyle(.textSecondary)
             case .found:
                 ForEach(search.results) { foundRow($0) }
@@ -120,16 +114,15 @@ struct ChatMembersSheet: View {
             if working == person.id {
                 ProgressView()
             } else if room.isMember(person.id) {
-                Text("In this chat")
-                    .font(.haraka.subheadline)
+                Image(symbol: .done)
                     .foregroundStyle(.textSecondary)
+                    .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
+                    .accessibilityLabel("In this chat")
             } else {
-                Button("Add") {
+                PersonIconButton(symbol: .addUser, isProminent: true, label: Text("Add \(person.name)")) {
                     change(person) { try await room.addPerson(person) }
                 }
-                .buttonStyle(.bordered)
                 .disabled(working != nil)
-                .accessibilityLabel("Add \(person.name)")
                 .accessibilityIdentifier("members.add.\(person.id)")
             }
         }
