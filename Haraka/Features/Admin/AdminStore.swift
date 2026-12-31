@@ -38,21 +38,36 @@ final class AdminStore {
     /// the load fail. The numbers, flagged groups and the account list keep what they had if
     /// they can't be read, so one refused read doesn't hide every admin screen.
     func load() async {
+        // A live update, a pull to refresh and opening a tab can load at the same time. Only the
+        // newest load is kept, so an older, slower one never puts back a list without a new report.
+        loadCount += 1
+        let thisLoad = loadCount
         do {
-            reports = try await service.reports()
-            applications = try await service.applications()
-            sanctions = try await service.sanctions().sorted { $0.startedAt > $1.startedAt }
+            let reports = try await service.reports()
+            let applications = try await service.applications()
+            let sanctions = try await service.sanctions().sorted { $0.startedAt > $1.startedAt }
+            guard thisLoad == loadCount else { return }
+            self.reports = reports
+            self.applications = applications
+            self.sanctions = sanctions
             didFailToLoad = false
         } catch {
+            guard thisLoad == loadCount else { return }
             didFailToLoad = true
         }
-        if let stats = try? await service.platformStats() { self.stats = stats }
-        if let groups = try? await service.flaggedGroups() { flaggedGroups = groups }
-        if let users = try? await service.users() {
+        let stats = try? await service.platformStats()
+        let groups = try? await service.flaggedGroups()
+        let users = try? await service.users()
+        guard thisLoad == loadCount else { return }
+        if let stats { self.stats = stats }
+        if let groups { flaggedGroups = groups }
+        if let users {
             self.users = users.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         hasLoaded = true
     }
+
+    @ObservationIgnored private var loadCount = 0
 
     /// Loads again each time a report or application changes in the database, until the task is
     /// cancelled. Returns straight away when there is nothing live to follow (sample data).

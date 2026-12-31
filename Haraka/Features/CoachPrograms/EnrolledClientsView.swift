@@ -33,6 +33,7 @@ struct EnrolledClientsView: View {
                     }
                 }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

@@ -41,6 +41,7 @@ struct ReviewReportView: View {
                 reportedContent(for: report)
                 details(for: report)
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
@@ -116,10 +117,15 @@ struct ReviewReportView: View {
                             .foregroundStyle(.textSecondary)
                     }
                 }
-                Text(verbatim: report.text)
-                    .font(.haraka.body)
-                    .foregroundStyle(.textPrimary)
-                if report.hasPhoto {
+                if !report.text.isEmpty {
+                    Text(verbatim: report.text)
+                        .font(.haraka.body)
+                        .foregroundStyle(.textPrimary)
+                }
+                if let photoURLs = report.photoURLs, !photoURLs.isEmpty {
+                    PostPhotos(photos: photoURLs.map(PostPhoto.online), author: report.authorHandle)
+                        .accessibilityIdentifier("report.photos")
+                } else if report.hasPhoto {
                     Label("Photo attached", symbol: .photo)
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)

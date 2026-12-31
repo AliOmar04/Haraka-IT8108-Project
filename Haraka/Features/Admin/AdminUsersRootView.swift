@@ -43,6 +43,8 @@ struct AdminUsersRootView: View {
         .navigationTitle("Users")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $search, prompt: "Search by name")
+        // Pull down for accounts made since the list was loaded.
+        .refreshable { await store.load() }
         .task {
             if !store.hasLoaded { await store.load() }
         }

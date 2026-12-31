@@ -80,19 +80,30 @@ struct ProfileFactsCard: View {
     }
 }
 
-/// Signs out and goes back to the sign-in screen. On every role's Profile.
-/// (Kept the old accessibility identifier so the UI tests that switch role still work.)
+/// Signs out and goes back to the sign-in screen, after the person confirms it. On every role's
+/// Profile. (Kept the old accessibility identifier so the UI tests that switch role still work.)
 struct SwitchRoleButton: View {
     @Environment(AppState.self) private var appState
+    @State private var isConfirming = false
 
     var body: some View {
         SecondaryButton("Sign out", symbol: .signOut) {
-            Task {
-                try? await appState.signOut()
-            }
+            isConfirming = true
         }
         .frame(maxWidth: Size.controlMaxWidth)
         .accessibilityIdentifier("devLauncher.switchRole")
+        // The standard iOS confirmation: a sheet from the bottom on iPhone, a popover on iPad.
+        .confirmationDialog("Sign out of Haraka?", isPresented: $isConfirming, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) {
+                Task {
+                    try? await appState.signOut()
+                }
+            }
+            .accessibilityIdentifier("signOut.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You'll need your email and password to sign in again.")
+        }
     }
 }
 

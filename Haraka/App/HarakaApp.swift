@@ -189,7 +189,7 @@ import UserNotifications
             // The diary belongs to the signed-in member. Their advisor reads it from the same place.
             nutritionService = FirestoreNutritionService(memberID: accountID)
             advisorService = FirestoreAdvisorService(userID: accountID, userName: accountName)
-            // A member's form video reaches their coach, and the coach's feedback comes back (Feature 13).
+            // A workout a member sends reaches their coach, and the coach's feedback comes back (Feature 13).
             coachService = FirestoreCoachService(
                 accountID: accountID,
                 accountName: accountName,

@@ -94,6 +94,7 @@ struct FindExpertView: View {
 /// One expert in the list: name with the verified badge, specialties, rating and price.
 private struct ExpertRow: View {
     let expert: Expert
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         NavigationLink(value: TrainDestination.expertProfile(name: expert.name, id: expert.id)) {
@@ -124,6 +125,20 @@ private struct ExpertRow: View {
                             .foregroundStyle(.igniteStrong)
                             .accessibilityHidden(true)
                         Text(verbatim: "\(expert.ratingText) · \(expert.priceText)")
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                    }
+                    // iPad has room to say more about each expert before opening their profile.
+                    if sizeClass == .regular {
+                        if !expert.bio.isEmpty {
+                            Text(verbatim: expert.bio)
+                                .font(.haraka.subheadline)
+                                .foregroundStyle(.textPrimary)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .padding(.top, Spacing.xSmall)
+                        }
+                        Text("\(expert.yearsExperience) years · \(expert.languages.joined(separator: ", "))")
                             .font(.haraka.subheadline)
                             .foregroundStyle(.textSecondary)
                     }
@@ -163,8 +178,6 @@ extension ExpertKind {
 extension ExpertFilter {
     var title: LocalizedStringKey {
         switch self {
-        case .online: "Online"
-        case .inPerson: "In person"
         case .female: "Female coach"
         case .arabic: "Arabic"
         case .beginner: "Beginner"

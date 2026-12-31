@@ -202,7 +202,7 @@ private struct AIIntroCard: View {
 
     private var engineText: LocalizedStringKey {
         switch engine {
-        case .cloud: "Your wellness coach · Powered by Gemini"
+        case .cloud: "Your wellness coach"
         case .onDevice: "Your wellness coach · Runs on your iPhone"
         case .offline, .guarded, .safety: "Your wellness coach · Works offline"
         }
@@ -289,14 +289,14 @@ private struct AIBubble: View {
         .accessibilityLabel(Text(isFromMember ? "You: \(text)" : "Haraka AI: \(text)"))
     }
 
+    /// Shown only when something other than Gemini answered. Gemini is the normal case.
     private var sourceLabel: LocalizedStringKey? {
         switch source {
-        case .cloud: "Gemini"
+        case .cloud, nil: nil
         case .onDevice: "On-device AI"
         case .offline: "Offline coach"
         case .guarded: "Safety check"
         case .safety: "Safety answer"
-        case nil: nil
         }
     }
 }

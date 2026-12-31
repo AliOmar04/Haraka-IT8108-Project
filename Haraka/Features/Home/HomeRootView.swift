@@ -14,6 +14,11 @@ struct HomeRootView: View {
     @Environment(AppState.self) private var appState
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The whole screen, bars included, so it doesn't change while the large title shrinks.
+    @State private var screenSize: CGSize = .zero
     /// The workout shown in the full-screen Active Workout flow (Feature 4), if one is running.
     @State private var activeWorkout: WorkoutPlan?
 
@@ -25,6 +30,12 @@ struct HomeRootView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            CGSize(
+                width: proxy.size.width,
+                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
+        } action: { screenSize = $0 }
         .background(.appBackground)
         .clearsFloatingTabBar()
         .navigationTitle(greeting)
@@ -82,21 +93,107 @@ struct HomeRootView: View {
                     Task { await store.load() }
                 }
             }
+        } else if sizeClass == .regular && !typeSize.isAccessibilitySize {
+            wideContent
         } else {
-            // iPhone: one column, as in the prototype. iPad: the score on the left, what to do
-            // next on the right.
-            AdaptiveColumns {
-                if store.isHot, let feelsLike = store.context.feelsLikeCelsius {
-                    HeatBanner(feelsLikeCelsius: feelsLike)
+            // One column, as in the prototype.
+            heatBanner
+            scoreCard
+            stats
+            todayCard
+            AIPlanTodayCard()
+            habitsCard
+            askAICard
+        }
+    }
+
+    @ViewBuilder
+    private var heatBanner: some View {
+        if store.isHot, let feelsLike = store.context.feelsLikeCelsius {
+            HeatBanner(feelsLikeCelsius: feelsLike)
+        }
+    }
+
+    // MARK: iPad
+
+    /// The status bar, tab bar and large title above the cards, and the + button below them.
+    private static let wideBarsHeight: CGFloat = 270
+
+    /// iPad: larger cards with their details, stretched so together they fill the screen.
+    /// Upright, the score is on top. Sideways, it is beside what to do next.
+    private var wideContent: some View {
+        let isSideways = screenSize.width > screenSize.height
+        return VStack(spacing: Spacing.cardGap) {
+            heatBanner
+            if isSideways {
+                HStack(alignment: .top, spacing: Spacing.columnGap) {
+                    VStack(spacing: Spacing.cardGap) {
+                        wideScoreCard(ringSize: 200)
+                        stats
+                        askAICard
+                    }
+                    VStack(spacing: Spacing.cardGap) {
+                        AIPlanTodayCard()
+                        HStack(alignment: .top, spacing: Spacing.cardGap) {
+                            wideWorkoutCard
+                            wideHabitsCard
+                        }
+                    }
                 }
-                scoreCard
+            } else {
+                wideScoreCard(ringSize: 240)
                 stats
-            } trailing: {
-                todayCard
-                AIPlanTodayCard()
-                habitsCard
                 askAICard
+                AIPlanTodayCard()
+                HStack(alignment: .top, spacing: Spacing.cardGap) {
+                    wideWorkoutCard
+                    wideHabitsCard
+                }
             }
+        }
+        .fixedSize(horizontal: false, vertical: screenSize == .zero)
+        .frame(minHeight: max(screenSize.height - Self.wideBarsHeight, 0), alignment: .top)
+    }
+
+    private func wideScoreCard(ringSize: CGFloat) -> some View {
+        let day = today
+        return scoreLink(store.scores(for: day)) {
+            HomeWideScoreCard(scores: store.scores(for: day), day: day, targets: store.targets, ringSize: ringSize)
+        }
+    }
+
+    @ViewBuilder
+    private var wideWorkoutCard: some View {
+        if let program = workoutStore.program {
+            HomeWideWorkoutCard(plan: program.nextWorkout, coachName: program.coachName) {
+                activeWorkout = program.nextWorkout
+            }
+        } else {
+            let kinds = WorkoutKind.allCases.filter { workoutStore.quickStart($0) != nil }
+            if !kinds.isEmpty {
+                HomeWideQuickStartCard(kinds: Array(kinds.prefix(5))) { activeWorkout = workoutStore.quickStart($0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var wideHabitsCard: some View {
+        if let habits = habitStore.summary {
+            NavigationLink(value: HomeDestination.habits) {
+                HomeWideHabitsCard(
+                    title: Text("Today's habits · \(habits.done) of \(habits.total) done"),
+                    subtitle: habitsSubtitle(habits),
+                    habits: habitStore.due(on: habitStore.now),
+                    value: { $0.kind.value(in: store.today) ?? $0.counts[habitStore.todayKey] ?? 0 },
+                    isDone: { habitStore.isDone($0, on: habitStore.now) }
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.habits")
+        } else {
+            NavigationLink(value: HomeDestination.habits) { HomeWideHabitIdeasCard() }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.habits")
         }
     }
 
@@ -108,7 +205,7 @@ struct HomeRootView: View {
 
     private var scoreCard: some View {
         let scores = store.scores(for: today)
-        return NavigationLink(value: HomeDestination.wellnessScore) {
+        return scoreLink(scores) {
             HarakaCard {
                 AccessibleRow(spacing: Spacing.cardPadding) {
                     WellnessRings(scores: scores)
@@ -121,6 +218,11 @@ struct HomeRootView: View {
             }
             .contentShape(.rect)
         }
+    }
+
+    /// The score card opens Wellness Score (3.2), and VoiceOver reads it as one sentence.
+    private func scoreLink(_ scores: PillarScores, @ViewBuilder card: () -> some View) -> some View {
+        NavigationLink(value: HomeDestination.wellnessScore, label: card)
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Wellness Score \(scores.overall)")

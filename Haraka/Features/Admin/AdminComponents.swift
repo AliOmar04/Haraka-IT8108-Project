@@ -119,7 +119,7 @@ struct DailySignUpsCard: View {
                 }
             }
         }
-        .frame(height: Size.adminChartHeight)
+        .chartHeight(Size.adminChartHeight)
     }
 
     /// "Busiest day Saturday, 120 sign-ups" for VoiceOver.

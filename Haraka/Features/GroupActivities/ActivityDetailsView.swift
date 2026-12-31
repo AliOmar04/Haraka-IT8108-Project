@@ -271,7 +271,7 @@ private struct RouteMap: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .frame(height: 200)
+        .chartHeight(200)
         .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)

@@ -152,7 +152,11 @@ struct CreateChallengeView: View {
     private var typeTiles: some View {
         LazyVGrid(
             // One tile per row at accessibility sizes, so the type names aren't split mid-word.
-            columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : 150), spacing: Spacing.tileGap, alignment: .top)],
+            // Otherwise two per row: the wider iPad sheet would fit three and leave the fourth alone.
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: Spacing.tileGap, alignment: .top),
+                count: typeSize.isAccessibilitySize ? 1 : 2
+            ),
             spacing: Spacing.tileGap
         ) {
             ForEach(ChallengeKind.allCases) { typeTile($0) }

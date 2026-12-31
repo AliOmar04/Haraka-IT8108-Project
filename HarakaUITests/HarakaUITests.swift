@@ -437,6 +437,23 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("quickLog.toast").label.contains("8h"), "Sleep was logged")
     }
 
+    /// Sign out asks first, and Cancel keeps the person signed in.
+    @MainActor
+    func testSignOutAsksForConfirmation() throws {
+        signIn(as: "member")
+        element("tab.member.profile").tap()
+
+        element("devLauncher.switchRole").tap()
+        XCTAssertTrue(element("signOut.confirm").exists, "Sign out asks first")
+        // The dialog opens beside the button; tapping outside it cancels, as anywhere in iOS.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["signOut.confirm"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("tab.member.profile").exists, "Cancelling keeps the member signed in")
+
+        signOut()
+        XCTAssertTrue(app.descendants(matching: .any)["tab.member.profile"].waitForNonExistence(timeout: 5), "Confirming signs out")
+    }
+
     /// What one person logged is gone after signing out, so the next person starts clean.
     @MainActor
     func testSigningOutClearsWhatTheLastPersonLogged() throws {
@@ -447,7 +464,7 @@ final class HarakaUITests: XCTestCase {
         element("quickLog.cancel").tap()
 
         element("tab.member.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "member")
 
         element("quickLog.button").tap()
@@ -1126,11 +1143,11 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "coach")
         XCTAssertTrue(element("coach.stats").exists)
 
-        // Fatima's form-check video is first in "Needs attention".
+        // Fatima's finished workout waits in "Needs attention".
         element("coach.attention.client-fatima").tap()
         XCTAssertTrue(element("review.summary").label.contains("Lower Body B"))
         XCTAssertTrue(element("review.heartRate").exists)
-        XCTAssertTrue(element("review.video").exists)
+        XCTAssertFalse(app.descendants(matching: .any)["review.video"].exists, "Form videos are no longer sent")
 
         let send = element("review.send")
         XCTAssertFalse(send.isEnabled, "Feedback needs a cue or text")
@@ -1398,14 +1415,17 @@ final class HarakaUITests: XCTestCase {
     // MARK: - Coach feedback, member side (Feature 13)
 
     @MainActor
-    func testMemberSeesCoachFeedbackScreenAndCannotSendWithoutAVideo() throws {
+    func testMemberSendsAWorkoutToTheCoach() throws {
         signIn(as: "member")
         element("tab.member.train").tap()
         element("train.coachFeedback").tap()
 
-        XCTAssertTrue(element("memberFeedback.send").waitForExistence(timeout: 5), "The form video card is shown")
-        XCTAssertFalse(element("memberFeedback.send").isEnabled, "Send waits for a chosen video")
+        let send = element("memberFeedback.send")
+        XCTAssertTrue(element("memberFeedback.workout").exists, "The member picks a workout, with no video")
         XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Sent"].waitForExistence(timeout: 5), "The button confirms it was sent")
     }
 
     @MainActor
@@ -1436,7 +1456,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
 
         element("tab.member.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
 
@@ -1459,7 +1479,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
 
         element("tab.member.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
         element("schedule.accept.0").tap()
@@ -1494,7 +1514,7 @@ final class HarakaUITests: XCTestCase {
         hour.tap()
 
         element("tab.coach.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "member")
         element("tab.member.train").tap()
         openFindAnExpert()
@@ -1544,14 +1564,14 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("expert.nextBooking").waitForExistence(timeout: 5))
 
         element("tab.member.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
         element("schedule.decline.0").tap()
         XCTAssertTrue(element("schedule.noRequests").waitForExistence(timeout: 5))
 
         element("tab.coach.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "member")
         element("tab.member.train").tap()
         openFindAnExpert()
@@ -1798,7 +1818,7 @@ final class HarakaUITests: XCTestCase {
 
         // Same app run: switch to a Member and look under Nutrition Advisors.
         element("tab.admin.settings").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "member")
         element("tab.member.train").tap()
         openFindAnExpert()
@@ -1826,7 +1846,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertFalse(app.buttons["quickLog.button"].exists, "Only Members have Quick Log")
 
         element("tab.coach.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
 
         XCTAssertTrue(element("devLauncher.coach").waitForExistence(timeout: 5))
     }
@@ -1838,7 +1858,7 @@ final class HarakaUITests: XCTestCase {
             XCTAssertTrue(element("tab.advisor.\(tab)").exists, "Advisor tab \(tab) is missing")
         }
         element("tab.advisor.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
 
         signIn(as: "admin")
         for tab in ["overview", "reports", "verify", "users", "settings"] {
@@ -1920,7 +1940,7 @@ final class HarakaUITests: XCTestCase {
             XCTAssertTrue(element("settings.editProfile").exists)
             XCTAssertFalse(app.descendants(matching: .any)["settings.privacy"].exists, "Privacy is a member setting")
             app.navigationBars.buttons.firstMatch.tap()
-            element("devLauncher.switchRole").tap()
+            signOut()
             XCTAssertTrue(element("devLauncher.member", timeout: 10).exists, "Signed out, back to the start")
         }
     }
@@ -1961,7 +1981,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2 weeks"].exists)
 
         element("tab.advisor.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "member")
         element("tab.member.nutrition").tap()
         let updates = element("nutrition.advisorUpdates")
@@ -1975,7 +1995,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(dayHeader.exists)
 
         element("tab.member.profile").tap()
-        element("devLauncher.switchRole").tap()
+        signOut()
         signIn(as: "advisor")
         element("tab.advisor.mealPlans").tap()
         element("Training Meals").tap()
@@ -2080,6 +2100,12 @@ final class HarakaUITests: XCTestCase {
             from.press(forDuration: 0.05, thenDragTo: to)
             steps += 1
         }
+    }
+
+    /// Taps Sign out on Profile and confirms it.
+    private func signOut(file: StaticString = #filePath, line: UInt = #line) {
+        element("devLauncher.switchRole", file: file, line: line).tap()
+        element("signOut.confirm", file: file, line: line).tap()
     }
 
     private func element(

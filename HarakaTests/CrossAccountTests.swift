@@ -81,7 +81,7 @@ struct RealExpertTests {
         #expect(expert.specialties == ["Strength"])
         #expect(expert.priceText == "8 BD")
         #expect(expert.yearsExperience == 5)
-        #expect(expert.modes == [.online, .inPerson])
+        #expect(expert.modes == [.inPerson], "An older profile that offered online sessions is in person now")
         #expect(ExpertFilter.allCases.allSatisfy { $0.matches(expert) })
     }
 
@@ -128,7 +128,7 @@ struct CrossAccountBookingTests {
     private func request(status: BookingStatus = .requested, memberID: String = "member-1") -> Booking {
         Booking(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-            expertID: "expert-lina", start: tomorrowAt15, minutes: 60, mode: .online, price: 12, note: "",
+            expertID: "expert-lina", start: tomorrowAt15, minutes: 60, mode: .inPerson, price: 12, note: "",
             status: status, memberID: memberID, memberName: "Sara"
         )
     }
@@ -210,7 +210,7 @@ struct CrossAccountBookingTests {
 
         #expect(!store.isOpen(lina, at: tomorrowAt15))
         await #expect(throws: BookingError.slotUnavailable) {
-            try await store.book(lina, start: tomorrowAt15, mode: .online, note: "")
+            try await store.book(lina, start: tomorrowAt15, mode: .inPerson, note: "")
         }
         // Another expert at the same hour is still free.
         let jassim = try #require(store.expert(id: "expert-jassim"))
@@ -222,7 +222,7 @@ struct CrossAccountBookingTests {
         let sample = ExpertStore(service: MockExpertService(), now: { now }, calendar: calendar)
         await sample.load()
         let lina = try #require(sample.expert(id: "expert-lina"))
-        try await sample.book(lina, start: tomorrowAt15, mode: .online, note: "")
+        try await sample.book(lina, start: tomorrowAt15, mode: .inPerson, note: "")
         sample.signedOut()
         #expect(sample.bookings.count == 1)
 

@@ -110,7 +110,7 @@ enum PlanFormat {
 
     static func source(of plan: WeeklyPlan) -> LocalizedStringKey {
         switch plan.source {
-        case .cloud: "Written by Gemini, checked by Haraka"
+        case .cloud: "Written by Haraka AI"
         case .onDevice: "Written on your iPhone, checked by Haraka"
         case .offline, .guarded, .safety: "Made by the offline coach"
         }

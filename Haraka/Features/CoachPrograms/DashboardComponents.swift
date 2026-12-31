@@ -95,11 +95,7 @@ private struct AttentionRow: View {
     private var detail: some View {
         switch item.kind {
         case .reviewWorkout:
-            if item.hasFormVideo {
-                Text("Uploaded a form-check video · \(item.detail)")
-            } else {
-                Text("Completed \(item.detail)")
-            }
+            Text("Completed \(item.detail)")
         case .missedWorkouts(let count):
             Text("Missed ^[\(count) workouts](inflect: true) this week")
         case .aiPlan:
@@ -151,11 +147,10 @@ struct ClientAvatar: View {
     }
 }
 
-/// The upcoming session, with Join for online video sessions.
+/// The upcoming session. Sessions are in person.
 struct NextSessionCard: View {
     let session: CoachSession
     let clientName: String
-    let join: () -> Void
 
     var body: some View {
         HarakaCard {
@@ -166,20 +161,14 @@ struct NextSessionCard: View {
                             .font(.haraka.headline)
                             .foregroundStyle(.textPrimary)
                     } icon: {
-                        Image(symbol: session.mode == .online ? .video : .schedule)
+                        Image(symbol: .schedule)
                             .foregroundStyle(.indigoStrong)
                     }
-                    Text("\(clientName) · \(modeText) · \(session.minutes) min")
+                    Text("\(clientName) · In person · \(session.minutes) min")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                if session.mode == .online {
-                    PillButton("Join", action: join)
-                        .accessibilityLabel("Join the session with \(clientName)")
-                        .accessibilityIdentifier("coach.nextSession.join")
-                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -191,13 +180,6 @@ struct NextSessionCard: View {
             session.start.formatted(date: .omitted, time: .shortened)
         } else {
             session.start.formatted(.dateTime.weekday(.wide).hour().minute())
-        }
-    }
-
-    private var modeText: LocalizedStringResource {
-        switch session.mode {
-        case .online: "Online video"
-        case .inPerson: "In person"
         }
     }
 }
@@ -249,7 +231,7 @@ struct AttentionListView: View {
                     AttentionList(items: store.attentionItems)
                 }
             }
-            .frame(maxWidth: Size.controlMaxWidth, alignment: .leading)
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

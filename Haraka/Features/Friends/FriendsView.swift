@@ -31,6 +31,7 @@ struct FriendsView: View {
             }
         }
         .contentMargins(.top, Spacing.small, for: .scrollContent)
+        .readableListWidth()
         .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.immediately)

@@ -109,7 +109,7 @@ struct WellnessScoreView: View {
         .chartYAxis {
             AxisMarks(values: [0, 50, 100])
         }
-        .frame(height: 160)
+        .chartHeight(160)
     }
 
     /// The daily Wellness Score over the week or month.
@@ -146,7 +146,7 @@ struct WellnessScoreView: View {
                 }
             }
         }
-        .frame(height: 160)
+        .chartHeight(160)
     }
 
     // MARK: Pillars

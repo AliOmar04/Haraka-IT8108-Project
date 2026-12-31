@@ -115,7 +115,7 @@ struct ExpertScheduleView: View {
                         .foregroundStyle(.textPrimary)
                         .accessibilityIdentifier("schedule.request.member.\(index)")
                 }
-                Text("\(String(localized: booking.mode == .online ? "Online video" : "In person")) · \(booking.price) BD")
+                Text("In person · \(booking.price) BD")
                     .font(.haraka.caption)
                     .foregroundStyle(.textSecondary)
                 if !booking.note.isEmpty {
@@ -189,7 +189,7 @@ struct ExpertScheduleView: View {
                                     .font(.haraka.caption)
                                     .foregroundStyle(.textPrimary)
                             }
-                            Text(booking.mode == .online ? LocalizedStringKey("Online video") : "In person")
+                            Text("In person")
                                 .font(.haraka.caption)
                                 .foregroundStyle(.textSecondary)
                         }

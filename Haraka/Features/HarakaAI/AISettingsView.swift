@@ -26,6 +26,7 @@ struct AISettingsView: View {
 
                 deleteButton
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.cardGap)
         }

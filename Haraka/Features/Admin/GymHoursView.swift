@@ -32,6 +32,7 @@ struct GymHoursView: View {
                 }
             }
         }
+        .readableListWidth()
         .clearsFloatingTabBar()
         .navigationTitle("Gym hours")
         .navigationBarTitleDisplayMode(.inline)

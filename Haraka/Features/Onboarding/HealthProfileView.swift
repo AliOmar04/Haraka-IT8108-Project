@@ -95,6 +95,7 @@ struct HealthProfileView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .centersShortContent()
         .scrollDismissesKeyboard(.interactively)
         .background(.appBackground)
         .navigationBarTitleDisplayMode(.inline)
