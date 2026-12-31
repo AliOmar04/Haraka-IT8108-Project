@@ -238,7 +238,7 @@ Feature 2's AI Coach Chat (Screen 2.1) answers the member's questions from their
 4. **Apple Foundation Models** (the on-device Apple Intelligence model in iOS 26), if the phone or Mac supports it. Free, no key, nothing leaves the device.
 5. **The offline coach** (`HarakaAICoach`), which always works.
 
-**No API key needed:** the app calls Gemini through the team's Firebase project, and Firebase keeps the key on Google's servers. Pull the repo, run the app, and it works. Never add a Gemini key to the app or the repo: the repo is public, and Google disables any key it finds on GitHub. If Gemini can't answer (no internet or the free limit is used up), the on-device model or the offline coach answers. The label under each answer shows which one it was.
+**No API key needed:** the app calls Gemini through the team's Firebase project, and Firebase keeps the key on Google's servers. Pull the repo, run the app, and it works. Never add a Gemini key to the app or the repo: the repo is public, and Google disables any key it finds on GitHub. If Gemini can't answer (no internet or the free limit is used up), the on-device model or the offline coach answers. Then a small label under the answer says so ("On-device AI" or "Offline coach"). A Gemini answer has no label.
 
 **AI Weekly Plan (Screen 2.2):** the app sends the member's goals, age, activity level, accessibility need, recent days and the temperature, without the data that is switched off in AI Coach Settings. Gemini answers in a fixed JSON format, then the on-device model or the offline plan maker (`WeeklyPlanMaker`) is used if it can't. `WeeklyPlanRules` checks every plan before it is shown:
 
