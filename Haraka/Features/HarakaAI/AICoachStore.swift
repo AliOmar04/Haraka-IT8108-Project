@@ -21,7 +21,7 @@ final class AICoachStore {
 
     /// What answers the questions (Gemini, the on-device model or the offline coach), for the header.
     /// Starts as what is set up, then follows the last real answer, so the header never says
-    /// "Powered by Gemini" when Gemini failed and another engine answered.
+    /// "Your wellness coach" alone when Gemini failed and another engine answered.
     private(set) var engine: AIReplySource
 
     @ObservationIgnored private let service: any HarakaAIService
