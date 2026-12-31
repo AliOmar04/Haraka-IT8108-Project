@@ -22,12 +22,13 @@ struct RootView: View {
                 } else {
                     OnboardingFlow()
                 }
+            // A suspended or banned account sees why instead of the app, as soon as an admin decides.
             case .signedIn(.member):
-                MemberTabView()
+                AccountRestrictionGate { MemberTabView() }
             case .signedIn(.coach):
-                CoachTabView()
+                AccountRestrictionGate { CoachTabView() }
             case .signedIn(.advisor):
-                AdvisorTabView()
+                AccountRestrictionGate { AdvisorTabView() }
             case .signedIn(.admin):
                 AdminTabView()
             }
