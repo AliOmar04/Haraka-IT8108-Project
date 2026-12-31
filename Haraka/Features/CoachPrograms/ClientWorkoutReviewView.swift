@@ -27,6 +27,7 @@ struct ClientWorkoutReviewView: View {
 private struct ReviewContent: View {
     @Environment(CoachStore.self) private var store
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     let review: ClientWorkout
     let client: Client
@@ -43,14 +44,25 @@ private struct ReviewContent: View {
         ScrollView {
             // iPhone: one column, as in the prototype. iPad: the workout on the left, the feedback
             // on the right.
-            AdaptiveColumns {
-                SummaryCard(review: review)
-                HeartRateCard(samples: review.heartRate)
-            } trailing: {
-                if let feedback = review.feedback {
-                    SentFeedbackCard(feedback: feedback)
-                } else {
-                    feedbackForm
+            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                AdaptiveColumns {
+                    SummaryCard(review: review)
+                    HeartRateCard(samples: review.heartRate)
+                } trailing: {
+                    if let feedback = review.feedback {
+                        SentFeedbackCard(feedback: feedback)
+                    } else {
+                        feedbackForm
+                    }
+                }
+                // iPad: what the client actually lifted, to write the feedback from.
+                if sizeClass == .regular, !review.workout.exercises.isEmpty {
+                    SectionHeader("What they did")
+                        .padding(.top, Spacing.small)
+                    ExerciseVolumeCard(logs: review.workout.exercises)
+                    CardGrid {
+                        ForEach(review.workout.exercises) { ExerciseLogCard(log: $0) }
+                    }
                 }
             }
             .screenMargins()

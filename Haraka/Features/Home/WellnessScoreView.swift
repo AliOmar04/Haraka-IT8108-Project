@@ -11,6 +11,7 @@ struct WellnessScoreView: View {
     @Environment(WorkoutStore.self) private var workoutStore
     @Environment(NutritionStore.self) private var nutritionStore
     @Environment(MemberTabRouter.self) private var router: MemberTabRouter?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var range: ScoreRange = .week
     @State private var isShowingExplanation = false
@@ -36,6 +37,7 @@ struct WellnessScoreView: View {
                     tipCard
                     explanationLink
                 }
+                if sizeClass == .regular { pillarTrends }
             }
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
@@ -135,18 +137,65 @@ struct WellnessScoreView: View {
         .chartYAxis {
             AxisMarks(values: [0, 50, 100])
         }
-        .chartXAxis {
-            if range == .week {
-                AxisMarks(values: .stride(by: .day)) { _ in
-                    AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
-                }
-            } else {
-                AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+        .chartXAxis { dayAxis(range) }
+        .chartHeight(160)
+    }
+
+    /// iPad: how each pillar changed, below the overall score. Day has no trend, so it shows the week.
+    private var pillarTrends: some View {
+        let range = range == .day ? ScoreRange.week : range
+        return VStack(alignment: .leading, spacing: Spacing.cardGap) {
+            Text(range == .week ? "Pillars, last 7 days" : "Pillars, last 30 days")
+                .font(.haraka.headline)
+                .foregroundStyle(.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            CardGrid {
+                ForEach(Pillar.allCases) { pillar in
+                    let points = store.trend(of: pillar, range, including: workoutStore.history, meals: nutritionStore.entries)
+                    let average = points.isEmpty ? 0 : points.reduce(0) { $0 + $1.score } / points.count
+                    HarakaCard {
+                        VStack(alignment: .leading, spacing: Spacing.small) {
+                            HStack {
+                                Text(pillar.title)
+                                    .font(.haraka.headline)
+                                    .foregroundStyle(.textPrimary)
+                                Spacer()
+                                Text("Average \(average)")
+                                    .font(.haraka.subheadline)
+                                    .foregroundStyle(.textSecondary)
+                            }
+                            Chart(points) { point in
+                                BarMark(x: .value("Day", point.date, unit: .day), y: .value("Score", point.score), width: .ratio(0.6))
+                                    .foregroundStyle(pillar.strong)
+                                    .cornerRadius(3)
+                                    .accessibilityLabel(point.date.formatted(.dateTime.weekday(.wide).day().month()))
+                                    .accessibilityValue("\(point.score)")
+                            }
+                            .chartYScale(domain: 0...100)
+                            .chartYAxis { AxisMarks(values: [0, 50, 100]) }
+                            .chartXAxis { dayAxis(range) }
+                            .frame(height: 130)
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("wellness.trend.\(pillar.rawValue)")
                 }
             }
         }
-        .chartHeight(160)
+        .padding(.top, Spacing.small)
+    }
+
+    @AxisContentBuilder
+    private func dayAxis(_ range: ScoreRange) -> some AxisContent {
+        if range == .week {
+            AxisMarks(values: .stride(by: .day)) { _ in
+                AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+            }
+        } else {
+            AxisMarks(values: .stride(by: .day, count: 7)) { _ in
+                AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+            }
+        }
     }
 
     // MARK: Pillars

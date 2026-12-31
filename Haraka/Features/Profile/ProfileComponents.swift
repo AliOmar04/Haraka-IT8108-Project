@@ -51,6 +51,8 @@ struct ProfileFactsCard: View {
     let title: LocalizedStringKey
     let facts: [ProfileFact]
     let identifier: String
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HarakaCard {
@@ -59,24 +61,53 @@ struct ProfileFactsCard: View {
                     .font(.haraka.headline)
                     .foregroundStyle(.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
-                    if index > 0 { Divider() }
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                        Text(fact.label)
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textSecondary)
-                        Spacer(minLength: Spacing.small)
-                        Text(verbatim: fact.value)
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textPrimary)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .accessibilityElement(children: .combine)
+                if sizeClass == .regular && !typeSize.isAccessibilitySize {
+                    tiles
+                } else {
+                    rows
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier(identifier)
+    }
+
+    /// iPad: each value under its label, three across. In full-width rows they sit far apart.
+    private var tiles: some View {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.cardPadding, alignment: .topLeading), count: 3),
+            alignment: .leading, spacing: Spacing.cardPadding
+        ) {
+            ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fact.label)
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                    Text(verbatim: fact.value)
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, Spacing.small)
+    }
+
+    private var rows: some View {
+        ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
+            if index > 0 { Divider() }
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                Text(fact.label)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+                Spacer(minLength: Spacing.small)
+                Text(verbatim: fact.value)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textPrimary)
+                    .multilineTextAlignment(.trailing)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
