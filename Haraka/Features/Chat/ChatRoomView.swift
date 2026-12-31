@@ -49,6 +49,9 @@ private struct ChatRoomContent: View {
     @State private var hasLeft = false
 
     private static let bottomID = "chat.bottom"
+    /// Whether the newest message is on screen. New messages scroll the list only then, so they
+    /// don't pull someone away from an older message they are reading.
+    @State private var isAtBottom = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -182,12 +185,19 @@ private struct ChatRoomContent: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.visibleRect.maxY >= geometry.contentSize.height - 120
+            } action: { _, isAtBottom in
+                self.isAtBottom = isAtBottom
+            }
             .onChange(of: room.messages.last?.id) {
+                guard isAtBottom || room.messages.last?.senderID == room.memberID else { return }
                 withAnimation(.smooth(duration: 0.25)) {
                     proxy.scrollTo(Self.bottomID, anchor: .bottom)
                 }
             }
             .onChange(of: room.typingText != nil) {
+                guard isAtBottom else { return }
                 withAnimation(.smooth(duration: 0.25)) {
                     proxy.scrollTo(Self.bottomID, anchor: .bottom)
                 }
@@ -237,22 +247,29 @@ private struct ChatRoomContent: View {
                 Task { await room.vote(for: option, on: message) }
             }
             .contextMenu { actions(for: message) }
+            seenLabel(for: message)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             HStack(spacing: 0) {
                 if isOwn { Spacer(minLength: 48) }
                 VStack(alignment: isOwn ? .trailing : .leading, spacing: Spacing.xSmall) {
                     MessageBubble(message: message, isOwn: isOwn, showsName: showsName)
                         .contextMenu { actions(for: message) }
-                    if room.seenMessageID == message.id {
-                        Text("Seen")
-                            .font(.haraka.caption)
-                            .foregroundStyle(.textSecondary)
-                            .accessibilityIdentifier("chat.seen")
-                    }
+                    seenLabel(for: message)
                 }
                 if !isOwn { Spacer(minLength: 48) }
             }
             .accessibilityIdentifier("chat.message.\(message.id)")
+        }
+    }
+
+    @ViewBuilder
+    private func seenLabel(for message: ChatMessage) -> some View {
+        if room.seenMessageID == message.id {
+            Text("Seen")
+                .font(.haraka.caption)
+                .foregroundStyle(.textSecondary)
+                .accessibilityIdentifier("chat.seen")
         }
     }
 
@@ -324,6 +341,7 @@ private struct NewPollSheet: View {
     @State private var question = ""
     @State private var answers = [AnswerField(), AnswerField()]
     @State private var isSending = false
+    @State private var failure: String?
 
     private var isValid: Bool {
         ChatLogic.pollOptions(question: question, answers: answers.map(\.text)) != nil
@@ -348,7 +366,7 @@ private struct NewPollSheet: View {
                         .accessibilityIdentifier("poll.question")
                 }
 
-                Section("Answers") {
+                Section {
                     ForEach(Array(answers.enumerated()), id: \.element.id) { index, answer in
                         HStack {
                             TextField("Answer \(index + 1)", text: text(of: answer.id))
@@ -371,6 +389,10 @@ private struct NewPollSheet: View {
                         }
                         .accessibilityIdentifier("poll.addAnswer")
                     }
+                } header: {
+                    Text("Answers")
+                } footer: {
+                    Text("Two to four different answers, up to \(ChatLogic.maxPollOptionLength) characters each. The question can have up to \(ChatLogic.maxPollQuestionLength).")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -392,6 +414,13 @@ private struct NewPollSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(isSending)
+        // The chat's own alert can't show while this form covers it.
+        .alert("Couldn't send the poll", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(verbatim: failure ?? "")
+        }
     }
 
     private func send() async {
@@ -399,6 +428,9 @@ private struct NewPollSheet: View {
         defer { isSending = false }
         if await room.sendPoll(question: question, answers: answers.map(\.text)) {
             dismiss()
+        } else {
+            failure = room.errorMessage
+            room.errorMessage = nil
         }
     }
 }

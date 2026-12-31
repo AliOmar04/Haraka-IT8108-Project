@@ -59,6 +59,8 @@ struct PinnedBanner: View {
             Text("\(Text("Pinned:").bold()) \(Text(verbatim: text))")
                 .font(.haraka.subheadline)
                 .foregroundStyle(.textPrimary)
+                // A long announcement must leave room for the chat. The message itself has the rest.
+                .lineLimit(3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.cardGap)
@@ -143,19 +145,19 @@ struct PollCard: View {
                     .foregroundStyle(.textSecondary)
             }
 
-            Label {
-                Text(verbatim: message.text)
-            } icon: {
-                Image(symbol: .poll)
-            }
-            .font(.haraka.headline)
-            .foregroundStyle(.textPrimary)
-
             if message.isRemoved {
                 Text("Message removed")
                     .font(.haraka.body.italic())
                     .foregroundStyle(.textSecondary)
             } else {
+                Label {
+                    Text(verbatim: message.text)
+                } icon: {
+                    Image(symbol: .poll)
+                }
+                .font(.haraka.headline)
+                .foregroundStyle(.textPrimary)
+
                 ForEach(message.pollOptions) { option in
                     optionRow(option, isChosen: option.id == myVote)
                 }

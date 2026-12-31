@@ -394,20 +394,22 @@ enum SampleChat {
             votes: ["v1": "option0", "v2": "option0", "v3": "option0", "v4": "option0", "v5": "option1", "v6": "option1"],
             createdAt: ago(hours: 1, minutes: 20)
         )
+        // The sample Steps Battle ends three days from now.
+        let lastDay = now.addingTimeInterval(3 * 86_400).formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US")))
         let stepsMessages = [
             text("steps-1", khalid, "Who is up for the evening walk at Arad Fort?", ago(hours: 2)),
             text("steps-2", ChatPerson(id: memberID, name: memberName, role: .member), "I'm in! 7 PM?", ago(hours: 1, minutes: 50)),
             walk,
             poll,
-            text("steps-3", ali, "2k more steps and I pass you !", ago(minutes: 12)),
+            text("steps-3", ali, "2k more steps and I pass you!", ago(minutes: 12)),
         ]
         let steps = ChatConversation(
             id: stepsID, kind: .challenge, title: "Steps Battle",
             memberIDs: [memberID, ali.id, khalid.id, ahmed.id, "sample-noor", "sample-omar"],
             memberNames: [memberID: memberName, ali.id: ali.name, khalid.id: khalid.name, ahmed.id: ahmed.name,
                           "sample-noor": "Noor", "sample-omar": "Omar"],
-            adminIDs: [memberID], pinned: "Challenge ends Saturday 11:59 PM",
-            lastText: "2k more steps and I pass you !", lastSenderID: ali.id, lastSenderName: ali.name,
+            adminIDs: [memberID], pinned: "Challenge ends \(lastDay) 11:59 PM",
+            lastText: "2k more steps and I pass you!", lastSenderID: ali.id, lastSenderName: ali.name,
             lastMessageAt: ago(minutes: 12), unread: [memberID: 3], reads: [:], createdAt: ago(days: 4)
         )
 

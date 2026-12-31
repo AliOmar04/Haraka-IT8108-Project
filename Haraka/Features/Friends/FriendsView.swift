@@ -129,7 +129,8 @@ struct FriendsView: View {
                 .foregroundStyle(.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if store.working.contains(person.id) {
+            // Until the friends are known, a friend found by searching would show "Add".
+            if store.working.contains(person.id) || !store.hasLoaded {
                 ProgressView()
             } else {
                 actions(for: person)

@@ -42,6 +42,8 @@ final class ChatStore {
             watchedMemberID = memberID
             conversations = []
             hasLoaded = false
+            searchText = ""
+            filter = .all
         }
         didFailToLoad = false
 
@@ -331,9 +333,12 @@ final class ChatRoomStore {
         let latest = messages.last
         guard latest?.id != lastMarkedMessageID || !hasMarkedRead else { return }
         let isFirstTime = !hasMarkedRead
+        // Everything since last time: someone else's message can arrive together with the member's own.
+        let lastMarked = messages.lastIndex { $0.id == lastMarkedMessageID }
+        let newMessages = messages.suffix(from: lastMarked.map { $0 + 1 } ?? 0)
         hasMarkedRead = true
         lastMarkedMessageID = latest?.id
-        guard isFirstTime || latest?.senderID != memberID, !isNoLongerMember else { return }
+        guard isFirstTime || newMessages.contains(where: { $0.senderID != memberID }), !isNoLongerMember else { return }
         try? await service.markRead(target.id)
     }
 
@@ -363,8 +368,9 @@ final class ChatRoomStore {
         guard !text.isEmpty else { return }
         draft = ""
         lastTypingSent = nil
-        if await send(.text(text)) == false, draft.isEmpty {
-            draft = text
+        if await send(.text(text)) == false {
+            // The next message may already be started: keep both.
+            draft = draft.isEmpty ? text : text + "\n" + draft
         }
         await service.updatePresence(in: target.id, typing: false)
     }

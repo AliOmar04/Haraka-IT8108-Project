@@ -26,6 +26,7 @@ struct NewChatSheet: View {
     @State private var search = ""
     @State private var isStarting = false
     @State private var didFailToStart = false
+    @State private var failure = ""
 
     private var term: String? { ChatLogic.searchTerm(search) }
     private var isGroup: Bool { chosen.count > 1 }
@@ -117,6 +118,7 @@ struct NewChatSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(isStarting)
                         .accessibilityIdentifier("newChat.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -134,9 +136,11 @@ struct NewChatSheet: View {
             .alert("Couldn't start the chat", isPresented: $didFailToStart) {
                 Button("OK") {}
             } message: {
-                Text("Check your internet connection and try again.")
+                Text(verbatim: failure)
             }
         }
+        // Closing now would open the chat by itself later.
+        .interactiveDismissDisabled(isStarting)
         // Waits a moment after the last key press, and is cancelled by the next one.
         .task(id: SearchKey(term: term, retry: retry)) { await runSearch() }
     }
@@ -268,6 +272,7 @@ struct NewChatSheet: View {
             onStart(target)
             dismiss()
         } catch {
+            failure = ChatRoomStore.message(for: error)
             didFailToStart = true
         }
     }
