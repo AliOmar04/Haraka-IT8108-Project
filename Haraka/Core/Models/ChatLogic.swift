@@ -31,6 +31,17 @@ enum ChatLogic {
         return joined.isEmpty ? "chat" : joined
     }
 
+    /// The letters on a group's picture: the first letter of its first two words, e.g.
+    /// "Manama Strength Club" → "MS". Empty when the name has no letters or numbers.
+    static func initials(of name: String) -> String {
+        name.split { !$0.isLetter && !$0.isNumber }
+            .prefix(2)
+            .compactMap(\.first)
+            // Arabic letters would otherwise join into something that reads like a word.
+            .map { String($0).uppercased() }
+            .joined(separator: "\u{200C}")
+    }
+
     /// The same id for a pair of members, whoever starts the chat.
     static func directID(_ first: String, _ second: String) -> String {
         "direct_" + [first, second].sorted().joined(separator: "_")

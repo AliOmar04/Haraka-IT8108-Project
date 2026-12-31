@@ -215,6 +215,15 @@ struct ChatMessage: Identifiable, Hashable, Sendable, Codable {
         isRemoved = try values.decodeIfPresent(Bool.self, forKey: .isRemoved) ?? false
     }
 
+    /// "Khalid joined", shown when someone enters a group's or a challenge's chat. The id is made from
+    /// the person, so leaving and joining again moves the note instead of adding another.
+    static func joined(_ person: ChatPerson, at date: Date) -> ChatMessage {
+        ChatMessage(
+            id: "joined-\(person.id)", kind: .system, senderID: person.id, senderName: person.name,
+            text: String(localized: "\(person.name) joined"), createdAt: date
+        )
+    }
+
     /// One line for the inbox and the notification-style preview.
     var preview: String {
         if isRemoved { return String(localized: "Message removed") }

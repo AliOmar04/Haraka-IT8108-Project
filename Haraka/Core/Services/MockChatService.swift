@@ -95,10 +95,16 @@ final class MockChatService: ChatService {
             guard ChatLogic.mayTakePart(in: chat, viewer: memberID) else { throw ChatError.notAllowed }
             let needsAdmin = chat.adminIDs.isEmpty
             if chat.kind != .direct, !chat.memberIDs.contains(memberID) || needsAdmin {
-                if !chat.memberIDs.contains(memberID) { chat.memberIDs.append(memberID) }
+                let isNew = !chat.memberIDs.contains(memberID)
+                if isNew { chat.memberIDs.append(memberID) }
                 if needsAdmin { chat.adminIDs = [memberID] }
                 chat.memberNames[memberID] = memberName
                 save(chat)
+                if isNew {
+                    let note = ChatMessage.joined(ChatPerson(id: memberID, name: memberName), at: now())
+                    storedMessages[chat.id]?.removeAll { $0.id == note.id }
+                    append(note, to: chat.id, countsAsActivity: false)
+                }
             }
             return chat
         }

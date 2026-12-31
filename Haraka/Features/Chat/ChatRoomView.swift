@@ -137,7 +137,7 @@ private struct ChatRoomContent: View {
 
     private var header: some View {
         HStack(spacing: Spacing.small) {
-            ChatIcon(kind: room.kind, size: 32)
+            ChatIcon(kind: room.kind, title: room.title, size: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: room.title)
                     .font(.haraka.headline)

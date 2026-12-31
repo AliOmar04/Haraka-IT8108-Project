@@ -108,8 +108,9 @@ final class ChatStore {
         await service.close(ChatTarget.group(id: groupID, name: "").id)
     }
 
-    /// Makes the chat of a group or challenge the member just created, so they are its admin, not
-    /// whoever opens it first. If it fails, the chat is made when someone opens it.
+    /// Enters the chat of a group or challenge the member just created or joined, without showing it.
+    /// Whoever creates it is its admin, and joining leaves a "Khalid joined" note. If it fails, it
+    /// happens when they open the chat.
     func prepareChat(for target: ChatTarget) async {
         _ = try? await service.open(target)
     }

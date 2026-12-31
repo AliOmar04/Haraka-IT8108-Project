@@ -123,6 +123,7 @@ final class FirestoreChatService: ChatService {
             return try await startDirectChat(with: ChatPerson(id: personID, name: target.title))
         }
         let reference = chatsCollection.document(target.id)
+        let notes = messageCollection(target.id)
         let member = memberID
         let name = memberName
         let date = now()
@@ -135,6 +136,7 @@ final class FirestoreChatService: ChatService {
                 // Opening a group or a challenge chat for the first time joins it. If its last
                 // admin has left, whoever opens it next takes over, so someone can still moderate.
                 let needsAdmin = chat.adminIDs.isEmpty
+                let isNew = !chat.memberIDs.contains(member)
                 if chat.kind != .direct, !chat.memberIDs.contains(member) || needsAdmin {
                     var fields: [String: Any] = [
                         "memberIDs": FieldValue.arrayUnion([member]),
@@ -145,7 +147,12 @@ final class FirestoreChatService: ChatService {
                         chat.adminIDs = [member]
                     }
                     try await reference.setData(fields, merge: true)
-                    if !chat.memberIDs.contains(member) { chat.memberIDs.append(member) }
+                    if isNew {
+                        chat.memberIDs.append(member)
+                        // Being in the chat matters more than the note, so a failed note is ignored.
+                        let note = ChatMessage.joined(ChatPerson(id: member, name: name), at: date)
+                        try? await notes.document(note.id).setData(Firestore.Encoder().encode(note))
+                    }
                     chat.memberNames[member] = name
                 }
                 return chat

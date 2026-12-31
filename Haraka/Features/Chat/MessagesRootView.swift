@@ -155,7 +155,7 @@ private struct ConversationRow: View {
         let unread = conversation.unreadCount(for: memberID)
 
         HStack(spacing: Spacing.cardGap) {
-            ChatIcon(kind: conversation.kind)
+            ChatIcon(kind: conversation.kind, title: conversation.title)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: conversation.displayTitle(for: memberID))

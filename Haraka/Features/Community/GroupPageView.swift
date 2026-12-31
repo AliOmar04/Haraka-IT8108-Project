@@ -221,7 +221,10 @@ struct GroupPageView: View {
                     "Join Group", symbol: .add,
                     isLoading: joining == "group", isSuccess: justJoined == "group", successTitle: "Joined"
                 ) {
-                    join("group") { try await store.setJoined(true, in: group) }
+                    join("group") {
+                        try await store.setJoined(true, in: group)
+                        await chatStore.prepareChat(for: .group(id: group.id, name: group.name))
+                    }
                 }
                 .accessibilityIdentifier("group.join")
             }

@@ -115,6 +115,16 @@ struct ChatLogicTests {
         #expect(ids(.direct) == ["f", "s", "x"])
     }
 
+    @Test func aGroupIsShownByItsInitials() {
+        func initials(_ name: String) -> String {
+            ChatLogic.initials(of: name).replacingOccurrences(of: "\u{200C}", with: "")
+        }
+        #expect(initials("Manama Strength Club") == "MS")
+        #expect(initials("  runners ") == "R")
+        #expect(initials("شباب البمب") == "شا")
+        #expect(initials("🔥🔥") == "")
+    }
+
     @Test func eachRoleGetsTheFiltersItCanUse() {
         #expect(ChatFilter.options(for: .member) == [.all, .friends, .groups, .coaches])
         #expect(ChatFilter.options(for: .coach) == [.all, .direct, .groups])
@@ -443,6 +453,21 @@ struct MockChatServiceTests {
         #expect(chat.memberIDs.contains(service.memberID))
         // They come back as an ordinary member, not as the admin they never were.
         #expect(!chat.isAdmin(service.memberID))
+    }
+
+    @Test func joiningAChatLeavesOneNoteEvenAfterRejoining() async throws {
+        let service = Fixture.service()
+        let runners = ChatTarget.group(id: SampleCommunity.morningRunnersID, name: "Bahrain Morning Runners")
+
+        for _ in 0..<2 {
+            await service.leaveMembership(of: runners.id)
+            _ = try await service.open(runners)
+            // Opening it again as a member adds nothing.
+            _ = try await service.open(runners)
+        }
+
+        let notes = await Fixture.messages(runners.id, in: service).filter { $0.kind == .system }
+        #expect(notes.map(\.text) == ["\(service.memberName) joined"])
     }
 
     @Test func leavingAChatKeepsEveryoneElse() async throws {
