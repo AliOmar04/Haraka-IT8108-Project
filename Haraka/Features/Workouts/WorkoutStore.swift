@@ -39,7 +39,6 @@ final class WorkoutStore {
     func load() async {
         let session = session
         do {
-            program = try await service.program()
             templates = try await service.templates()
             exercises = try await service.exercises()
             didFailToLoad = false
@@ -48,8 +47,22 @@ final class WorkoutStore {
         }
         guard session == self.session else { return }
         await loadHistory()
+        await loadProgram()
         guard session == self.session else { return }
         hasLoaded = true
+    }
+
+    /// The coach's program at its next unfinished day. If it can't be loaded the last one stays, and
+    /// the member can still start any other workout.
+    func loadProgram() async {
+        // Without the finished workouts, the program would wrongly start again at day 1.
+        guard !didFailToLoadHistory else { return }
+        let session = session
+        do {
+            let loaded = try await service.program(completed: history)
+            guard session == self.session else { return }
+            program = loaded
+        } catch {}
     }
 
     func loadHistory() async {
@@ -70,6 +83,7 @@ final class WorkoutStore {
     /// Forgets the member's workouts when they sign out, so the next account doesn't see them.
     func reset() {
         session += 1
+        program = nil
         history = []
         hasLoaded = false
         didFailToLoadHistory = false
@@ -86,6 +100,7 @@ final class WorkoutStore {
         guard session == self.session else { return }
         history.removeAll { $0.id == workout.id }
         history.insert(workout, at: 0)
+        await loadProgram()
     }
 
     /// Saves changes to a workout that is already in the history.
@@ -99,6 +114,7 @@ final class WorkoutStore {
     func delete(_ workout: CompletedWorkout) async throws {
         try await service.delete(workout.id)
         history.removeAll { $0.id == workout.id }
+        await loadProgram()
     }
 
     /// Workouts and exercises whose name or muscle group contains `query`

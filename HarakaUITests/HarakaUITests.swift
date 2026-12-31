@@ -1371,8 +1371,9 @@ final class HarakaUITests: XCTestCase {
     func testClosingAnHourStopsMembersBookingIt() throws {
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
-        scrollTo("schedule.hour.9")
-        let hour = element("schedule.hour.9")
+        // 3 PM and 4 PM are open on every weekday; the gym opens at 2 PM on Fridays.
+        scrollTo("schedule.hour.15")
+        let hour = element("schedule.hour.15")
         hour.tap()
 
         element("tab.coach.profile").tap()
@@ -1384,8 +1385,8 @@ final class HarakaUITests: XCTestCase {
         element("expert.book").tap()
         element("book.day.1").tap()
 
-        XCTAssertTrue(element("book.slot.10").isEnabled, "Other hours stay open")
-        XCTAssertFalse(app.buttons["book.slot.9"].exists, "The closed hour is not offered")
+        XCTAssertTrue(element("book.slot.16").isEnabled, "Other hours stay open")
+        XCTAssertFalse(app.buttons["book.slot.15"].exists, "The closed hour is not offered")
     }
 
     @MainActor

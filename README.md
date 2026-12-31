@@ -33,11 +33,43 @@ This is the final feature list. Each member develops two features and tests two 
 
 **Changed since the prototype:** the 15 features became 10, because the tutor's feedback was to combine closely linked ones. Achievements moved from Ali to Mohammed. Barcode scan, Sign in with Apple, Apple Health, Apple Watch heart rate, video calls, AI meal plan drafting, a separate SOS contact, and photo, voice and location messages in chat were removed. Certificate upload, and creating or cancelling a group activity, are not included. [Design decisions](#design-decisions) explains the differences screen by screen.
 
+## Run the project
+
+**You need:** a Mac with Xcode 27 or later, and an iOS 26 or later simulator (iPhone or iPad).
+
+1. Clone the repository and open `Haraka.xcodeproj`.
+2. Wait until Xcode has downloaded the Firebase package. The first build takes a few minutes.
+3. Choose the **Haraka** scheme and a simulator, and press **Run** (⌘R). The app opens on Sign In. Create an account, or use one you already have.
+
+No keys or extra files are needed: the Firebase settings are in the repository. To run on a real iPhone, choose your own team in Signing & Capabilities.
+
+**Try it without an account or internet:** in Product › Scheme › Edit Scheme › Run › Arguments, add `-sampleData`. The app then opens a role picker (Member, Coach, Advisor or Admin) with sample data that starts fresh on every launch.
+
+**Run the tests:** press ⌘U. The unit tests are in `HarakaTests` and the UI tests in `HarakaUITests`. They only use sample data, never the real database.
+
+## How the code is organised
+
+The app uses MVVM with SwiftUI and `@Observable`:
+
+- **View:** shows the data and sends taps to the store, for example `TrainRootView`.
+- **Store (view model):** holds the state and the rules of a feature, for example `WorkoutStore`. Views get it from `@Environment`.
+- **Service:** a protocol that loads and saves, for example `WorkoutService`. Each one has a Firestore version for real accounts and a `Mock` version with sample data, so the tests and the demo run without internet. `HarakaApp` chooses which one the app uses.
+- **Model:** plain `struct`s that can be saved (`Codable`), for example `CompletedWorkout`.
+
+| Folder | What is in it |
+|---|---|
+| `Haraka/App` | The app's start, and creating the stores and services |
+| `Haraka/Core` | Models, services, and the tab bar of each role |
+| `Haraka/DesignSystem` | Colours, fonts, spacing, icons and shared components |
+| `Haraka/Features` | The screens, one folder per feature |
+| `Haraka/Resources` | Colours and images, texts (String Catalog) and the launch screen |
+| `firestore.rules` | Who can read and write what in the database |
+
 ## Team progress
 
 **What counts as done:** a screen is ✅ when it is built, works with sample data, has tests, and is merged into `develop`. Placeholder screens (the ones that show "Screen / Feature / Owner") don't count. Shared work (project setup, design system, navigation, fixes) isn't a screen, so it is listed separately. The percentage only measures feature screens, not effort. Firebase is tracked separately, because no feature can save to Firebase until it is set up.
 
-**Last updated:** 30 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 7 Jan 2027, 9:40 AM, room 36.208
+**Last updated:** 31 Dec 2026 · **Code due:** 31 Dec 2026 · **Demo:** 7 Jan 2027, 9:40 AM, room 36.208
 
 ### Summary
 
@@ -64,7 +96,7 @@ This is the final feature list. Each member develops two features and tests two 
 | Firestore security rules (`firestore.rules`): sign-in needed everywhere, own data only for workouts, joins and live positions, only admins read reports, banned members can't post or send messages | Mohammed | ✅ Published on 30 Dec 2026, with the rules for bookings, coach programs, notifications, AI plan approval, friends and shared challenges |
 | Branded launch screen (required by the brief): logo and name on the app background, in light and dark (`Resources/LaunchScreen.storyboard`) | Mohammed | ✅ Done |
 | Demo test data in Firebase | Everyone, for their own features | ⬜ Not started |
-| README: setup steps, features, architecture (graded in the demo) | Everyone | 🟡 Started |
+| README: setup steps, features, architecture (graded in the demo) | Everyone | ✅ Done |
 | Demo PowerPoint (template from the tutor) | Everyone | ⬜ Not started |
 
 ### Naser Alrayes: features 1 and 2 ★ (10 / 10)
@@ -89,7 +121,7 @@ This is the final feature list. Each member develops two features and tests two 
 
 | Feature | Screens | Status |
 |---|---|---|
-| 3 ★ Workouts (F4) | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the program, templates and exercises ship with the app) |
+| 3 ★ Workouts (F4) | 4.1 Train Hub ✅ · 4.2 Active Workout ✅ · 4.3 Workout Summary ✅ | ✅ 3 / 3 (finished workouts are in Firestore; the coach program comes from Feature 9; the templates and exercises ship with the app) |
 | 3 ★ Live Group Activities (F5) | 5.1 Nearby Map ✅ · 5.2 Activity Details ✅ · 5.3 Live Group Session ✅ | ✅ 3 / 3 (activities, joins and live sessions are in Firestore; other members' movement is sample data in the demo) |
 | 4 Goals & Habits (F6) | 6.1 Habits ✅ · 6.2 New Goal ✅ | ✅ 2 / 2 (saved to the signed-in account in Firestore) |
 | 4 Achievements, Badges & Levels (F9) | 9.0 Profile ✅ · 9.1 Achievements ✅ · 9.2 Badge Unlocked ✅ | ✅ 3 / 3 (earned badges are in Firestore; XP is counted from the member's activity) |
@@ -219,7 +251,7 @@ The app is connected to one shared Firebase project (**harakaapp-60d7f**, Firest
 - **Check it works:** in a Debug build the role picker shows **Firebase: connected ✓** at the bottom. It writes one small document (`_health/ping`) and reads it back from the server. This check needs a signed-in account, so an error there while signed out is expected.
 - **Already on Firestore:** group activities (F5). The activities are in `groupActivities`, who joined is in `groupActivities/{id}/participants`, and each member's joins are in `members/{id}/joinedActivities`. `FirestoreGroupActivityService` adds a set of sample activities (their ids have the date) the first time, and again when fewer than three are left or no live session is open, so there is always something to join and a session to open; it never overwrites an activity that already exists. Joining and leaving run in a database transaction, so the last spot can't be taken twice. The member is the signed-in account (the Debug role picker's sample users fall back to `DeviceMemberID`). If Firestore doesn't answer within 10 seconds (no internet), the map shows "Couldn't load activities" with a Try again button.
 - **Live Group Session (5.3):** while a session runs, each member's own document in `groupActivities/{id}/participants/{memberID}` gets `name`, `latitude`, `longitude`, `distanceKm`, `isLive` and `updatedAt`, and chat messages and SOS alerts are in `groupActivities/{id}/liveMessages`. `FirestoreLiveSessionService` uses snapshot listeners, so a change on one phone reaches the others in a moment. A member who stops sending positions for two minutes drops off the map; standing still is fine, because the phone still sends every 30 seconds. A write gives up after 8 seconds, so with no internet the screen says the group can't be reached, and an SOS that didn't arrive says **SOS not sent**. Sending it again reuses the same message id, so the group never sees it twice. An SOS pressed before the phone knows where it is goes out at once, and the location is added to the same message when it arrives.
-- **Workouts (F4):** finished workouts are in `members/{uid}/workouts/{workoutID}`. The member can open one from History, change its effort and notes, or delete it. `FirestoreWorkoutService` does this behind `WorkoutService`.
+- **Workouts (F4):** finished workouts are in `members/{uid}/workouts/{workoutID}`. The member can open one from History, change its effort and notes, or delete it. `FirestoreWorkoutService` does this behind `WorkoutService`. The "Continue program" card on Train and Home is the program a coach assigned (`coachPrograms`, Feature 9), at the first day the member hasn't finished; without one there is no card.
 - **Showing the failure cases:** with `-sampleData`, add `-locationOff` to act as if location was refused, or `-liveSessionOffline` to act as if the group can't be reached.
 - **Sign-in (Feature 1):** Firebase Authentication with email and password (product `FirebaseAuth`). Each user has a document `users/{uid}` with `name`, `email`, `role` (`member`, `coach`, `advisor` or `admin`), `createdAt`, `verification` (`pending` for new coaches and advisors, until an Admin approves them in F15) and `healthProfile` (Screen 1.3). `FirebaseSessionService` does this behind the `SessionService` protocol; the app remembers who is signed in and opens their tab bar on launch. Admin accounts are made by the team: create the user in the app or console, then set `role` to `admin` in their document. **Email/Password must be enabled** in the console (Authentication → Sign-in method). Now that members have real ids (`appState.currentUser?.id`), community, challenges and chat use them (`DeviceMemberID` is only for the Debug role picker), and the Firestore rules can check them.
 - **Debug role picker:** a normal Debug run opens the real Sign In, with a small "Developer: choose a role" button that opens the role picker (offline sample users, as before). UI tests start with `-sampleData` and still get the role picker first; add `-signInFlow` to test the real Sign In with in-memory accounts (sample: `naser@example.com` / `Haraka123`).

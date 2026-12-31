@@ -134,7 +134,8 @@ final class ActiveWorkoutViewModel {
             duration: duration,
             calories: WorkoutMath.calories(kind: plan.kind, duration: duration),
             exercises: completed,
-            personalRecords: WorkoutMath.personalRecords(in: completed, previousBest: previousBest)
+            personalRecords: WorkoutMath.personalRecords(in: completed, previousBest: previousBest),
+            planID: plan.id
         )
     }
 }

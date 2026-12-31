@@ -116,6 +116,57 @@ struct Program: Hashable, Sendable, Codable {
     }
 }
 
+extension Program {
+    /// The program a coach assigned (Feature 13), at the first day the member hasn't finished yet.
+    /// `nil` when every day is done, so the "Continue program" card goes away.
+    init?(_ program: CoachProgram, coachName: String, completed: [CompletedWorkout]) {
+        let finished = Set(completed.compactMap(\.planID))
+        for (week, days) in program.weeks.map(\.days).enumerated() {
+            for (day, workout) in days.enumerated() where !workout.exercises.isEmpty {
+                let planID = "program-\(program.id.uuidString)-week\(week + 1)-day\(day + 1)"
+                if finished.contains(planID) { continue }
+                self.init(
+                    name: program.name, coachName: coachName,
+                    totalWeeks: program.weeks.count, daysPerWeek: program.daysPerWeek,
+                    currentWeek: week + 1, currentDay: day + 1,
+                    nextWorkout: WorkoutPlan(workout, id: planID, dayNumber: day + 1)
+                )
+                return
+            }
+        }
+        return nil
+    }
+}
+
+extension WorkoutPlan {
+    /// One day of a coach's program. The coach sets sets, reps and rest; the member adds the weights.
+    init(_ day: ProgramDay, id: String, dayNumber: Int) {
+        var planned: [PlannedExercise] = []
+        for item in day.exercises {
+            var exercise = item.exercise
+            // A held exercise counts seconds, and the reps column shows them.
+            if item.isTimed { exercise.name = String(localized: "\(exercise.name) (seconds)") }
+            let sets = PlannedExercise(exercise, sets: item.sets, reps: item.target)
+            // The same exercise twice in a day becomes one exercise with more sets.
+            if let index = planned.firstIndex(where: { $0.id == sets.id }) {
+                planned[index].sets += sets.sets
+            } else {
+                planned.append(sets)
+            }
+        }
+        // About 40 seconds of work per set, plus its rest.
+        let seconds = day.exercises.reduce(0) { $0 + $1.sets * ($1.restSeconds + 40) }
+        self.init(
+            id: id,
+            name: day.name.isEmpty ? String(localized: "Day \(dayNumber)") : day.name,
+            kind: .strength,
+            exercises: planned,
+            restSeconds: day.exercises.map(\.restSeconds).max() ?? 0,
+            estimatedMinutes: max(seconds / 60, 1)
+        )
+    }
+}
+
 /// A set as logged during the workout. Weight and reps start at the plan's targets.
 struct LoggedSet: Identifiable, Hashable, Sendable, Codable {
     var id = UUID()
@@ -168,6 +219,9 @@ struct CompletedWorkout: Identifiable, Hashable, Sendable, Codable {
     var effort: Int?
     var notes = ""
     var isSharedToCommunity = false
+    /// The plan it came from, which tells how far the member is in their coach's program.
+    /// `nil` in workouts saved before this was added.
+    var planID: String?
 
     /// Total weight lifted: the sum of weight × reps over all completed sets.
     var volume: Double { WorkoutMath.volume(of: exercises) }

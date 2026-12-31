@@ -8,7 +8,8 @@ import Foundation
 /// Layout in the database:
 /// - `bookings/{bookingID}` (Feature 14): the coach's clients and sessions are the members with a
 ///   confirmed booking with the coach.
-/// - `coachPrograms/{programID}`: a `CoachProgram` plus `coachID`.
+/// - `coachPrograms/{programID}`: a `CoachProgram` plus `coachID` and `coachName`. The members in
+///   `assignedClientIDs` read it (Feature 4).
 /// - `clientWorkouts/{workoutID}`: a `ClientWorkout` the member shared with their coach by sending a
 ///   form video, plus `coachID` and `clientName`. The coach adds `feedback` to it.
 /// - `planReviews/{planID}`: a Haraka AI plan a member sent to their coach (`PlanReview`). Only the
@@ -118,6 +119,8 @@ final class FirestoreCoachService: CoachService {
         guard let coachID = coachID() else { return }
         var fields = try Firestore.Encoder().encode(program)
         fields["coachID"] = coachID
+        // Shown to the member on the "Continue program" card (Feature 4).
+        fields["coachName"] = accountName()
         try await withDeadline(timeout) { try await self.programsCollection.document(program.id.uuidString).setData(fields) }
     }
 

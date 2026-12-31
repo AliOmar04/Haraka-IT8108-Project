@@ -11,7 +11,7 @@ final class MockWorkoutService: WorkoutService {
         savedWorkouts = SampleWorkouts.history(endingAt: now)
     }
 
-    func program() async throws -> Program? {
+    func program(completed: [CompletedWorkout]) async throws -> Program? {
         SampleWorkouts.program
     }
 
