@@ -107,7 +107,7 @@ struct PhotoDisplayTests {
     @Test func theFeedAsksCloudinaryForASmallerCopy() throws {
         let photo = try #require(URL(string: "https://res.cloudinary.com/demo/image/upload/v1/haraka/a.jpg"))
         #expect(PostPhoto.feedAddress(of: photo).absoluteString
-            == "https://res.cloudinary.com/demo/image/upload/c_limit,w_1080,h_1080/v1/haraka/a.jpg")
+            == "https://res.cloudinary.com/demo/image/upload/c_limit,w_1080,h_1080,f_jpg/v1/haraka/a.jpg")
 
         let elsewhere = try #require(URL(string: "https://example.com/image/upload/a.jpg"))
         #expect(PostPhoto.feedAddress(of: elsewhere) == elsewhere)
@@ -116,7 +116,7 @@ struct PhotoDisplayTests {
     /// The feed's copy is smaller but keeps the whole photo's shape; full screen is the original.
     @Test func theFeedCopyIsSmallerAndNotCropped() async throws {
         let posts = SampleCommunity.photoPosts(around: Fixture.now)
-        let wide = PostPhoto.stored(posts[1].photos[2])
+        let wide = PostPhoto.stored(posts[2].photos[2])
 
         let small = try #require(await wide.image(isFullSize: false))
         #expect(small.size.width * small.scale == 1_080)
@@ -126,6 +126,13 @@ struct PhotoDisplayTests {
         #expect(full.size.width * full.scale == 1_600)
 
         #expect(await PostPhoto.stored(Data([1, 2])).image(isFullSize: false) == nil)
+    }
+
+    /// Cloudinary can answer with a PNG that has a colour table, which iOS can show but not prepare.
+    @Test func aPictureWithAColourTableIsShown() async throws {
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAMAAAC7IEhfAAAABlBMVEUAgID////5Zpl0AAAAI0lEQVR42mNggANGOMAvNqqQPgpHA2WwKhwNqNE8M6qQJIUACX4DITurmbsAAAAASUVORK5CYII="))
+        #expect(await PostPhoto.stored(png).image(isFullSize: false)?.size == CGSize(width: 40, height: 40))
+        #expect(await PostPhoto.stored(png).image(isFullSize: true) != nil)
     }
 }
 

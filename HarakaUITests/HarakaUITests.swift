@@ -967,8 +967,16 @@ final class HarakaUITests: XCTestCase {
         signIn(as: "member")
         element("tab.member.community").tap()
 
-        // The first photo post has one tall photo, the second has four.
-        let card = app.descendants(matching: .any)["post.card.photo-1"].firstMatch
+        // A photo that can't be read offers "Try Again", which must not open the viewer.
+        let broken = app.descendants(matching: .any)["post.card.photo-1"].firstMatch
+        let tryAgain = broken.buttons["Try Again"].firstMatch
+        for _ in 0..<6 where !tryAgain.exists || !tryAgain.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(tryAgain.waitForExistence(timeout: 5))
+        tryAgain.tap()
+        XCTAssertFalse(app.descendants(matching: .any)["viewer.close"].firstMatch.waitForExistence(timeout: 2))
+
+        // The next post has four photos.
+        let card = app.descendants(matching: .any)["post.card.photo-2"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         let photo = card.descendants(matching: .any)["post.photo.0"].firstMatch
         for _ in 0..<6 where !photo.exists || !photo.isHittable { app.swipeUp(velocity: .slow) }

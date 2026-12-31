@@ -47,21 +47,24 @@ struct PostPhotos: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(photos.indices, id: \.self) { index in
-                    Button {
-                        open = OpenPhoto(id: index)
-                    } label: {
-                        PhotoImage(photo: photos[index]) { size in
-                            if index == 0 { shape = size.width / size.height }
+                    PhotoImage(photo: photos[index]) { size in
+                        if index == 0 { shape = size.width / size.height }
+                    } picture: { image in
+                        Button {
+                            open = OpenPhoto(id: index)
+                        } label: {
+                            image
+                                .scaledToFit()
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .contentShape(.rect)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(.rect)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
+                        .accessibilityHint("Opens the photo full screen")
+                        .accessibilityIdentifier("post.photo.\(index)")
                     }
-                    .buttonStyle(.plain)
                     .matchedTransitionSource(id: index, in: transition)
                     .containerRelativeFrame([.horizontal, .vertical])
-                    .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
-                    .accessibilityHint("Opens the photo full screen")
-                    .accessibilityIdentifier("post.photo.\(index)")
                 }
             }
             .scrollTargetLayout()
@@ -99,10 +102,11 @@ struct PhotoViewer: View {
     var body: some View {
         TabView(selection: $page) {
             ForEach(photos.indices, id: \.self) { index in
-                ZoomablePhoto(photo: photos[index], isCurrent: index == page)
-                    .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
-                    .accessibilityIdentifier("viewer.photo.\(index)")
-                    .tag(index)
+                ZoomablePhoto(
+                    photo: photos[index], isCurrent: index == page,
+                    label: Text("Photo \(index + 1) of \(photos.count) from \(author)"), identifier: "viewer.photo.\(index)"
+                )
+                .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .always : .never))
@@ -134,6 +138,9 @@ struct PhotoViewer: View {
 private struct ZoomablePhoto: View {
     let photo: PostPhoto
     let isCurrent: Bool
+    /// What VoiceOver reads, and what UI tests look for.
+    let label: Text
+    let identifier: String
 
     private static let maxZoom: CGFloat = 4
     @State private var zoom: CGFloat = 1
@@ -143,8 +150,16 @@ private struct ZoomablePhoto: View {
     var body: some View {
         GeometryReader { proxy in
             ScrollView([.horizontal, .vertical]) {
-                PhotoImage(photo: photo, isFullSize: true)
-                    .frame(width: proxy.size.width * zoom, height: proxy.size.height * zoom)
+                PhotoImage(photo: photo, isFullSize: true) { image in
+                    image
+                        .scaledToFit()
+                        .accessibilityLabel(label)
+                        .accessibilityIdentifier(identifier)
+                        .accessibilityZoomAction { action in
+                            setZoom(min(max(zoom + (action.direction == .zoomIn ? 1 : -1), 1), Self.maxZoom))
+                        }
+                }
+                .frame(width: proxy.size.width * zoom, height: proxy.size.height * zoom)
             }
             .scrollIndicators(.hidden)
             .scrollDisabled(zoom == 1)
@@ -160,11 +175,6 @@ private struct ZoomablePhoto: View {
                 .onEnded { _ in startZoom = zoom }
         )
         .onChange(of: isCurrent) { setZoom(1) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isImage)
-        .accessibilityZoomAction { action in
-            setZoom(min(max(zoom + (action.direction == .zoomIn ? 1 : -1), 1), Self.maxZoom))
-        }
     }
 
     private func setZoom(_ value: CGFloat) {
@@ -175,11 +185,13 @@ private struct ZoomablePhoto: View {
 
 /// A whole photo, with a spinner while it loads and "Try Again" if it can't. In the feed it is a
 /// smaller copy, which needs less data and memory; full screen it is the original.
-private struct PhotoImage: View {
+private struct PhotoImage<Picture: View>: View {
     let photo: PostPhoto
     var isFullSize = false
     /// Tells the feed the photo's size once it is known.
     var onLoad: (CGSize) -> Void = { _ in }
+    /// Wraps the loaded picture, for example in a button. "Try Again" stays outside it.
+    @ViewBuilder let picture: (Image) -> Picture
 
     @State private var image: UIImage?
     @State private var didFail = false
@@ -189,9 +201,7 @@ private struct PhotoImage: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
+                picture(Image(uiImage: image).resizable())
             } else if didFail {
                 Button("Try Again") { retry += 1 }
                     .font(.haraka.subheadline.weight(.semibold))
@@ -206,7 +216,8 @@ private struct PhotoImage: View {
             didFail = false
             // A weak connection gets two more tries before the button shows.
             for attempt in 1...3 {
-                if let loaded = await photo.image(isFullSize: isFullSize) {
+                // The last try asks for the original, in case the smaller copy can't be made.
+                if let loaded = await photo.image(isFullSize: isFullSize, usesOriginal: attempt == 3) {
                     onLoad(loaded.size)
                     image = loaded
                     return
@@ -225,40 +236,42 @@ extension PostPhoto {
 
     /// The photo, ready to draw, or `nil` if it can't be loaded. Decoding happens off the main thread,
     /// so scrolling stays smooth.
-    func image(isFullSize: Bool) async -> UIImage? {
+    /// - Parameter usesOriginal: downloads the original, also for the feed.
+    func image(isFullSize: Bool, usesOriginal: Bool = false) async -> UIImage? {
         let data: Data?
         switch self {
         case .stored(let stored):
             data = stored
         case .online(let url):
             // Photos are kept in the phone's cache, so scrolling back doesn't download them again.
-            let address = isFullSize ? url : Self.feedAddress(of: url)
+            let address = isFullSize || usesOriginal ? url : Self.feedAddress(of: url)
             guard let (body, response) = try? await URLSession.shared.data(from: address),
                   (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
             data = body
         }
         guard let data, let image = UIImage(data: data) else { return nil }
         let longest = max(image.size.width, image.size.height) * image.scale
-        guard !isFullSize, longest > CGFloat(Self.feedSide) else { return await image.byPreparingForDisplay() }
+        // iOS can't prepare every kind of picture (a PNG with a colour table, for example). Those are
+        // still fine to show: they are decoded when drawn.
+        guard !isFullSize, longest > CGFloat(Self.feedSide) else { return await image.byPreparingForDisplay() ?? image }
         let scale = CGFloat(Self.feedSide) / longest
-        return await image.byPreparingThumbnail(
-            ofSize: CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        )
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        return await image.byPreparingThumbnail(ofSize: size) ?? image
     }
 
     /// Cloudinary makes a smaller copy when the size is in the address. `c_limit` keeps the whole
-    /// photo and never enlarges it. Any other address stays as it is.
+    /// photo and never enlarges it, and `f_jpg` stops it from turning a simple picture into a PNG. Any other address stays as it is.
     static func feedAddress(of url: URL) -> URL {
         guard url.host() == "res.cloudinary.com" else { return url }
         let address = url.absoluteString.replacingOccurrences(
-            of: "/image/upload/", with: "/image/upload/c_limit,w_\(feedSide),h_\(feedSide)/"
+            of: "/image/upload/", with: "/image/upload/c_limit,w_\(feedSide),h_\(feedSide),f_jpg/"
         )
         return URL(string: address) ?? url
     }
 }
 
 #Preview("Photos") {
-    let photos = SampleCommunity.photoPosts(around: .now)[1].photos.map(PostPhoto.stored)
+    let photos = SampleCommunity.photoPosts(around: .now)[2].photos.map(PostPhoto.stored)
     ScrollView {
         PostPhotos(photos: photos, author: "Noor A.").screenMargins()
         PostPhotos(photos: [photos[0]], author: "Noor A.").screenMargins()
@@ -267,5 +280,5 @@ extension PostPhoto {
 }
 
 #Preview("Full screen · Dark") {
-    PhotoViewer(photos: SampleCommunity.photoPosts(around: .now)[1].photos.map(PostPhoto.stored), author: "Noor A.", page: 1)
+    PhotoViewer(photos: SampleCommunity.photoPosts(around: .now)[2].photos.map(PostPhoto.stored), author: "Noor A.", page: 1)
 }

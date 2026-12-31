@@ -167,7 +167,8 @@ final class MockCommunityService: CommunityService {
 
 /// Sample posts and groups, for the demo and previews.
 enum SampleCommunity {
-    /// A full feed of large photos: a tall one, then posts with four photos of different shapes.
+    /// A full feed of large photos: a tall one, one that can't be read, then posts with four
+    /// photos of different shapes.
     static func photoPosts(around now: Date) -> [CommunityPost] {
         let sizes = [CGSize(width: 740, height: 1_600), CGSize(width: 1_600, height: 1_200),
                      CGSize(width: 1_600, height: 700), CGSize(width: 1_200, height: 1_600)]
@@ -176,7 +177,7 @@ enum SampleCommunity {
             CommunityPost(
                 id: "photo-\(index)", authorID: "sample-photographer", authorName: "Noor A.",
                 createdAt: now.addingTimeInterval(-Double(index)), text: "Photo post \(index + 1)",
-                photos: index == 0 ? [photos[0]] : photos, likeCount: 0, audience: .everyone
+                photos: index == 0 ? [photos[0]] : index == 1 ? [Data([0])] : photos, likeCount: 0, audience: .everyone
             )
         }
     }
