@@ -48,6 +48,7 @@ struct ClientAIPlanView: View {
                     }
                 }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.cardGap)
         }

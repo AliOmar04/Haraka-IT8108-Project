@@ -68,7 +68,7 @@ struct WellbeingHistoryView: View {
                         }
                     }
                     .chartXAxis { weekLabels }
-                    .frame(height: 180)
+                    .chartHeight(180)
                     .accessibilityIdentifier("wellbeing.moodChart")
                 }
             }
@@ -112,7 +112,7 @@ struct WellbeingHistoryView: View {
                             .accessibilityValue(HabitFormat.kilograms(entry.kilograms))
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
-                    .frame(height: 180)
+                    .chartHeight(180)
                     .accessibilityIdentifier("wellbeing.weightChart")
                 }
             }

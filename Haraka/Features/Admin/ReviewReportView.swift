@@ -41,6 +41,7 @@ struct ReviewReportView: View {
                 reportedContent(for: report)
                 details(for: report)
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

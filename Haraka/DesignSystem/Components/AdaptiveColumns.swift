@@ -81,6 +81,73 @@ extension View {
     func screenMargins() -> some View {
         modifier(ScreenMargins())
     }
+
+    /// iPad: keeps a single column of cards or a form at a comfortable width, centred. Put it
+    /// before `screenMargins()`. For screens with a small, centred title: a large title sits at
+    /// the leading edge, so a centred column wouldn't line up with it. iPhone: no change.
+    func readableColumn() -> some View {
+        modifier(ReadableColumn())
+    }
+
+    /// The same as `readableColumn()`, for a `List` or `Form`. iPhone: no change.
+    func readableListWidth() -> some View {
+        modifier(ReadableListWidth())
+    }
+
+    /// iPad: a scroll view whose content is shorter than the screen shows it in the middle
+    /// instead of at the top. iPhone: no change.
+    func centersShortContent() -> some View {
+        modifier(CentersShortContent())
+    }
+
+    /// The height of a chart or a small map: `compact` on iPhone, taller on iPad where there is room.
+    func chartHeight(_ compact: CGFloat) -> some View {
+        modifier(ChartHeight(compact: compact))
+    }
+}
+
+private struct ReadableColumn: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: sizeClass == .regular ? Size.readableMaxWidth : nil, alignment: .leading)
+            .frame(maxWidth: sizeClass == .regular ? .infinity : nil)
+    }
+}
+
+private struct ReadableListWidth: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    /// `nil` keeps the list's own margins.
+    private var margin: CGFloat? {
+        let spare = (width - Size.readableMaxWidth) / 2
+        return sizeClass == .regular && spare > Spacing.screenMarginRegular ? spare : nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+private struct CentersShortContent: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content.defaultScrollAnchor(sizeClass == .regular ? .center : .top, for: .alignment)
+    }
+}
+
+private struct ChartHeight: ViewModifier {
+    let compact: CGFloat
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        content.frame(height: sizeClass == .regular ? compact * Size.chartScaleRegular : compact)
+    }
 }
 
 private struct ScreenMargins: ViewModifier {

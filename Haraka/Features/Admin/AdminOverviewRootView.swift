@@ -6,6 +6,8 @@ import SwiftUI
 /// and an "Action required" list that puts pending reports and expert applications first.
 struct AdminOverviewRootView: View {
     @Environment(AdminStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var tileMinimumWidth = 150.0
 
     var body: some View {
@@ -61,7 +63,11 @@ struct AdminOverviewRootView: View {
 
     /// Two tiles per row, or one per row when the text is large.
     private var statTiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: tileMinimumWidth), spacing: Spacing.tileGap)], spacing: Spacing.tileGap) {
+        // Two fixed columns on iPad: a wide (landscape) column would fit three and leave one tile alone.
+        let columns = sizeClass == .regular && !typeSize.isAccessibilitySize
+            ? Array(repeating: GridItem(.flexible(), spacing: Spacing.tileGap), count: 2)
+            : [GridItem(.adaptive(minimum: tileMinimumWidth), spacing: Spacing.tileGap)]
+        return LazyVGrid(columns: columns, spacing: Spacing.tileGap) {
             StatTile(symbol: .community, tint: .indigoStrong, label: "Total users", value: store.stats.totalUsers.formatted())
             StatTile(symbol: .addUser, tint: .igniteStrong, label: "New this week", value: "+\(store.stats.newThisWeek.formatted())")
             StatTile(symbol: .reports, tint: .coralStrong, label: "Open reports", value: store.openReports.count.formatted())

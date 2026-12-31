@@ -8,6 +8,7 @@ struct EditProfileView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var details = ProfileDetails(name: "", health: HealthProfile())
     @State private var ageText = ""
@@ -31,20 +32,26 @@ struct EditProfileView: View {
                 if appState.currentRole == .member {
                     memberFields
                 }
+
+                // iPad: right below the form, not at the far end of a tall screen.
+                if sizeClass == .regular {
+                    saveButton.padding(.top, Spacing.small)
+                }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Save Changes", isLoading: isSaving, isSuccess: didSave, successTitle: "Saved") { save() }
-                .disabled(isSaving)
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.top, Spacing.small)
-                .padding(.bottom, tabBarHeight + Spacing.small)
-                .accessibilityIdentifier("editProfile.save")
+            if sizeClass != .regular {
+                saveButton
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.top, Spacing.small)
+                    .padding(.bottom, tabBarHeight + Spacing.small)
+            }
         }
         .navigationTitle("Edit Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -57,6 +64,12 @@ struct EditProfileView: View {
         } message: {
             Text("Please try again.")
         }
+    }
+
+    private var saveButton: some View {
+        PrimaryButton("Save Changes", isLoading: isSaving, isSuccess: didSave, successTitle: "Saved") { save() }
+            .disabled(isSaving)
+            .accessibilityIdentifier("editProfile.save")
     }
 
     /// Health fields from sign-up. Only members have them.

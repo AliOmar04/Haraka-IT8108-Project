@@ -45,6 +45,7 @@ struct ExpertVerificationView: View {
                 checklist
                 noteField
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

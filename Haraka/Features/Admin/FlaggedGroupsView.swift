@@ -42,6 +42,7 @@ struct FlaggedGroupsView: View {
                 }
             }
             .harakaAnimation(Motion.standard, value: rows.map(\.id))
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

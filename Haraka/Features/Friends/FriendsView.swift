@@ -34,6 +34,7 @@ struct FriendsView: View {
                 searchResults
             }
         }
+        .readableListWidth()
         .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.immediately)

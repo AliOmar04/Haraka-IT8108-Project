@@ -52,6 +52,7 @@ struct ExpertProfileView: View {
                 about(for: expert)
                 reviews(for: expert)
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

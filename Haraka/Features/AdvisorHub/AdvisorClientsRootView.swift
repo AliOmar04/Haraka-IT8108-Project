@@ -163,7 +163,7 @@ private struct AdvisorClientReviewView: View {
                     AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
                 }
             }
-            .frame(height: Size.advisorChartHeight)
+            .chartHeight(Size.advisorChartHeight)
             Text("Daily target · \(diary.targets.calories, format: .number) kcal")
                 .font(.haraka.caption)
         }

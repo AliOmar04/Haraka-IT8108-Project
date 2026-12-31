@@ -6,6 +6,7 @@ struct PrivacySettingsView: View {
     @Environment(AccountSettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var settings = PrivacySettings()
     @State private var didLoadDraft = false
@@ -40,19 +41,25 @@ struct PrivacySettingsView: View {
                     }
                     .tint(.primaryAction)
                 }
+
+                // iPad: right below the form, not at the far end of a tall screen.
+                if sizeClass == .regular {
+                    saveButton.padding(.top, Spacing.small)
+                }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
         .background(.appBackground)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Save Privacy", isLoading: isSaving, isSuccess: didSave, successTitle: "Saved") { save() }
-                .disabled(isSaving)
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.top, Spacing.small)
-                .padding(.bottom, tabBarHeight + Spacing.small)
-                .accessibilityIdentifier("privacy.save")
+            if sizeClass != .regular {
+                saveButton
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.top, Spacing.small)
+                    .padding(.bottom, tabBarHeight + Spacing.small)
+            }
         }
         .navigationTitle("Privacy")
         .navigationBarTitleDisplayMode(.inline)
@@ -68,6 +75,12 @@ struct PrivacySettingsView: View {
         } message: {
             Text("Please try again.")
         }
+    }
+
+    private var saveButton: some View {
+        PrimaryButton("Save Privacy", isLoading: isSaving, isSuccess: didSave, successTitle: "Saved") { save() }
+            .disabled(isSaving)
+            .accessibilityIdentifier("privacy.save")
     }
 
     private func save() {
