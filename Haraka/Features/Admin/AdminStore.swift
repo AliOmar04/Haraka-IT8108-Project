@@ -265,7 +265,8 @@ final class AdminStore {
 
     /// Approves an application. Every check on the checklist must be confirmed first.
     func approve(_ applicationID: ExpertApplication.ID, checks: Set<VerificationCheck>) async throws {
-        guard VerificationRules.canApprove(checks: checks) else { throw VerificationError.checklistIncomplete }
+        let documents = application(id: applicationID)?.documents ?? []
+        guard VerificationRules.canApprove(checks: checks, documents: documents) else { throw VerificationError.checklistIncomplete }
         try await decide(applicationID, approved: true, note: "")
     }
 
