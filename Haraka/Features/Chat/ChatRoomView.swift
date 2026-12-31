@@ -115,8 +115,6 @@ private struct ChatRoomContent: View {
         }
         .alert("Report sent", isPresented: $didReport) {
             Button("OK") {}
-        } message: {
-            Text("Thank you. Our moderators will review this message.")
         }
         .confirmationDialog("Why are you reporting this?", isPresented: isReporting, titleVisibility: .visible, presenting: messageToReport) { message in
             ForEach(ReportReasons.all, id: \.self) { reason in
@@ -132,8 +130,6 @@ private struct ChatRoomContent: View {
             Button("Remove", role: .destructive) {
                 Task { await room.remove(message) }
             }
-        } message: { _ in
-            Text("Everyone in the chat will see that it was removed.")
         }
     }
 
@@ -223,8 +219,6 @@ private struct ChatRoomContent: View {
         } else if room.messages.isEmpty {
             ContentUnavailableView {
                 Label("No messages yet", symbol: .messages)
-            } description: {
-                Text("Say hello to start the conversation.")
             }
             .accessibilityIdentifier("chat.empty")
         }
@@ -347,6 +341,11 @@ private struct NewPollSheet: View {
         ChatLogic.pollOptions(question: question, answers: answers.map(\.text)) != nil
     }
 
+    private var hasSameAnswers: Bool {
+        let filled = answers.map { ChatLogic.trimmed($0.text).lowercased() }.filter { !$0.isEmpty }
+        return Set(filled).count < filled.count
+    }
+
     private func text(of id: AnswerField.ID) -> Binding<String> {
         Binding(
             get: { answers.first { $0.id == id }?.text ?? "" },
@@ -392,7 +391,14 @@ private struct NewPollSheet: View {
                 } header: {
                     Text("Answers")
                 } footer: {
-                    Text("Two to four different answers, up to \(ChatLogic.maxPollOptionLength) characters each. The question can have up to \(ChatLogic.maxPollQuestionLength).")
+                    // Only when something is wrong, so it explains why Send is off.
+                    if question.count > ChatLogic.maxPollQuestionLength {
+                        Text("Keep the question under \(ChatLogic.maxPollQuestionLength) characters.").foregroundStyle(.alert)
+                    } else if answers.contains(where: { $0.text.count > ChatLogic.maxPollOptionLength }) {
+                        Text("Keep answers under \(ChatLogic.maxPollOptionLength) characters.").foregroundStyle(.alert)
+                    } else if hasSameAnswers {
+                        Text("Two answers are the same.").foregroundStyle(.alert)
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -450,8 +456,6 @@ private struct ShareWorkoutSheet: View {
                 if workouts.isEmpty {
                     ContentUnavailableView {
                         Label("No saved workouts", symbol: .train)
-                    } description: {
-                        Text("Finish a workout in Train, then share it here.")
                     }
                 } else {
                     List(workouts) { workout in

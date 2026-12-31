@@ -362,6 +362,10 @@ enum SampleChat {
     static let drMaryam = ChatPerson(id: "sample-maryam", name: "Dr. Maryam (Nutrition)", role: .advisor)
 
     /// People New Chat lists in sample mode.
+    /// A friend in the sample Friends list.
+    static let fatima = ChatPerson(id: "fatima", name: "Fatima K.", role: .member)
+    static let coachIDs: Set<String> = [coachSara.id, drMaryam.id]
+
     static let people = [coachSara, drMaryam, ali, khalid, ahmed]
 
     private static let replies = [
@@ -449,7 +453,17 @@ enum SampleChat {
             lastMessageAt: ago(days: 3), createdAt: ago(days: 20)
         )
 
+        // Fatima K., a friend.
+        let fatimaID = ChatLogic.directID(memberID, fatima.id)
+        let friend = ChatConversation(
+            id: fatimaID, kind: .direct, title: fatima.name,
+            memberIDs: [memberID, fatima.id], memberNames: [memberID: memberName, fatima.id: fatima.name],
+            lastText: "Same time tomorrow?", lastSenderID: fatima.id, lastSenderName: fatima.name,
+            lastMessageAt: ago(hours: 5), createdAt: ago(days: 12)
+        )
+
         let messages: [String: [ChatMessage]] = [
+            fatimaID: [text("fatima-1", fatima, "Same time tomorrow?", ago(hours: 5))],
             stepsID: stepsMessages,
             saraID: [
                 text("sara-1", ChatPerson(id: memberID, name: memberName, role: .member), "Finished the upper body session.", ago(hours: 1)),
@@ -459,6 +473,6 @@ enum SampleChat {
             maryamID: [text("maryam-1", drMaryam, "Sent you a new meal plan", ago(days: 3))],
             "live_sunset-walk": [text("sunset-1", ali, "Location sharing ended", ago(days: 1))],
         ]
-        return ([steps, sara, runners, sunset, maryam], messages)
+        return ([steps, sara, runners, friend, sunset, maryam], messages)
     }
 }

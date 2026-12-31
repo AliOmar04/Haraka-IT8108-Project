@@ -96,17 +96,29 @@ struct ChatLogicTests {
         let group = chat("g", kind: .group)
         let challenge = chat("c", kind: .challenge)
         let live = chat("l", kind: .live)
-        let direct = chat("d", kind: .direct)
-        let unread = chat("u", kind: .group, unread: 2)
-        let all = [group, challenge, live, direct, unread]
+        let friend = chat("f", kind: .direct, members: ["me", "ali"])
+        let coach = chat("s", kind: .direct, members: ["me", "sara"])
+        let stranger = chat("x", kind: .direct, members: ["me", "omar"])
+        // A friend in a group chat doesn't make it a chat with a friend.
+        let withFriend = chat("gf", kind: .group, members: ["me", "ali", "sara"])
+        let all = [group, challenge, live, friend, coach, stranger, withFriend]
 
         func ids(_ filter: ChatFilter) -> [String] {
-            all.filter { ChatLogic.matches($0, filter: filter, memberID: "me") }.map(\.id)
+            all.filter {
+                ChatLogic.matches($0, filter: filter, memberID: "me", friendIDs: ["ali"], coachIDs: ["sara"])
+            }.map(\.id)
         }
-        #expect(ids(.all) == ["g", "c", "l", "d", "u"])
-        #expect(ids(.groups) == ["g", "c", "l", "u"])
-        #expect(ids(.coaches) == ["d"])
-        #expect(ids(.unread) == ["u"])
+        #expect(ids(.all) == ["g", "c", "l", "f", "s", "x", "gf"])
+        #expect(ids(.friends) == ["f"])
+        #expect(ids(.groups) == ["g", "c", "l", "gf"])
+        #expect(ids(.coaches) == ["s"])
+        #expect(ids(.direct) == ["f", "s", "x"])
+    }
+
+    @Test func eachRoleGetsTheFiltersItCanUse() {
+        #expect(ChatFilter.options(for: .member) == [.all, .friends, .groups, .coaches])
+        #expect(ChatFilter.options(for: .coach) == [.all, .direct, .groups])
+        #expect(ChatFilter.options(for: .advisor) == [.all, .direct, .groups])
     }
 
     @Test func inboxIsNewestFirstAndSearchedByNameAndLastMessage() {
@@ -449,7 +461,7 @@ struct MockChatServiceTests {
         let service = Fixture.service()
         let chats = try #require(await Fixture.current(service.conversations()))
 
-        #expect(chats.count == 5)
+        #expect(chats.count == 6)
         let steps = try #require(chats.first { $0.id == Fixture.stepsBattle.id })
         #expect(steps.unreadCount(for: service.memberID) == 3)
         #expect(steps.pinned != nil)
@@ -766,22 +778,22 @@ struct ChatStoreTests {
         let store = ChatStore(service: Fixture.service())
         await loadedInbox(store)
 
-        #expect(store.visibleConversations.count == 5)
+        #expect(store.visibleConversations().count == 6)
         #expect(store.unreadTotal == 15)
 
         store.filter = .coaches
-        #expect(store.visibleConversations.allSatisfy { $0.kind == .direct })
-        #expect(store.visibleConversations.count == 2)
+        #expect(store.visibleConversations(coachIDs: SampleChat.coachIDs).count == 2)
 
-        store.filter = .unread
-        #expect(Set(store.visibleConversations.map(\.id)).count == 2)
+        store.filter = .friends
+        #expect(store.visibleConversations(friendIDs: ["fatima"]).map { $0.displayTitle(for: store.memberID) } == ["Fatima K."])
+        #expect(store.visibleConversations().isEmpty, "No friends, so no chats with friends")
 
         store.filter = .all
         store.searchText = "maryam"
-        #expect(store.visibleConversations.count == 1)
+        #expect(store.visibleConversations().count == 1)
 
         store.searchText = "nothing like this"
-        #expect(store.visibleConversations.isEmpty)
+        #expect(store.visibleConversations().isEmpty)
     }
 
     @Test func comingBackToMessagesKeepsTheList() async {
@@ -801,7 +813,7 @@ struct ChatStoreTests {
         let store = ChatStore(service: Fixture.service())
         await loadedInbox(store)
 
-        let dates = store.visibleConversations.map(\.activityDate)
+        let dates = store.visibleConversations().map(\.activityDate)
         #expect(dates == dates.sorted(by: >))
     }
 

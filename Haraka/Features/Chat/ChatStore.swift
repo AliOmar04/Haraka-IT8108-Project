@@ -25,8 +25,11 @@ final class ChatStore {
     var memberName: String { service.memberName }
 
     /// The inbox as the filter chips and the search field show it, newest first.
-    var visibleConversations: [ChatConversation] {
-        ChatLogic.inbox(conversations, filter: filter, search: searchText, memberID: memberID)
+    func visibleConversations(friendIDs: Set<String> = [], coachIDs: Set<String> = []) -> [ChatConversation] {
+        ChatLogic.inbox(
+            conversations, filter: filter, search: searchText, memberID: memberID,
+            friendIDs: friendIDs, coachIDs: coachIDs
+        )
     }
 
     var unreadTotal: Int {

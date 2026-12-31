@@ -909,6 +909,22 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("friends.withdraw.sample-omar").waitForExistence(timeout: 5), "The request is sent")
     }
 
+    /// Friends → the message button on a friend → the chat with them opens and a message is sent.
+    @MainActor
+    func testMessageAFriendFromTheFriendsList() throws {
+        signIn(as: "member")
+        element("tab.member.community").tap()
+        element("community.friends").tap()
+
+        element("friends.message.khalid").tap()
+        element("chat.input").tap()
+        element("chat.input").typeText("Walk today?")
+        element("chat.send").tap()
+
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Walk today?'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5))
+    }
+
     /// A habit challenge → "I Did It Today" → the button is used up for the day.
     @MainActor
     func testLogAHabitForToday() throws {
@@ -1267,8 +1283,15 @@ final class HarakaUITests: XCTestCase {
         element("messages.filter.coaches").tap()
         XCTAssertTrue(app.descendants(matching: .any)["messages.row.challenge_weekly-steps-battle"].firstMatch.waitForNonExistence(timeout: 5))
 
-        element("messages.filter.unread").tap()
-        XCTAssertTrue(element("messages.row.group_morning-runners").exists, "Runners has unread messages")
+        let friendRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'messages.row.' AND label CONTAINS 'Fatima K.'")).firstMatch
+        XCTAssertFalse(friendRow.exists, "A friend isn't a coach")
+
+        element("messages.filter.friends").tap()
+        XCTAssertTrue(friendRow.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["messages.row.group_morning-runners"].firstMatch.exists)
+
+        element("messages.filter.groups").tap()
+        XCTAssertTrue(element("messages.row.group_morning-runners").exists)
     }
 
     /// Messages → Steps Battle → write a message → it appears in the chat.
@@ -2003,6 +2026,9 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("newChat.person.sample-sara").exists)
         // Everyone else is hidden until a search finds them.
         XCTAssertFalse(app.descendants(matching: .any)["newChat.person.sample-ali"].firstMatch.exists)
+
+        // Friends are listed without searching.
+        XCTAssertTrue(element("newChat.person.khalid").exists)
 
         // New Chat's own search field (the Messages list behind it has a different prompt).
         let search = app.searchFields["Search by name"].firstMatch

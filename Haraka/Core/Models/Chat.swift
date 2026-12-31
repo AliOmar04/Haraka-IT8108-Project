@@ -18,18 +18,29 @@ enum ChatKind: String, Hashable, Sendable, Codable {
 /// The filter chips on Screen 12.1.
 enum ChatFilter: String, CaseIterable, Identifiable, Hashable, Sendable {
     case all
+    case friends
     case groups
     case coaches
-    case unread
+    /// Every one-to-one chat, for coaches and advisors.
+    case direct
 
     var id: Self { self }
 
     var title: LocalizedStringResource {
         switch self {
         case .all: "All"
+        case .friends: "Friends"
         case .groups: "Groups"
         case .coaches: "Coaches"
-        case .unread: "Unread"
+        case .direct: "Direct"
+        }
+    }
+
+    /// The chips an account sees. Only members have friends and coaches of their own.
+    static func options(for role: UserRole?) -> [ChatFilter] {
+        switch role {
+        case .coach, .advisor: [.all, .direct, .groups]
+        default: [.all, .friends, .groups, .coaches]
         }
     }
 }

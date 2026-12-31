@@ -38,13 +38,20 @@ enum ChatLogic {
 
     // MARK: Inbox (Screen 12.1)
 
-    /// The chats a filter shows.
-    static func matches(_ conversation: ChatConversation, filter: ChatFilter, memberID: String) -> Bool {
-        switch filter {
+    /// The chats a filter shows. A one-to-one chat is under Friends or Coaches when the other person
+    /// is one of the member's friends, or a coach or nutrition advisor.
+    static func matches(
+        _ conversation: ChatConversation, filter: ChatFilter, memberID: String,
+        friendIDs: Set<String> = [], coachIDs: Set<String> = []
+    ) -> Bool {
+        let isDirect = conversation.kind == .direct
+        let others = Set(conversation.memberIDs).subtracting([memberID])
+        return switch filter {
         case .all: true
-        case .groups: conversation.kind != .direct
-        case .coaches: conversation.kind == .direct
-        case .unread: conversation.unreadCount(for: memberID) > 0
+        case .friends: isDirect && !others.isDisjoint(with: friendIDs)
+        case .groups: !isDirect
+        case .coaches: isDirect && !others.isDisjoint(with: coachIDs)
+        case .direct: isDirect
         }
     }
 
@@ -58,10 +65,12 @@ enum ChatLogic {
 
     /// The inbox: filtered, searched and newest first.
     static func inbox(
-        _ conversations: [ChatConversation], filter: ChatFilter, search: String, memberID: String
+        _ conversations: [ChatConversation], filter: ChatFilter, search: String, memberID: String,
+        friendIDs: Set<String> = [], coachIDs: Set<String> = []
     ) -> [ChatConversation] {
         conversations
-            .filter { matches($0, filter: filter, memberID: memberID) && matches($0, search: search, memberID: memberID) }
+            .filter { matches($0, filter: filter, memberID: memberID, friendIDs: friendIDs, coachIDs: coachIDs) }
+            .filter { matches($0, search: search, memberID: memberID) }
             .sorted { $0.activityDate > $1.activityDate }
     }
 
