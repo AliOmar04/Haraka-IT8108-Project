@@ -113,8 +113,8 @@ enum SampleCoaching {
         ]
     )
 
-    static let exerciseLibrary: [Exercise] = (SampleWorkouts.exercises + [plank, kneePushUp])
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    /// The full library, by body part (`ExerciseLibrary`).
+    static var exerciseLibrary: [Exercise] { ExerciseLibrary.all }
 
     // MARK: Programs
 

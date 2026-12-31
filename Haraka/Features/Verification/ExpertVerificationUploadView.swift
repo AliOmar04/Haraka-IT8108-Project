@@ -129,6 +129,7 @@ struct ExpertVerificationUploadView: View {
                             .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget)
                     }
                     .buttonStyle(.bordered)
+        .tint(.primaryAction)
                     .accessibilityIdentifier("verification.addID")
                 }
             }
@@ -168,12 +169,14 @@ struct ExpertVerificationUploadView: View {
                 .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget)
         }
         .buttonStyle(.bordered)
+        .tint(.primaryAction)
         .accessibilityIdentifier("verification.addCertificatePhoto")
         Button { isImportingPDF = true } label: {
             Label("Add PDF", symbol: .review)
                 .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget)
         }
         .buttonStyle(.bordered)
+        .tint(.primaryAction)
         .accessibilityIdentifier("verification.addCertificatePDF")
     }
 
