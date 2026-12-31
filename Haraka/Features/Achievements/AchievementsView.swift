@@ -42,9 +42,22 @@ struct AchievementsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("achievements.section")
                     switch section {
-                    case .badges: badges
-                    case .milestones: milestones
-                    case .records: records
+                    case .badges:
+                        badges
+                        if sizeClass == .regular { lockedBadges }
+                    case .milestones:
+                        milestones
+                        // iPad has room for both, so neither leaves half the page empty.
+                        if sizeClass == .regular {
+                            SectionHeader("Records").padding(.top, Spacing.small)
+                            records
+                        }
+                    case .records:
+                        records
+                        if sizeClass == .regular {
+                            SectionHeader("Milestones").padding(.top, Spacing.small)
+                            milestones
+                        }
                     }
                 }
             }
@@ -116,6 +129,37 @@ struct AchievementsView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("achievements.next")
+        }
+    }
+
+    /// iPad: how to earn each badge that is still locked, and how far along it is.
+    @ViewBuilder
+    private var lockedBadges: some View {
+        let locked = Badge.allCases.filter { store.earned[$0] == nil && $0 != store.nextBadge }
+        if !locked.isEmpty {
+            SectionHeader("Still to earn")
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(locked) { badge in
+                    HarakaCard {
+                        VStack(alignment: .leading, spacing: Spacing.small) {
+                            HStack {
+                                Label { Text(badge.title) } icon: { Image(symbol: badge.symbol) }
+                                    .font(.haraka.headline)
+                                    .foregroundStyle(.textPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                CountPill(value: store.progress(of: badge), goal: badge.target)
+                            }
+                            Text(badge.requirement)
+                                .font(.haraka.subheadline)
+                                .foregroundStyle(.textSecondary)
+                            ProgressBar(value: Double(store.progress(of: badge)) / Double(badge.target), tint: .igniteStrong)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("achievements.locked.\(badge.rawValue)")
+                }
+            }
         }
     }
 

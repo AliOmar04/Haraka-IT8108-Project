@@ -6,6 +6,7 @@ import SwiftUI
 struct HabitDetailView: View {
     @Environment(HabitStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     let habitID: Habit.ID
 
@@ -23,12 +24,23 @@ struct HabitDetailView: View {
     var body: some View {
         ScrollView {
             if let habit = store.habit(id: habitID) {
-                AdaptiveColumns {
-                    header(habit)
-                    stats(habit)
-                } trailing: {
-                    chartCard(habit)
-                    actions(habit)
+                VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                    if sizeClass == .regular {
+                        // The buttons under the numbers, so the left column is as tall as the chart.
+                        AdaptiveColumns {
+                            header(habit)
+                            stats(habit)
+                            actions(habit)
+                        } trailing: {
+                            chartCard(habit)
+                        }
+                        recentDays(habit)
+                    } else {
+                        header(habit)
+                        stats(habit)
+                        chartCard(habit)
+                        actions(habit)
+                    }
                 }
                 .screenMargins()
                 .padding(.vertical, Spacing.small)
@@ -126,6 +138,54 @@ struct HabitDetailView: View {
                     .foregroundStyle(.textSecondary)
             }
         }
+    }
+
+    /// iPad: every day of the last five weeks, one week per row.
+    private func recentDays(_ habit: Habit) -> some View {
+        let calendar = Calendar.current
+        let days = (0..<5).reversed().flatMap { offset in
+            calendar.date(byAdding: .weekOfYear, value: -offset, to: store.now).map { HabitMath.week(of: $0) } ?? []
+        }
+        return HarakaCard {
+            VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                Text("Last 5 weeks")
+                    .font(.haraka.headline)
+                    .foregroundStyle(.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: Spacing.cardPadding) {
+                    // By weekday, not by date: the first week below has the same dates.
+                    ForEach(Array(days.prefix(7).enumerated()), id: \.offset) { _, day in
+                        Text(day, format: .dateTime.weekday(.abbreviated))
+                            .font(.haraka.caption)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    ForEach(days, id: \.self) { day in
+                        dayCell(day, habit: habit)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("habit.days")
+    }
+
+    private func dayCell(_ day: Date, habit: Habit) -> some View {
+        let progress = day > store.now ? (done: 0, total: 0) : HabitMath.progress(of: [habit], on: day)
+        let status: LocalizedStringKey = progress.done > 0 ? "Done" : progress.total > 0 ? "Not done" : "Not due"
+        return VStack(spacing: Spacing.xSmall) {
+            Text(day, format: .dateTime.day())
+                .font(.haraka.subheadline)
+                .foregroundStyle(progress.total > 0 ? .textPrimary : .textSecondary)
+                .monospacedDigit()
+            Image(systemName: progress.done > 0 ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(progress.done > 0 ? .success : .textSecondary)
+                .opacity(progress.total > 0 ? 1 : 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).day().month()))
+        .accessibilityValue(Text(status))
     }
 
     // MARK: Pause and delete
