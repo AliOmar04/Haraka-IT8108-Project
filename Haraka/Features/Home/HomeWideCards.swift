@@ -71,25 +71,8 @@ struct HomeWideWorkoutCard: View {
 
                 ForEach(plan.exercises.prefix(Self.maximumRows)) { planned in
                     Divider()
-                    HStack(spacing: Spacing.cardGap) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: planned.exercise.name)
-                                .font(.haraka.body)
-                                .foregroundStyle(.textPrimary)
-                            Text(verbatim: planned.exercise.muscleGroup)
-                                .font(.haraka.subheadline)
-                                .foregroundStyle(.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if let reps = planned.sets.first?.reps {
-                            Text(verbatim: "\(planned.sets.count) × \(reps)")
-                                .font(.haraka.subheadline)
-                                .foregroundStyle(.textSecondary)
-                                .monospacedDigit()
-                        }
-                    }
-                    .frame(maxHeight: isShort ? nil : .infinity)
-                    .accessibilityElement(children: .combine)
+                    PlannedExerciseRow(planned: planned)
+                        .frame(maxHeight: isShort ? nil : .infinity)
                     if isShort {
                         ForEach(planned.exercise.formCues, id: \.self) { cue in
                             Label {

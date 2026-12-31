@@ -4,21 +4,15 @@ import SwiftUI
 /// Mood over the last 30 days and the weight log with its chart. Opened from Screen 6.1.
 struct WellbeingHistoryView: View {
     @Environment(HabitStore.self) private var store
-    @Environment(WellnessStore.self) private var wellness
 
-    @State private var isLoggingWeight = false
     @State private var didFail = false
-
-    private var moods: [(date: Date, mood: Mood)] {
-        wellness.days.compactMap { day in day.mood.map { (day.date, $0) } }
-    }
 
     var body: some View {
         ScrollView {
             AdaptiveColumns {
-                moodCard
+                MoodHistoryCard()
             } trailing: {
-                weightCard
+                WeightHistoryCard()
                 weightList
             }
             .screenMargins()
@@ -28,9 +22,6 @@ struct WellbeingHistoryView: View {
         .background(.appBackground)
         .navigationTitle("Mood & Weight")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $isLoggingWeight) {
-            LogWeightSheet()
-        }
         .alert("Couldn't save", isPresented: $didFail) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -38,9 +29,43 @@ struct WellbeingHistoryView: View {
         }
     }
 
-    // MARK: Mood
+    @ViewBuilder
+    private var weightList: some View {
+        ForEach(store.weights.reversed()) { entry in
+            HarakaCard(padding: Spacing.cardGap) {
+                HStack {
+                    Text(entry.date, format: .dateTime.day().month().year())
+                        .foregroundStyle(.textSecondary)
+                    Spacer()
+                    Text(verbatim: HabitFormat.kilograms(entry.kilograms))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.textPrimary)
+                    Button {
+                        Task { do { try await store.delete(entry) } catch { didFail = true } }
+                    } label: {
+                        Image(symbol: .delete)
+                            .foregroundStyle(.textSecondary)
+                            .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Delete the weight of \(entry.date.formatted(.dateTime.day().month()))")
+                }
+                .font(.haraka.subheadline)
+            }
+        }
+    }
+}
 
-    private var moodCard: some View {
+/// The mood check-ins of the last 30 days. Also on Habits on iPad.
+struct MoodHistoryCard: View {
+    @Environment(WellnessStore.self) private var wellness
+
+    private var moods: [(date: Date, mood: Mood)] {
+        wellness.days.compactMap { day in day.mood.map { (day.date, $0) } }
+    }
+
+    var body: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
                 Text("Mood, last 30 days")
@@ -75,9 +100,19 @@ struct WellbeingHistoryView: View {
         }
     }
 
-    // MARK: Weight
+    private var weekLabels: some AxisContent {
+        AxisMarks(values: .stride(by: .day, count: 7)) { _ in
+            AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+        }
+    }
+}
 
-    private var weightCard: some View {
+/// The weight chart with its Log weight button. Also on Habits on iPad.
+struct WeightHistoryCard: View {
+    @Environment(HabitStore.self) private var store
+    @State private var isLoggingWeight = false
+
+    var body: some View {
         HarakaCard {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
                 // Stacks at accessibility sizes so the Log weight button isn't cut off.
@@ -117,38 +152,8 @@ struct WellbeingHistoryView: View {
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private var weightList: some View {
-        ForEach(store.weights.reversed()) { entry in
-            HarakaCard(padding: Spacing.cardGap) {
-                HStack {
-                    Text(entry.date, format: .dateTime.day().month().year())
-                        .foregroundStyle(.textSecondary)
-                    Spacer()
-                    Text(verbatim: HabitFormat.kilograms(entry.kilograms))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.textPrimary)
-                    Button {
-                        Task { do { try await store.delete(entry) } catch { didFail = true } }
-                    } label: {
-                        Image(symbol: .delete)
-                            .foregroundStyle(.textSecondary)
-                            .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Delete the weight of \(entry.date.formatted(.dateTime.day().month()))")
-                }
-                .font(.haraka.subheadline)
-            }
-        }
-    }
-
-    private var weekLabels: some AxisContent {
-        AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-            AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+        .sheet(isPresented: $isLoggingWeight) {
+            LogWeightSheet()
         }
     }
 }

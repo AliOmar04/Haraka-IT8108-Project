@@ -3,6 +3,7 @@ import SwiftUI
 /// The advisor's saved meal plans. Swipe a plan to duplicate it.
 struct MealPlansRootView: View {
     @Environment(AdvisorHubStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var saveFailed = false
 
     var body: some View {
@@ -17,7 +18,17 @@ struct MealPlansRootView: View {
                     Text("Couldn't load your meal plans").foregroundStyle(.textSecondary)
                     Button("Try Again") { Task { await store.load() } }
                 } else if store.plans.isEmpty {
-                    Text("No saved plans").foregroundStyle(.textSecondary)
+                    if sizeClass == .regular {
+                        // One small line looks lost on an iPad.
+                        ContentUnavailableView {
+                            Label("No saved plans", symbol: .food)
+                        } description: {
+                            Text("Build a week of meals, then assign it to a client.")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 640)
+                    } else {
+                        Text("No saved plans").foregroundStyle(.textSecondary)
+                    }
                 }
                 ForEach(store.plans) { plan in
                     NavigationLink {

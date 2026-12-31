@@ -8,11 +8,12 @@ import SwiftUI
 /// Continue-program card, quick-start tiles, and links to group activities and experts.
 ///
 /// iPhone (compact width): one column, as in the prototype.
-/// iPad (regular width): the program card and the two links side by side, then the
-/// quick-start tiles four across.
+/// iPad (regular width): the program card with its exercises beside the links, the quick-start
+/// tiles four across, then the latest workouts from History, so the page isn't half empty.
 struct ForYouSection: View {
     @Environment(WorkoutStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     let start: (WorkoutPlan) -> Void
 
     /// Two tiles across on iPhone (compact width), four on iPad (regular width).
@@ -28,13 +29,9 @@ struct ForYouSection: View {
 
     var body: some View {
         if sizeClass == .regular {
-            AdaptiveColumns {
-                programCard
-                AIPlanTodayCard()
-            } trailing: {
-                links
-            }
+            wideTop
             quickStart
+            if store.history.isEmpty { exerciseGuides } else { recentWorkouts }
         } else {
             programCard
             AIPlanTodayCard()
@@ -71,8 +68,68 @@ struct ForYouSection: View {
         }
     }
 
+    /// iPad: the program beside the links, which grow to its height. Without a program the links
+    /// are side by side, so no column is empty.
+    @ViewBuilder
+    private var wideTop: some View {
+        if store.program != nil && !typeSize.isAccessibilitySize {
+            HStack(alignment: .top, spacing: Spacing.columnGap) {
+                VStack(spacing: Spacing.cardGap) {
+                    programCard
+                    AIPlanTodayCard()
+                }
+                .frame(maxWidth: .infinity)
+                VStack(spacing: Spacing.cardGap) { links }
+                    .frame(maxWidth: .infinity)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            programCard
+            AIPlanTodayCard()
+            AccessibleRow(spacing: Spacing.cardGap) { links }
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// iPad: until there are finished workouts to show, exercises to learn from the Library.
+    @ViewBuilder
+    private var exerciseGuides: some View {
+        if !store.exercises.isEmpty {
+            SectionHeader("Exercises")
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(store.exercises.prefix(12)) { ExerciseRow(exercise: $0) }
+            }
+        }
+    }
+
+    /// iPad: the newest finished workouts. All of them are in History.
+    @ViewBuilder
+    private var recentWorkouts: some View {
+        if !store.history.isEmpty {
+            SectionHeader("Recent workouts")
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(store.history.prefix(4)) { workout in
+                    NavigationLink(value: TrainDestination.workout(workout.id)) {
+                        HistoryRow(workout: workout)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows the sets, effort and notes")
+                    .accessibilityIdentifier("train.recent.row")
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var links: some View {
+        groupActivitiesLink
+        expertLink
+        coachFeedbackLink
+    }
+
+    private var groupActivitiesLink: some View {
         NavigationLink(value: TrainDestination.groupActivities) {
             LinkCard(
                 symbol: .community,
@@ -83,7 +140,9 @@ struct ForYouSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("train.groupActivities")
+    }
 
+    private var expertLink: some View {
         NavigationLink(value: TrainDestination.findExpert) {
             LinkCard(
                 symbol: .verify,
@@ -94,7 +153,9 @@ struct ForYouSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("train.findExpert")
+    }
 
+    private var coachFeedbackLink: some View {
         NavigationLink(value: TrainDestination.coachFeedback) {
             LinkCard(
                 symbol: .messages,
@@ -113,6 +174,7 @@ private struct ProgramCard: View {
     let program: Program
     let start: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Side by side normally; stacked at accessibility text sizes, where side by side breaks words apart.
     private func row(spacing: CGFloat, alignment: VerticalAlignment = .center) -> AnyLayout {
@@ -151,6 +213,15 @@ private struct ProgramCard: View {
                 .tint(.primaryAction)
                 .accessibilityLabel("Program progress")
 
+            if sizeClass == .regular {
+                Text("Next: \(program.nextWorkout.name)")
+                    .font(.haraka.subheadline.weight(.semibold))
+                    .foregroundStyle(.textPrimary)
+                ForEach(program.nextWorkout.exercises.prefix(6)) { planned in
+                    PlannedExerciseRow(planned: planned)
+                }
+            }
+
             PrimaryButton("Start Workout", symbol: .play, action: start)
                 .accessibilityIdentifier("train.program.start")
         }
@@ -160,6 +231,32 @@ private struct ProgramCard: View {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .strokeBorder(.igniteBase.opacity(0.3))
         }
+    }
+}
+
+/// An exercise of a planned workout with its sets × reps, for the larger cards on iPad.
+struct PlannedExerciseRow: View {
+    let planned: PlannedExercise
+
+    var body: some View {
+        HStack(spacing: Spacing.cardGap) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: planned.exercise.name)
+                    .font(.haraka.body)
+                    .foregroundStyle(.textPrimary)
+                Text(verbatim: planned.exercise.muscleGroup)
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let reps = planned.sets.first?.reps {
+                Text(verbatim: "\(planned.sets.count) × \(reps)")
+                    .font(.haraka.subheadline)
+                    .foregroundStyle(.textSecondary)
+                    .monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -225,6 +322,8 @@ private struct LinkCard: View {
                     .foregroundStyle(.textSecondary)
                     .accessibilityHidden(true)
             }
+            // On iPad the cards grow to the height of the program beside them.
+            .frame(maxHeight: .infinity)
         }
         .contentShape(.rect)
     }

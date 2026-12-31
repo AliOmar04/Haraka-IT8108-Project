@@ -9,7 +9,7 @@ struct CoachDashboardRootView: View {
     @Environment(CoachStore.self) private var store
     @Environment(AppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// The dashboard shows the most urgent tasks; "See all" shows the rest.
     private let attentionLimit = 3
@@ -82,6 +82,73 @@ struct CoachDashboardRootView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("coach.programsLink")
+                if sizeClass == .regular { laterSessions }
+            }
+
+            if sizeClass == .regular { clientList }
+        }
+    }
+
+    /// iPad: today's sessions after the next one.
+    @ViewBuilder
+    private var laterSessions: some View {
+        let next = store.nextSession
+        let later = store.sessionsToday.filter { session in
+            next.map { session.start > $0.start } ?? false
+        }
+        if !later.isEmpty {
+            HarakaCard {
+                VStack(alignment: .leading, spacing: Spacing.cardGap) {
+                    Text("Later today")
+                        .font(.haraka.headline)
+                        .foregroundStyle(.textPrimary)
+                    ForEach(later) { session in
+                        HStack(spacing: Spacing.cardGap) {
+                            Text(verbatim: store.client(id: session.clientID)?.name ?? "")
+                                .foregroundStyle(.textPrimary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(session.start, format: .dateTime.hour().minute()) · \(session.minutes) min")
+                                .foregroundStyle(.textSecondary)
+                        }
+                        .font(.haraka.subheadline)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .accessibilityIdentifier("coach.laterSessions")
+        }
+    }
+
+    /// iPad: everyone the coach trains, with their goal and program.
+    @ViewBuilder
+    private var clientList: some View {
+        if !store.clients.isEmpty {
+            SectionHeader("Your clients")
+                .padding(.top, Spacing.small)
+            CardGrid {
+                ForEach(store.clients) { client in
+                    HarakaCard {
+                        HStack(spacing: Spacing.cardGap) {
+                            ClientAvatar()
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: client.name)
+                                    .font(.haraka.headline)
+                                    .foregroundStyle(.textPrimary)
+                                Text(verbatim: client.goal)
+                                    .font(.haraka.subheadline)
+                                    .foregroundStyle(.textSecondary)
+                                if let program = store.program(for: client.id) {
+                                    Text(verbatim: program.name)
+                                        .font(.haraka.subheadline)
+                                        .foregroundStyle(.textSecondary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("coach.client.\(client.id)")
+                }
             }
         }
     }
