@@ -244,7 +244,14 @@ final class FirebaseAdminService: AdminService {
         var authors: [ModerationReport.ID: String] = [:]
         var targets: [ModerationReport.ID: ReportTarget] = [:]
         for (key, group) in grouped {
-            guard let first = group.first else { continue }
+            // A post handled before can be reported again: the newest report still waiting decides
+            // what is shown, so a new report never hides behind an old decision.
+            let newestFirst = group.sorted {
+                (($0.data()["createdAt"] as? Timestamp)?.dateValue() ?? .distantPast)
+                    > (($1.data()["createdAt"] as? Timestamp)?.dateValue() ?? .distantPast)
+            }
+            let waiting = newestFirst.filter { $0.data()["status"] == nil }
+            guard let first = waiting.first ?? newestFirst.first else { continue }
             let data = first.data()
             let isPost = (data["targetType"] as? String) == "post"
             let id = Self.reportNumber(for: key)
@@ -252,6 +259,7 @@ final class FirebaseAdminService: AdminService {
             var authorID = data["senderID"] as? String ?? ""
             var text = data["text"] as? String ?? ""
             var postedAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? now()
+            var photoURLs: [URL] = []
             if isPost, let target = data["targetID"] as? String {
                 let post = try? await withDeadline(Self.timeout) {
                     try await self.database.collection("communityPosts").document(target).getDocument()
@@ -260,10 +268,13 @@ final class FirebaseAdminService: AdminService {
                 authorID = postData["authorID"] as? String ?? authorID
                 text = postData["text"] as? String ?? text
                 postedAt = (postData["createdAt"] as? Timestamp)?.dateValue() ?? postedAt
+                photoURLs = (postData["photoURLs"] as? [String] ?? []).compactMap(URL.init(string:))
             }
             let author = await user(authorID)
 
-            let status = (data["status"] as? String).flatMap(ModerationReport.Status.init(rawValue:)) ?? .open
+            let status: ModerationReport.Status = waiting.isEmpty
+                ? (data["status"] as? String).flatMap(ModerationReport.Status.init(rawValue:)) ?? .open
+                : .open
             result.append(ModerationReport(
                 id: id,
                 contentKind: isPost ? .post : .message,
@@ -271,9 +282,10 @@ final class FirebaseAdminService: AdminService {
                 source: isPost ? "Community feed" : "Chat",
                 postedAt: postedAt,
                 text: text,
-                hasPhoto: false,
+                hasPhoto: !photoURLs.isEmpty,
+                photoURLs: photoURLs.isEmpty ? nil : photoURLs,
                 reason: data["reason"] as? String ?? "",
-                reporterCount: Set(group.compactMap { $0.data()["reporterID"] as? String }).count,
+                reporterCount: Set((waiting.isEmpty ? group : waiting).compactMap { $0.data()["reporterID"] as? String }).count,
                 aiRisk: .low,
                 authorWarnings: author.warnings,
                 authorJoinedAt: author.joinedAt,

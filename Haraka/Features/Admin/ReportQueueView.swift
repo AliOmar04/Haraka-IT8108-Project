@@ -61,9 +61,28 @@ struct ReportQueueView: View {
         .background(.appBackground)
         .navigationTitle("Reports")
         .navigationBarTitleDisplayMode(.large)
+        // Pull down, or tap Refresh, for reports sent since the list was loaded.
+        .refreshable { await store.load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Refresh", systemImage: "arrow.clockwise") {
+                    Task { await refresh() }
+                }
+                .disabled(isRefreshing)
+                .accessibilityIdentifier("reports.refresh")
+            }
+        }
         .task {
             if !store.hasLoaded { await store.load() }
         }
+    }
+
+    @State private var isRefreshing = false
+
+    private func refresh() async {
+        isRefreshing = true
+        await store.load()
+        isRefreshing = false
     }
 }
 
@@ -83,11 +102,17 @@ private struct ReportRow: View {
                         .foregroundStyle(.textSecondary)
                         .accessibilityHidden(true)
                 }
-                Text(verbatim: report.text)
-                    .font(.haraka.body)
-                    .foregroundStyle(.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
+                Group {
+                    if report.text.isEmpty && report.hasPhoto {
+                        Label("Photo post", symbol: .photo)
+                    } else {
+                        Text(verbatim: report.text)
+                    }
+                }
+                .font(.haraka.body)
+                .foregroundStyle(.textPrimary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
                 Text("\(report.authorHandle) · \(reporterCountText(report)) · \(report.postedAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
