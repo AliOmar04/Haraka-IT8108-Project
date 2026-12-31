@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Screen 13.3 Client Workout Review · Feature F13 · Owner: Tariq.
 ///
-/// Where the coach reviews a client's completed workout: the summary, a heart-rate chart, the
-/// quick feedback cues and written feedback. "Adjust Next Week" opens
+/// Where the coach reviews a client's completed workout: the summary, the form
+/// video if they sent one, a heart-rate chart, the quick feedback cues and written feedback. "Adjust Next Week" opens
 /// the client's program on the following week; "Send Feedback" delivers the feedback.
 struct ClientWorkoutReviewView: View {
     @Environment(CoachStore.self) private var store
@@ -47,11 +47,16 @@ private struct ReviewContent: View {
             VStack(alignment: .leading, spacing: Spacing.cardGap) {
                 AdaptiveColumns {
                     SummaryCard(review: review)
+                    if let exercise = review.formVideoExercise, let url = review.formVideoURL {
+                        FormVideoCard(exercise: exercise, url: url)
+                    }
                     HeartRateCard(samples: review.heartRate)
                 } trailing: {
                     if let feedback = review.feedback {
                         SentFeedbackCard(feedback: feedback)
-                    } else {
+                    }
+                    // Shown again when the client sent a video after the last feedback.
+                    if !review.isReviewed {
                         feedbackForm
                     }
                 }
@@ -289,7 +294,7 @@ private struct SentFeedbackCard: View {
 }
 
 /// `SecondaryButton`'s look for a NavigationLink ("Adjust Next Week" opens a screen).
-private struct SecondaryLinkStyle: ButtonStyle {
+struct SecondaryLinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.haraka.button)

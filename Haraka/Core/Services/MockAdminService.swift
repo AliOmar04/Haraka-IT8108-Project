@@ -101,49 +101,49 @@ enum SampleAdmin {
                 id: 2041, contentKind: .post, authorHandle: "user_fit99", source: "Community feed",
                 postedAt: now - 3 * hour,
                 text: "Lose 10 kg in a week with these pills! DM me to order.",
-                hasPhoto: true, reason: "Spam and misleading health claims", reporterCount: 5, aiRisk: .high,
+                hasPhoto: true, reason: "Spam and misleading health claims", reporterCount: 5,
                 authorWarnings: 2, authorJoinedAt: now - 270 * day
             ),
             ModerationReport(
                 id: 2040, contentKind: .post, authorHandle: "user_slimfast", source: "Community feed",
                 postedAt: now - 5 * hour,
                 text: "Eat one apple a day for a month. It works every time, no matter what.",
-                hasPhoto: false, reason: "Unsafe health advice", reporterCount: 4, aiRisk: .high,
+                hasPhoto: false, reason: "Unsafe health advice", reporterCount: 4,
                 authorWarnings: 1, authorJoinedAt: now - 120 * day
             ),
             ModerationReport(
                 id: 2038, contentKind: .message, authorHandle: "user_gymtroll", source: "Group chat",
                 postedAt: now - day,
                 text: "You people are so lazy. Just delete the app and stop wasting everyone's time.",
-                hasPhoto: false, reason: "Harassment", reporterCount: 3, aiRisk: .medium,
+                hasPhoto: false, reason: "Harassment", reporterCount: 3,
                 authorWarnings: 0, authorJoinedAt: now - 45 * day
             ),
             ModerationReport(
                 id: 2037, contentKind: .post, authorHandle: "user_growfast", source: "Community feed",
                 postedAt: now - 8 * hour,
                 text: "Follow my page for free followers!!! Link in my bio.",
-                hasPhoto: false, reason: "Spam", reporterCount: 2, aiRisk: .medium,
+                hasPhoto: false, reason: "Spam", reporterCount: 2,
                 authorWarnings: 3, authorJoinedAt: now - 20 * day
             ),
             ModerationReport(
                 id: 2035, contentKind: .post, authorHandle: "user_runner22", source: "Community feed",
                 postedAt: now - 2 * day,
                 text: "This coach is a fraud. Do not book him, he just takes your money.",
-                hasPhoto: false, reason: "Accusation without evidence", reporterCount: 1, aiRisk: .low,
+                hasPhoto: false, reason: "Accusation without evidence", reporterCount: 1,
                 authorWarnings: 0, authorJoinedAt: now - 300 * day
             ),
             ModerationReport(
                 id: 2034, contentKind: .post, authorHandle: "user_proteinhub", source: "Community feed",
                 postedAt: now - 30 * hour,
                 text: "Selling protein powder, message me for prices.",
-                hasPhoto: true, reason: "Selling without permission", reporterCount: 2, aiRisk: .low,
+                hasPhoto: true, reason: "Selling without permission", reporterCount: 2,
                 authorWarnings: 1, authorJoinedAt: now - 60 * day
             ),
             ModerationReport(
                 id: 2031, contentKind: .message, authorHandle: "user_boost77", source: "Group chat",
                 postedAt: now - 10 * hour,
                 text: "Take two of these tablets before every workout. No doctor needed.",
-                hasPhoto: false, reason: "Unsafe health advice", reporterCount: 3, aiRisk: .high,
+                hasPhoto: false, reason: "Unsafe health advice", reporterCount: 3,
                 authorWarnings: 0, authorJoinedAt: now - 15 * day
             ),
         ]

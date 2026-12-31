@@ -3,17 +3,6 @@ import Foundation
 // Models for the Admin workspace (Feature 15): moderation reports, expert applications and the
 // platform numbers on the overview.
 
-/// How risky the AI thinks reported content is.
-enum AIRiskLevel: Int, Comparable, Hashable, Sendable, Codable {
-    case low
-    case medium
-    case high
-
-    static func < (lhs: AIRiskLevel, rhs: AIRiskLevel) -> Bool {
-        lhs.rawValue < rhs.rawValue
-    }
-}
-
 /// What kind of content was reported.
 enum ReportedContentKind: String, Hashable, Sendable, Codable {
     case post
@@ -92,7 +81,6 @@ struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     var photoURLs: [URL]?
     var reason: String
     var reporterCount: Int
-    var aiRisk: AIRiskLevel
     /// Warnings the author has already received.
     var authorWarnings: Int
     var authorJoinedAt: Date

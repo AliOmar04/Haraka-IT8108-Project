@@ -95,7 +95,7 @@ private struct AttentionRow: View {
     private var detail: some View {
         switch item.kind {
         case .reviewWorkout:
-            Text("Completed \(item.detail)")
+            item.hasFormVideo ? Text("Sent a form video · \(item.detail)") : Text("Completed \(item.detail)")
         case .missedWorkouts(let count):
             Text("Missed ^[\(count) workouts](inflect: true) this week")
         case .aiPlan:

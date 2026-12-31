@@ -1423,7 +1423,8 @@ final class HarakaUITests: XCTestCase {
         element("train.coachFeedback").tap()
 
         let send = element("memberFeedback.send")
-        XCTAssertTrue(element("memberFeedback.workout").exists, "The member picks a workout, with no video")
+        XCTAssertTrue(element("memberFeedback.workout").exists, "The member picks a workout")
+        XCTAssertTrue(element("memberFeedback.pickVideo").exists, "A form video is optional")
         XCTAssertTrue(element("memberFeedback.empty").exists, "No feedback has been sent yet")
         XCTAssertTrue(send.isEnabled)
         send.tap()
@@ -1606,7 +1607,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("admin.stats").exists)
 
         element("tab.admin.reports").tap()
-        // The riskiest report is first in the queue; open #2041 (AI risk: High, 5 reporters).
+        // The most reported one is first in the queue; open #2041 (5 reporters).
         element("reports.row.2041").tap()
         XCTAssertTrue(element("report.content").label.contains("Lose 10 kg"))
         element("report.remove").tap()
