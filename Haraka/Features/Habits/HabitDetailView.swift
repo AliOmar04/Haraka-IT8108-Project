@@ -119,7 +119,7 @@ struct HabitDetailView: View {
                         AxisValueLabel(format: .dateTime.day().month(.abbreviated))
                     }
                 }
-                .frame(height: 160)
+                .chartHeight(160)
                 .accessibilityIdentifier("habit.chart")
                 Text("Days done each week")
                     .font(.haraka.caption)

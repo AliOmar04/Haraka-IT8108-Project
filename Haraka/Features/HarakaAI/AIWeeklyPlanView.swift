@@ -35,6 +35,7 @@ struct AIWeeklyPlanView: View {
                     content(plan)
                 }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
@@ -200,6 +201,7 @@ struct AIWeeklyPlanView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .readableColumn()
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.top, Spacing.small)
         .background(.appBackground)

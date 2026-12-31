@@ -231,7 +231,7 @@ struct AttentionListView: View {
                     AttentionList(items: store.attentionItems)
                 }
             }
-            .frame(maxWidth: Size.controlMaxWidth, alignment: .leading)
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }

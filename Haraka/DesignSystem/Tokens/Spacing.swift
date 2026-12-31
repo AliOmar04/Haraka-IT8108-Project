@@ -73,6 +73,13 @@ enum Size {
     /// instead of stretching across the screen.
     static let controlMaxWidth: CGFloat = 560
 
+    /// Widest a single column of cards or a form may grow on iPad, so a row's label and its value
+    /// stay close together. Used by `readableColumn()`.
+    static let readableMaxWidth: CGFloat = 640
+
+    /// How much taller charts are on iPad than on iPhone. Used by `chartHeight(_:)`.
+    static let chartScaleRegular: CGFloat = 1.75
+
     /// Font size of the big Active Workout timer (Screen 4.2), scaled with Dynamic Type.
     static let workoutTimerFont: CGFloat = 64
 

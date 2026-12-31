@@ -6,6 +6,7 @@ struct ChangePasswordView: View {
     @Environment(AccountSettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var current = ""
     @State private var new = ""
@@ -41,20 +42,26 @@ struct ChangePasswordView: View {
                     PasswordField(prompt: "Confirm new password", text: $confirmation, isNewPassword: true)
                         .accessibilityIdentifier("password.confirm")
                 }
+
+                // iPad: right below the form, not at the far end of a tall screen.
+                if sizeClass == .regular {
+                    saveButton.padding(.top, Spacing.small)
+                }
             }
+            .readableColumn()
             .screenMargins()
             .padding(.vertical, Spacing.small)
         }
         .background(.appBackground)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            PrimaryButton("Change Password", isLoading: isSaving, isSuccess: didSave, successTitle: "Password changed") { save() }
-                .disabled(!canSave && !didSave)
-                .frame(maxWidth: Size.controlMaxWidth)
-                .screenMargins()
-                .padding(.top, Spacing.small)
-                .padding(.bottom, tabBarHeight + Spacing.small)
-                .accessibilityIdentifier("password.save")
+            if sizeClass != .regular {
+                saveButton
+                    .frame(maxWidth: Size.controlMaxWidth)
+                    .screenMargins()
+                    .padding(.top, Spacing.small)
+                    .padding(.bottom, tabBarHeight + Spacing.small)
+            }
         }
         .navigationTitle("Change Password")
         .navigationBarTitleDisplayMode(.inline)
@@ -63,6 +70,12 @@ struct ChangePasswordView: View {
         } message: {
             Text("Please try again.")
         }
+    }
+
+    private var saveButton: some View {
+        PrimaryButton("Change Password", isLoading: isSaving, isSuccess: didSave, successTitle: "Password changed") { save() }
+            .disabled(!canSave && !didSave)
+            .accessibilityIdentifier("password.save")
     }
 
     private var newPasswordError: LocalizedStringResource? {

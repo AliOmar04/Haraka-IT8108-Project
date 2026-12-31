@@ -228,7 +228,7 @@ private struct HeartRateCard: View {
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .chartXAxisLabel("Minutes")
-                    .frame(height: 140)
+                    .chartHeight(140)
                     .accessibilityLabel("Heart rate during the workout")
                     .accessibilityValue(summary)
                 }

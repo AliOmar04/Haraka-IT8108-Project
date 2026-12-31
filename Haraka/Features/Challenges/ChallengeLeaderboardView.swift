@@ -444,7 +444,7 @@ private struct DailyScoresChart: View {
                     }
                 }
                 .chartYAxis(.hidden)
-                .frame(height: 120)
+                .chartHeight(120)
             }
         }
     }

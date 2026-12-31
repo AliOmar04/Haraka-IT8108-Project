@@ -92,6 +92,7 @@ struct SignInView: View {
             .screenMargins()
             .padding(.bottom, Spacing.cardGap)
         }
+        .centersShortContent()
         .scrollDismissesKeyboard(.interactively)
         .background(.appBackground)
         .toolbar(.hidden, for: .navigationBar)

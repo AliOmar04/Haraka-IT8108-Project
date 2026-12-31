@@ -147,6 +147,7 @@ struct QuickTourView: View {
             // Room for the page dots.
             .padding(.bottom, Spacing.cardGap * 4)
         }
+        .centersShortContent()
         .scrollBounceBehavior(.basedOnSize)
     }
 }
