@@ -41,26 +41,41 @@ final class ChallengeStore {
     @ObservationIgnored private var changeCount = 0
     /// Challenges the member is leaving or cancelling right now.
     @ObservationIgnored private var leaving: Set<Challenge.ID> = []
+    /// Challenges whose leaderboard is open.
+    @ObservationIgnored private var observed: Set<Challenge.ID> = []
 
     init(service: any ChallengeService = MockChallengeService(), now: @escaping () -> Date = { .now }) {
         self.service = service
         self.clock = now
     }
 
-    var now: Date { clock() }
+    /// Reading it makes a screen follow `dayChanged()` too, so days left and "today" move on at
+    /// midnight, and when the app is opened again the next morning.
+    var now: Date {
+        _ = dayChanges
+        return clock()
+    }
+    private var dayChanges = 0
+
+    func dayChanged() { dayChanges += 1 }
 
     var member: Friend { service.member }
 
     func load() async {
+        // "Try Again" shows the spinner, not the same message without a sign that it's trying.
+        if didFailToLoad {
+            didFailToLoad = false
+            hasLoaded = false
+        }
         let started = changeCount
         do {
             var latest = try await service.challenges()
             // Something changed meanwhile, so this list may be older than what is on screen.
             if changeCount != started { latest = try await service.challenges() }
             challenges = latest
-            friends = try await service.friends()
-            groups = try await service.friendGroups()
-            didFailToLoad = false
+            // Only needed to invite people, so a failure here doesn't hide the challenges.
+            if let latest = try? await service.friends() { friends = latest }
+            if let latest = try? await service.friendGroups() { groups = latest }
         } catch {
             // A failed refresh keeps what is already on screen.
             if !hasLoaded { didFailToLoad = true }
@@ -174,6 +189,8 @@ final class ChallengeStore {
 
     /// Applies score changes while a leaderboard is open. Cancel the task to stop listening.
     func observe(_ challengeID: Challenge.ID) async {
+        observed.insert(challengeID)
+        defer { observed.remove(challengeID) }
         for await updated in service.liveUpdates(for: challengeID) {
             if let updated {
                 apply(updated)
@@ -184,14 +201,20 @@ final class ChallengeStore {
         }
     }
 
-    /// Scores the member's saved workouts in running Workouts and Active minutes challenges.
+    /// How long after a challenge ends a workout from its last day is still sent.
+    private static let lateScores: TimeInterval = 2 * 24 * 3_600
+
+    /// Scores the member's saved workouts in running Workouts and Active minutes challenges, and in
+    /// one that has just ended, so a workout saved late on the last day isn't lost.
     func recordActivity(_ workouts: [CompletedWorkout], calendar: Calendar = .current) async {
         let now = self.now
-        for challenge in challenges where challenge.kind.countsWorkouts && challenge.phase(at: now) == .active {
+        for challenge in challenges where challenge.kind.countsWorkouts
+            && challenge.phase(at: now, calendar: calendar) != .upcoming
+            && now < challenge.endDate(calendar: calendar).addingTimeInterval(Self.lateScores) {
             guard let me = challenge.participant(id: member.id), me.hasAccepted else { continue }
 
             let scores = (0..<challenge.elapsedDays(at: now, calendar: calendar)).map { offset in
-                let day = calendar.date(byAdding: .day, value: offset, to: challenge.startDate) ?? challenge.startDate
+                let day = challenge.date(ofDay: offset, calendar: calendar)
                 let done = workouts.filter { calendar.isDate($0.startedAt, inSameDayAs: day) }
                 return challenge.kind == .workouts
                     ? done.count
@@ -200,7 +223,8 @@ final class ChallengeStore {
             guard scores != me.dailyScores else { continue }
             // A failed update keeps the old scores; the next refresh tries again.
             if let updated = try? await service.record(scores, for: challenge.id) {
-                apply(updated)
+                // The rank message belongs to an open leaderboard, not to the next visit.
+                if observed.contains(challenge.id) { apply(updated) } else { replace(updated) }
             }
         }
     }
@@ -218,18 +242,20 @@ final class ChallengeStore {
         challenge.participant(id: member.id)?.score(onDay: challenge.dayIndex(at: now)) ?? 0
     }
 
+    static let maxDailySteps = 100_000
+
     /// Sets today's score: the day's step total, or 1 when a habit's goal is met.
     func logToday(_ value: Int, in challenge: Challenge) async throws {
         // The latest copy: the caller's may be older than a live update.
         guard let challenge = self.challenge(id: challenge.id), canLogToday(challenge),
-              let me = challenge.participant(id: member.id) else { return }
+              let me = challenge.participant(id: member.id) else { throw ChallengeError.notAllowed }
 
         let today = challenge.dayIndex(at: now)
         var scores = me.dailyScores
         if scores.count <= today {
             scores += Array(repeating: 0, count: today + 1 - scores.count)
         }
-        let highest = challenge.kind == .habit ? 1 : 100_000
+        let highest = challenge.kind == .habit ? 1 : Self.maxDailySteps
         scores[today] = min(max(value, 0), highest)
 
         apply(try await service.record(scores, for: challenge.id))

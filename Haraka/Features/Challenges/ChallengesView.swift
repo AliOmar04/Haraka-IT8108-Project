@@ -13,10 +13,11 @@ struct ChallengesView: View {
     /// The draft being edited on New Challenge, if the sheet is open.
     @State private var newChallenge: NewChallengeRequest?
     @State private var declining: Challenge?
+    @State private var accepting: Challenge.ID?
     @State private var errorMessage: LocalizedStringResource?
 
-    /// Scores the saved workouts. An empty history that hasn't loaded, or couldn't, must not
-    /// overwrite the scores with zeros.
+    /// Tries again what `tracksProgress()` couldn't score, for example without internet. An empty
+    /// history that hasn't loaded, or couldn't, must not overwrite the scores with zeros.
     private func recordWorkouts() async {
         guard workoutStore.hasLoaded, !workoutStore.didFailToLoadHistory else { return }
         await store.recordActivity(workoutStore.history)
@@ -50,14 +51,6 @@ struct ChallengesView: View {
                 await workoutStore.loadHistory()
             }
             await recordWorkouts()
-        }
-        .onChange(of: workoutStore.history.count) {
-            Task { await recordWorkouts() }
-        }
-        // A challenge just created or accepted counts workouts already saved today.
-        // Recording the same scores again changes nothing, so this doesn't loop.
-        .onChange(of: store.challenges) {
-            Task { await recordWorkouts() }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -217,8 +210,12 @@ struct ChallengesView: View {
                 }
                 .accessibilityIdentifier("invite.decline.\(challenge.id)")
 
-                PrimaryButton("Accept") {
-                    run { try await store.accept(challenge) }
+                PrimaryButton("Accept", isLoading: accepting == challenge.id) {
+                    accepting = challenge.id
+                    run {
+                        defer { accepting = nil }
+                        try await store.accept(challenge)
+                    }
                 }
                 .accessibilityIdentifier("invite.accept.\(challenge.id)")
             }
@@ -366,6 +363,10 @@ private struct ChallengeCard: View {
             return "\(goal) · \(done)"
         }
         guard let mine = store.myStanding(in: challenge) else { return "" }
+        // With no scores everyone would be #1.
+        guard challenge.hasScores else {
+            return challenge.phase(at: now) == .ended ? String(localized: "Nobody scored") : String(localized: "No scores yet")
+        }
         let count = challenge.acceptedParticipants.count
         let score = ChallengeFormat.score(mine.score, challenge.kind)
         return challenge.phase(at: now) == .ended

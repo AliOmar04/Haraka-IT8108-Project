@@ -50,8 +50,9 @@ extension ActivityStats {
         }
         challengesFinished = finished.count
         challengesWon = finished.count { challenge in
-            // When nobody scored, everyone is ranked first, but nobody won.
-            challenge.acceptedParticipants.count > 1
+            // A team challenge has no first place. When nobody scored, everyone is ranked first, but
+            // nobody won.
+            !challenge.kind.isTeam && challenge.acceptedParticipants.count > 1
                 && challenge.standings(.overall, at: now, calendar: calendar).contains { $0.id == memberID && $0.rank == 1 && $0.score > 0 }
         }
     }

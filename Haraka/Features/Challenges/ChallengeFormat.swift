@@ -7,7 +7,7 @@ enum ChallengeFormat {
     static func score(_ value: Int, _ kind: ChallengeKind) -> String {
         let number = value.formatted()
         return switch kind {
-        case .steps: String(localized: "\(number) steps")
+        case .steps: value == 1 ? String(localized: "1 step") : String(localized: "\(number) steps")
         case .activeMinutes: String(localized: "\(number) min")
         case .workouts: value == 1 ? String(localized: "1 workout") : String(localized: "\(number) workouts")
         case .habit: value == 1 ? String(localized: "1 day") : String(localized: "\(number) days")
@@ -18,7 +18,7 @@ enum ChallengeFormat {
     static func timeLeft(_ challenge: Challenge, now: Date, calendar: Calendar = .current) -> String {
         switch challenge.phase(at: now, calendar: calendar) {
         case .upcoming:
-            return startsText(challenge.startDate, now: now, calendar: calendar)
+            return startsText(challenge.firstDay(calendar: calendar), now: now, calendar: calendar)
         case .active:
             let days = challenge.daysLeft(at: now, calendar: calendar)
             return days == 1 ? String(localized: "Last day") : String(localized: "\(days) days left")
@@ -62,10 +62,10 @@ enum ChallengeFormat {
         if challenge.phase(at: now, calendar: calendar) != .upcoming {
             when = timeLeft(challenge, now: now, calendar: calendar)
         } else if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
-                  calendar.isDate(challenge.startDate, inSameDayAs: tomorrow) {
+                  calendar.isDate(challenge.firstDay(calendar: calendar), inSameDayAs: tomorrow) {
             when = String(localized: "starts tomorrow")
         } else {
-            let day = challenge.startDate.formatted(.dateTime.weekday(.wide))
+            let day = challenge.firstDay(calendar: calendar).formatted(.dateTime.weekday(.wide))
             when = String(localized: "starts \(day)")
         }
         return "“\(what)” · \(when)"

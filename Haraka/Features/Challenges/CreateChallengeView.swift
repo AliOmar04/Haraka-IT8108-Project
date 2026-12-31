@@ -19,6 +19,8 @@ struct CreateChallengeView: View {
     /// True once the challenge is saved. The button turns green and says "Created", then the screen closes.
     @State private var didCreate = false
     @State private var didFail = false
+    /// Everyone invited is no longer a friend or in the group.
+    @State private var isInviteeGone = false
 
     init(draft: ChallengeDraft = ChallengeDraft(), onCreate: @escaping () -> Void = {}) {
         _draft = State(initialValue: draft)
@@ -63,6 +65,8 @@ struct CreateChallengeView: View {
                 .padding(.vertical, Spacing.small)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Nothing can change while the challenge is being made.
+            .disabled(isWorking || didCreate)
             .background(.appBackground)
             .safeAreaBar(edge: .bottom) {
                 VStack(spacing: Spacing.xSmall) {
@@ -103,6 +107,7 @@ struct CreateChallengeView: View {
                             dismiss()
                         }
                     }
+                    .disabled(isWorking || didCreate)
                     .accessibilityIdentifier("create.cancel")
                     .confirmationDialog("Discard this challenge?", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
                         Button("Discard Challenge", role: .destructive) { dismiss() }
@@ -113,11 +118,15 @@ struct CreateChallengeView: View {
             .alert("Couldn't create the challenge", isPresented: $didFail) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Please try again.")
+                if isInviteeGone {
+                    Text("Someone you invited is no longer a friend. Choose who to invite again.")
+                } else {
+                    Text("Please try again.")
+                }
             }
         }
         // Swiping down must not silently throw away what was typed.
-        .interactiveDismissDisabled(hasChanges)
+        .interactiveDismissDisabled(hasChanges || isWorking || didCreate)
     }
 
     // MARK: Parts
@@ -312,6 +321,11 @@ struct CreateChallengeView: View {
                 onCreate()
                 dismiss()
             } catch {
+                isInviteeGone = error as? ChallengeError == .invalidDraft
+                if isInviteeGone {
+                    await store.loadFriends()
+                    draft.friendIDs.formIntersection(store.friends.map(\.id))
+                }
                 isWorking = false
                 didFail = true
             }

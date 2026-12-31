@@ -25,6 +25,7 @@ final class FirestoreChallengeService: ChallengeService {
     private let memberID: () -> String
     private let memberName: () -> String
     private let loadFriends: () async throws -> [ChatPerson]
+    private let notifier: any NotificationSending
     private let now: () -> Date
     private let calendar: Calendar
     private let timeout: Duration
@@ -34,6 +35,7 @@ final class FirestoreChallengeService: ChallengeService {
     ///   - memberID: the member's id, read each time it is needed (it changes on sign-in).
     ///   - memberName: the member's name, shown on the leaderboard and as the host.
     ///   - friends: the member's friends, who can be invited.
+    ///   - notifier: tells the others about a cheer.
     ///   - now: the current date (injectable for tests).
     ///   - timeout: how long to wait for the database before giving up (e.g. no internet).
     ///   - liveDelay: how long a listener waits before the sample friends act; `nil` for never.
@@ -42,6 +44,7 @@ final class FirestoreChallengeService: ChallengeService {
         memberID: @escaping () -> String,
         memberName: @escaping () -> String,
         friends: @escaping () async throws -> [ChatPerson] = { [] },
+        notifier: any NotificationSending = FirestoreNotificationSender(),
         now: @escaping () -> Date = { .now },
         calendar: Calendar = .current,
         timeout: Duration = .seconds(10),
@@ -51,6 +54,7 @@ final class FirestoreChallengeService: ChallengeService {
         self.memberID = memberID
         self.memberName = memberName
         self.loadFriends = friends
+        self.notifier = notifier
         self.now = now
         self.calendar = calendar
         self.timeout = timeout
@@ -145,10 +149,8 @@ final class FirestoreChallengeService: ChallengeService {
 
     func accept(_ challengeID: Challenge.ID) async throws -> Challenge {
         let memberID = memberID()
-        return try await update(challengeID) { challenge in
-            if let index = challenge.participants.firstIndex(where: { $0.id == memberID }) {
-                challenge.participants[index].hasAccepted = true
-            }
+        return try await update(challengeID) { [now, calendar] challenge in
+            challenge.accept(memberID: memberID, at: now(), calendar: calendar)
         }
     }
 
@@ -186,15 +188,27 @@ final class FirestoreChallengeService: ChallengeService {
 
     func sendCheer(to challengeID: Challenge.ID) async throws {
         let reference = document(for: challengeID)
-        let member = memberID()
+        let sender = self.member
         let date = now()
 
-        try await withDeadline(timeout) {
-            guard try await reference.getDocument().exists else { throw ChallengeError.notFound }
+        let challenge = try await withDeadline(timeout) {
+            let snapshot = try await reference.getDocument()
+            guard snapshot.exists else { throw ChallengeError.notFound }
             try await reference.collection("cheers").addDocument(data: [
-                "memberID": member,
+                "memberID": sender.id,
                 "sentAt": Timestamp(date: date),
             ])
+            return try snapshot.data(as: Challenge.self)
+        }
+        // Only a challenge between real members has anyone to tell.
+        guard challenge.isShared else { return }
+        for friend in challenge.acceptedParticipants where friend.id != sender.id {
+            await notifier.send(AppNotification(
+                kind: .challenge,
+                title: String(localized: "\(sender.name) sent a cheer"),
+                message: String(localized: "Keep going in \(challenge.name)!"),
+                date: date
+            ), to: .account(friend.id))
         }
     }
 
