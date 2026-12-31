@@ -289,14 +289,14 @@ private struct AIBubble: View {
         .accessibilityLabel(Text(isFromMember ? "You: \(text)" : "Haraka AI: \(text)"))
     }
 
+    /// Shown only when something other than Gemini answered. Gemini is the normal case.
     private var sourceLabel: LocalizedStringKey? {
         switch source {
-        case .cloud: "Gemini"
+        case .cloud, nil: nil
         case .onDevice: "On-device AI"
         case .offline: "Offline coach"
         case .guarded: "Safety check"
         case .safety: "Safety answer"
-        case nil: nil
         }
     }
 }
