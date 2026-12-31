@@ -18,6 +18,8 @@ struct LiveSessionFlow: View {
                 WorkoutSummaryView(workout: finished) { workout in
                     try await workouts.save(workout)
                     dismiss()
+                } onClose: {
+                    dismiss()
                 }
                 .transition(.opacity)
             } else {
@@ -69,6 +71,9 @@ struct LiveSessionView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await session.run() }
+        // A locked phone stops sending positions, so the screen stays on while the session is open.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .sheet(isPresented: $isChatOpen) {
             LiveChatSheet(session: session)
         }

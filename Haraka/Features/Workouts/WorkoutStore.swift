@@ -3,7 +3,7 @@ import Observation
 
 /// Shared workout data for the member: their program, workout templates, the exercise library
 /// and their history. Created once in `HarakaApp` and injected with `.environment(_:)`, like
-/// `AppState`, so the Train tab, the active workout and (later) Home all see the same history.
+/// `AppState`, so the Train tab, the active workout and Home all see the same history.
 @Observable
 final class WorkoutStore {
     private(set) var program: Program?

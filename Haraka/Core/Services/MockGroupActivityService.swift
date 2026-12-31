@@ -90,7 +90,7 @@ enum SampleGroupActivities {
 
         return [
             GroupActivity(
-                id: "sunset-walk-bahrain-bay", title: "Sunset Walk", place: "Bahrain Bay",
+                id: "sunset-walk-bahrain-bay", title: "Waterfront Walk", place: "Bahrain Bay",
                 type: .walk, level: .easy,
                 host: ActivityHost(name: "Coach Ali H.", isVerifiedCoach: true, rating: 4.8),
                 startDate: now.addingTimeInterval(20 * 60), distanceKm: 5, routeNote: "flat route", pace: "10–11 min/km",

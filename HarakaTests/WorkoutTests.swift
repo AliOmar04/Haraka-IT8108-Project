@@ -26,6 +26,7 @@ struct WorkoutMathTests {
         // 2.5 METs × 60 kg × 1 h = 150 kcal
         #expect(WorkoutMath.calories(kind: .yoga, duration: 3600, bodyWeightKg: 60) == 150)
         #expect(WorkoutMath.calories(kind: .hiit, duration: -5) == 0)
+        #expect(WorkoutMath.calories(kind: .walk, duration: 3600) == 245, "A walk burns far less than a run")
     }
 
     @Test func heavierCompletedSetIsAPersonalRecord() {
@@ -228,6 +229,7 @@ struct AssignedProgramTests {
         while let program = Program(coachProgram, coachName: "Coach", completed: completed), seen.count < 10 {
             seen.append("\(program.currentWeek).\(program.currentDay)")
             let session = ActiveWorkoutViewModel(plan: program.nextWorkout)
+            session.toggleSet(0)
             completed.append(session.finish(at: .now, previousBest: [:]))
         }
         #expect(seen == ["1.1", "1.2", "2.1", "2.2"])
@@ -259,7 +261,13 @@ struct AssignedProgramTests {
         let first = try #require(store.program)
         #expect(first.currentDay == 1)
 
-        try await store.save(ActiveWorkoutViewModel(plan: first.nextWorkout).finish(at: .now, previousBest: [:]))
+        // Ending the workout without doing anything doesn't count as the day.
+        let session = ActiveWorkoutViewModel(plan: first.nextWorkout)
+        try await store.save(session.finish(at: .now, previousBest: [:]))
+        #expect(store.program?.currentDay == 1)
+
+        session.toggleSet(0)
+        try await store.save(session.finish(at: .now, previousBest: [:]))
         #expect(store.program?.currentDay == 2)
 
         service.isOffline = true
@@ -313,7 +321,7 @@ struct WorkoutStoreTests {
         let store = WorkoutStore()
         await store.load()
 
-        for kind in WorkoutKind.allCases {
+        for kind in [WorkoutKind.outdoorRun, .strength, .hiit, .yoga] {
             #expect(store.quickStart(kind)?.kind == kind)
         }
     }

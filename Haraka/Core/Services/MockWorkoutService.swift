@@ -1,13 +1,17 @@
 import Foundation
 
 /// In-memory workout service with sample data matching the mockups (Screens 4.1–4.3).
-/// Saved workouts are kept until the app quits. Never fails.
+/// Saved workouts are kept until the app quits.
 final class MockWorkoutService: WorkoutService {
 
     private var savedWorkouts: [CompletedWorkout]
+    private let isOffline: Bool
 
-    /// - Parameter now: the reference date for the sample history (injectable for tests).
-    init(now: Date = .now) {
+    /// - Parameters:
+    ///   - now: the reference date for the sample history (injectable for tests).
+    ///   - isOffline: acts as if there is no internet, so saving fails.
+    init(now: Date = .now, isOffline: Bool = false) {
+        self.isOffline = isOffline
         savedWorkouts = SampleWorkouts.history(endingAt: now)
     }
 
@@ -28,6 +32,7 @@ final class MockWorkoutService: WorkoutService {
     }
 
     func save(_ workout: CompletedWorkout) async throws {
+        if isOffline { throw DeadlineError() }
         savedWorkouts.removeAll { $0.id == workout.id }
         savedWorkouts.append(workout)
     }

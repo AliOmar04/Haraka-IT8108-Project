@@ -150,6 +150,12 @@ private struct NoPositions: PositionSource {
     }
 }
 
+/// Positions from a stream the test controls.
+private struct GivenPositions: PositionSource {
+    let updates: AsyncStream<PositionUpdate>
+    func positions(for activity: GroupActivity) -> AsyncStream<PositionUpdate> { updates }
+}
+
 /// The first message fails, the next ones arrive.
 private final class FlakyLiveSessionService: LiveSessionService {
     let memberID = "me"
@@ -282,7 +288,8 @@ struct LiveSessionStoreTests {
 
         #expect(store.phase == .ended)
         #expect(workout.duration == 1_200)
-        #expect(workout.kind == .outdoorRun)
+        #expect(workout.kind == .walk)
+        #expect(workout.distanceKm == 0)
         #expect(workout.calories > 0)
         #expect(workout.name.contains(store.activity.title))
 
@@ -296,6 +303,52 @@ struct LiveSessionStoreTests {
         let (store, _, _) = makeStore(type: .yoga, clock: clock)
         let workout = await store.end()
         #expect(workout.kind == .yoga)
+        #expect(workout.distanceKm == nil)
+    }
+
+    @Test func aRunAndARideAreSavedAsWhatTheyAreWithTheirDistance() async throws {
+        for (type, kind) in [(ActivityType.run, WorkoutKind.outdoorRun), (.cycle, .cycle)] {
+            let (store, _, _) = makeStore(type: type, clock: TestClock(start))
+            await store.receive(point(metresNorth: 0))
+            await store.receive(point(metresNorth: 300))
+            let workout = await store.end()
+            #expect(workout.kind == kind)
+            #expect(abs(try #require(workout.distanceKm) - 0.3) < 0.005)
+        }
+    }
+
+    /// The first position can be far off, and a simulated location can change country.
+    @Test func aJumpTheMemberCannotHaveMadeIsNotCounted() async {
+        let (store, _, _) = makeStore(clock: TestClock(start))
+        await store.receive(point(metresNorth: 0))
+        await store.receive(point(metresNorth: 90_000))
+        #expect(store.distanceKm == 0)
+
+        await store.receive(point(metresNorth: 90_100))
+        #expect(abs(store.distanceKm - 0.1) < 0.005, "Counting goes on from the new place")
+    }
+
+    @Test func turningLocationOffStopsShowingTheMemberOnTheMap() async throws {
+        let clock = TestClock(start)
+        var activity = SampleGroupActivities.activities(around: start)[0]
+        activity.type = .walk
+        let service = MockLiveSessionService(startedAt: start, now: { clock.date })
+        let (updates, sender) = AsyncStream.makeStream(of: PositionUpdate.self)
+        let store = LiveSessionStore(
+            activity: activity, memberName: "Naser", service: service,
+            positionSource: GivenPositions(updates: updates), now: { clock.date }
+        )
+        let running = Task { await store.run() }
+        defer { running.cancel() }
+
+        sender.yield(.position(point(metresNorth: 40)))
+        try await waitUntil { service.snapshot(of: activity).contains { $0.id == "me" && $0.position != nil } }
+        clock.advance(10)
+        sender.yield(.denied)
+        try await waitUntil { service.snapshot(of: activity).contains { $0.id == "me" && $0.position == nil } }
+
+        #expect(service.snapshot(of: activity).contains { $0.id == "me" && $0.position == nil })
+        #expect(store.position != nil, "Kept on this phone for an SOS")
     }
 
     @Test func runningTheSessionBringsInTheGroupAndRanksTheMember() async throws {
