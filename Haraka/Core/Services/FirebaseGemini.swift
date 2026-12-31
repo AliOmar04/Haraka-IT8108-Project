@@ -2,7 +2,7 @@ import FirebaseAILogic
 import FirebaseCore
 import Foundation
 
-/// Calls Google Gemini for Haraka AI (Feature 2) through Firebase AI Logic.
+/// Calls Google Gemini for Haraka AI (Feature 2) and Meal Scan (Feature 7) through Firebase AI Logic.
 ///
 /// The app has no Gemini API key: the request goes to the team's Firebase project (from
 /// `GoogleService-Info.plist`), and Firebase adds the key on Google's servers. So everyone who
@@ -16,6 +16,8 @@ final class FirebaseGemini {
     static let historyLimit = 6
     /// Seconds to wait before trying the next option.
     static let timeout: TimeInterval = 20
+    /// A photo takes longer to upload and read.
+    static let photoTimeout: TimeInterval = 30
 
     private let ai: FirebaseAI
 
@@ -54,16 +56,38 @@ final class FirebaseGemini {
         )
     }
 
-    /// Throws if Gemini blocked the question or the answer.
+    /// Asks which foods are in a meal photo (Feature 7) and returns the JSON as text.
+    func mealJSON(photo: Data, system: String) async throws -> String {
+        let parts: [any Part] = [
+            InlineDataPart(data: photo, mimeType: "image/jpeg"), TextPart("Which foods are in this photo?"),
+        ]
+        return try await send(
+            [ModelContent(role: "user", parts: parts)],
+            system: system,
+            configuration: GenerationConfig(
+                temperature: 0.2, maxOutputTokens: 1_500, responseMIMEType: "application/json", responseSchema: Self.mealSchema
+            ),
+            timeout: Self.photoTimeout
+        )
+    }
+
     private func send(_ turns: [Turn], system: String, configuration: GenerationConfig) async throws -> String {
+        try await send(
+            turns.map { ModelContent(role: $0.role, parts: $0.text) }, system: system, configuration: configuration
+        )
+    }
+
+    /// Throws if Gemini blocked the question or the answer.
+    private func send(
+        _ contents: [ModelContent], system: String, configuration: GenerationConfig, timeout: TimeInterval = FirebaseGemini.timeout
+    ) async throws -> String {
         let model = ai.generativeModel(
             modelName: Self.modelName,
             generationConfig: configuration,
             safetySettings: Self.safetySettings,
             systemInstruction: ModelContent(role: "system", parts: system),
-            requestOptions: RequestOptions(timeout: Self.timeout)
+            requestOptions: RequestOptions(timeout: timeout)
         )
-        let contents = turns.map { ModelContent(role: $0.role, parts: $0.text) }
 
         let answer: String?
         do {
@@ -113,6 +137,21 @@ final class FirebaseGemini {
             "water": .integer(),
             "why": .string(),
         ])
+    }
+
+    /// The exact shape of `MealPhotoDraft`.
+    private static var mealSchema: Schema {
+        let food = Schema.object(properties: [
+            "catalogID": .enumeration(values: NutritionFood.catalog.map(\.id) + [MealPhotoRules.otherFood]),
+            "name": .string(),
+            "portion": .string(),
+            "count": .double(),
+            "calories": .double(),
+            "protein": .double(),
+            "carbs": .double(),
+            "fat": .double(),
+        ])
+        return .object(properties: ["foods": .array(items: food, maxItems: MealPhotoRules.maximumFoods)])
     }
 
     private static var safetySettings: [SafetySetting] {

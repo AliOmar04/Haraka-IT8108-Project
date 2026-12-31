@@ -155,7 +155,9 @@ The app uses MVVM with SwiftUI and `@Observable`:
 | 5 Meal & Nutrition Logging (F7) | 7.1 Nutrition Diary ✅ · 7.2 Meal Scan ✅ · 7.3 Food Search ✅ | ✅ 3 / 3 (diary and targets are in Firestore) |
 | 6 Nutrition Advisor Hub (F8) | 8.1 Advisor Clients ✅ · 8.2 Client Nutrition Review ✅ · 8.3 Meal Plan Builder ✅ | ✅ 3 / 3 (clients, feedback and meal plans are in Firestore) |
 
-**F7:** The Nutrition Diary supports search across 44 built-in foods, suggestions from a meal photo, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. A logged food can be opened to change its servings or meal, or deleted. **Edit Targets** sets the member's own calories and macros, typed or suggested from the health profile (adults only, an estimate). The diary and targets are saved to the signed-in account in Firestore.
+**F7:** The Nutrition Diary supports search across 44 built-in foods, foods suggested from a meal photo by Gemini, and custom foods with estimated nutrition per serving. Logged custom foods are available for reuse in search. A logged food can be opened to change its servings or meal, or deleted. **Edit Targets** sets the member's own calories and macros, typed or suggested from the health profile (adults only, an estimate). The diary and targets are saved to the signed-in account in Firestore.
+
+**Meal Scan (7.2):** `MealPhotoReader` sends a smaller copy of the photo, without its location and date, to the same Gemini as Haraka AI (no key needed). A food that is in the catalog or in the member's own foods keeps those values; any other food is marked "AI estimate". `MealPhotoRules` checks every answer, and nothing is logged until the member taps Log Meal. If Gemini can't answer (no internet or the free limit is used up), Apple's Vision on the phone suggests one catalog food. With `-sampleData` only Vision is used.
 
 Foods in the diary count in the Eat score on Home, and Quick Log's Meal tile opens Meal Scan.
 
