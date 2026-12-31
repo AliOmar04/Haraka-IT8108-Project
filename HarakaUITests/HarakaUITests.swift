@@ -835,6 +835,8 @@ final class HarakaUITests: XCTestCase {
         app.buttons["Send SOS"].tap()
         XCTAssertTrue(app.alerts["SOS not sent"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.alerts["SOS sent"].exists)
+        app.alerts["SOS not sent"].buttons["Try Again"].tap()
+        XCTAssertTrue(app.alerts["SOS not sent"].waitForExistence(timeout: 5), "A second failure is shown too")
         app.alerts["SOS not sent"].buttons["Cancel"].tap()
         XCTAssertTrue(element("live.offline").exists)
     }
