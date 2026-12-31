@@ -78,8 +78,6 @@ struct ExpertReview: Identifiable, Hashable, Sendable, Codable {
 
 /// Filters on the Find an Expert screen. Several filters can be on at once; an expert must match all of them.
 enum ExpertFilter: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case online
-    case inPerson
     case female
     case arabic
     case beginner
@@ -90,8 +88,6 @@ enum ExpertFilter: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     func matches(_ expert: Expert) -> Bool {
         switch self {
-        case .online: expert.modes.contains(.online)
-        case .inPerson: expert.modes.contains(.inPerson)
         case .female: expert.isFemale
         case .arabic: expert.languages.contains("Arabic")
         case .beginner: expert.levels.contains(.beginner)

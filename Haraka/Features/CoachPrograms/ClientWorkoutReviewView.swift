@@ -4,7 +4,7 @@ import SwiftUI
 /// Screen 13.3 Client Workout Review · Feature F13 · Owner: Tariq.
 ///
 /// Where the coach reviews a client's completed workout: the summary, a heart-rate chart, the
-/// client's form-check video, quick feedback cues and written feedback. "Adjust Next Week" opens
+/// quick feedback cues and written feedback. "Adjust Next Week" opens
 /// the client's program on the following week; "Send Feedback" delivers the feedback.
 struct ClientWorkoutReviewView: View {
     @Environment(CoachStore.self) private var store
@@ -46,9 +46,6 @@ private struct ReviewContent: View {
             AdaptiveColumns {
                 SummaryCard(review: review)
                 HeartRateCard(samples: review.heartRate)
-                if let exercise = review.formVideoExercise {
-                    FormVideoCard(exercise: exercise, url: review.formVideoURL)
-                }
             } trailing: {
                 if let feedback = review.feedback {
                     SentFeedbackCard(feedback: feedback)
@@ -244,44 +241,6 @@ private struct HeartRateCard: View {
         let lowest = samples.map(\.bpm).min() ?? 0
         let highest = samples.map(\.bpm).max() ?? 0
         return Text("From \(lowest) to \(highest) beats per minute")
-    }
-}
-
-/// The client's form-check video. Playback is not available yet, so this shows which exercise
-/// was recorded.
-private struct FormVideoCard: View {
-    let exercise: String
-    /// The uploaded video, or nil for sample workouts that only record which exercise was filmed.
-    var url: URL?
-
-    var body: some View {
-        VStack(spacing: Spacing.small) {
-            Label {
-                Text("Form-check video · \(exercise)")
-            } icon: {
-                Image(symbol: .play)
-            }
-            .font(.haraka.body)
-            .foregroundStyle(.textSecondary)
-
-            if let url {
-                Link(destination: url) {
-                    Text("Open video")
-                        .font(.haraka.headline)
-                }
-                .accessibilityIdentifier("review.video.open")
-            } else {
-                Text("Video playback is coming soon.")
-                    .font(.haraka.caption)
-                    .foregroundStyle(.textSecondary)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .padding(Spacing.cardPadding)
-        .frame(maxWidth: .infinity, minHeight: 160)
-        .background(.border, in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review.video")
     }
 }
 

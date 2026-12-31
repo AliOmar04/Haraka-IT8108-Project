@@ -1,6 +1,6 @@
 import Foundation
 
-/// Why a member's video could not reach a coach.
+/// Why a member's workout could not reach a coach.
 enum CoachServiceError: Error, Equatable {
     /// The member has no confirmed session with a fitness coach yet.
     case noCoach
@@ -30,8 +30,8 @@ protocol CoachService {
     /// Stores feedback on a client workout (delivered to the client's notifications later).
     func send(_ feedback: CoachFeedback, for workoutID: ClientWorkout.ID) async throws
 
-    /// Saves the form-check video a client uploaded for one of their workouts.
-    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws
+    /// The member sends one of their finished workouts to their coach to review.
+    func share(_ workoutID: ClientWorkout.ID) async throws
 
     /// Sends a reminder to a client who missed workouts.
     func nudge(_ clientID: Client.ID) async throws

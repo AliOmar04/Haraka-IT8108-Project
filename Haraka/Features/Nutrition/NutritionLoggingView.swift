@@ -234,13 +234,16 @@ struct NutritionLoggingView: View {
             if scanning {
                 ProgressView("Scanning…")
             }
-            if let scanStatus { Text(scanStatus) }
+            if let scanStatus {
+                Text(scanStatus)
+                    .accessibilityIdentifier("nutrition.scanStatus")
+            }
             Button("Add Your Own Food") { source = .custom }
                 .disabled(scanning)
         } header: {
             Text(source.title)
         } footer: {
-            Text("Photo recognition suggests one catalog food. Check the suggestion and set the portion before logging.")
+            Text("Haraka AI (Google Gemini) looks at your photo and suggests the foods. AI estimates can be wrong, so check them before logging. Haraka doesn’t save the photo.")
         }
     }
 
@@ -276,22 +279,22 @@ struct NutritionLoggingView: View {
         defer { scanning = false }
         do {
             let data = try await load()
-            let result = try await Task.detached(priority: .userInitiated) {
-                try NutritionImageScanner.scan(data)
-            }.value
+            let result = try await MealPhotoReader.shared.read(data, knownFoods: store.searchableFoods)
             guard !Task.isCancelled, source == .photo else { return }
-            for candidate in result where candidate.confidence >= 0.25 {
-                let labels = candidate.label.lowercased().components(separatedBy: ", ")
-                if let food = NutritionFood.catalog.first(where: { food in
-                    food.imageLabels.contains(where: labels.contains)
-                }) {
-                    add(food)
-                    let confidence = Double(candidate.confidence).formatted(.percent.precision(.fractionLength(0)))
-                    scanStatus = String(localized: "Suggested \(food.name) · \(confidence) confidence")
-                    return
-                }
+            switch result {
+            case .foods(let found):
+                servings += found
+                let names = found.map(\.food.name).formatted(.list(type: .and))
+                scanStatus = String(localized: "Haraka AI found \(names). Check each food and its portion before logging.")
+            case .suggestion(let food, let confidence):
+                add(food)
+                let percent = confidence.formatted(.percent.precision(.fractionLength(0)))
+                scanStatus = String(localized: "Suggested \(food.name) · \(percent) confidence")
+            case .noFood:
+                scanStatus = String(localized: "There is no food in this photo. Try another photo or use Food Search.")
+            case .noMatch:
+                scanStatus = String(localized: "No confident catalog match. Try a clearer photo or use Food Search.")
             }
-            scanStatus = String(localized: "No confident catalog match. Try a clearer photo or use Food Search.")
         } catch {
             if !Task.isCancelled, source == .photo {
                 scanStatus = String(localized: "Couldn’t scan that image. Try another photo.")

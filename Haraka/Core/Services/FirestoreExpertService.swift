@@ -94,7 +94,7 @@ final class FirestoreExpertService: ExpertService {
         }
         return Expert(
             id: id, name: name, kind: kind, isVerified: user["verification"] as? String == "approved",
-            isFemale: false, specialties: [], languages: [], levels: Set(ProgramLevel.allCases), modes: [.online],
+            isFemale: false, specialties: [], languages: [], levels: Set(ProgramLevel.allCases), modes: [.inPerson],
             pricePerSession: 0, rating: 0, reviewCount: 0, yearsExperience: 0, clientCount: 0,
             credentials: [], bio: "", reviews: [], busyHours: []
         )
@@ -382,7 +382,8 @@ final class FirestoreExpertService: ExpertService {
         if let languages = data["languages"] as? [String] { expert.languages = languages }
         if let price = data["price"] as? Int { expert.pricePerSession = price }
         if let years = data["years"] as? Int { expert.yearsExperience = years }
-        if let modes = data["modes"] as? [String] { expert.modes = Set(modes.compactMap(CoachSession.Mode.init(rawValue:))) }
+        // Every session is in person, whatever an older profile saved.
+        expert.modes = [.inPerson]
         if let isFemale = data["isFemale"] as? Bool { expert.isFemale = isFemale }
         if let bio = data["bio"] as? String { expert.bio = bio }
         if let working = data["workingHours"] as? [String: Any] { expert.workingHours = hours(from: working) }

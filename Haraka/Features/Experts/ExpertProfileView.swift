@@ -175,7 +175,7 @@ struct ExpertProfileView: View {
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
                 }
-                Text(verbatim: "Sessions: \(expert.modes.map { $0 == .online ? "Online video" : "In person" }.sorted().joined(separator: ", "))")
+                Text("Sessions: In person")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.textSecondary)
             }

@@ -235,7 +235,7 @@ final class ExpertStore {
         if mine.filter({ calendar.isDate($0.start, inSameDayAs: start) }).count >= Self.maxPerDayPerExpert {
             return .dailyLimitReached
         }
-        let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .online, price: 0, note: "")
+        let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .inPerson, price: 0, note: "")
         if countingBookings.contains(where: { $0.id != excludedID && $0.overlaps(candidate) }) {
             return .memberConflict
         }
@@ -273,7 +273,7 @@ final class ExpertStore {
         }
         let hour = calendar.component(.hour, from: start)
         guard !expert.busyHours.contains(hour), !expert.unavailableSlots.contains(start) else { return false }
-        let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .online, price: 0, note: "")
+        let candidate = Booking(expertID: expert.id, start: start, minutes: minutes, mode: .inPerson, price: 0, note: "")
         let isHeld = heldSlots.contains {
             $0.expertID == expert.id && $0.bookingID != excludedID && $0.start < candidate.end && candidate.start < $0.end
         }

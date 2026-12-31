@@ -88,6 +88,8 @@ struct ModerationReport: Identifiable, Hashable, Sendable, Codable {
     var postedAt: Date
     var text: String
     var hasPhoto: Bool
+    /// The reported post's photos, when it has any (real reports only).
+    var photoURLs: [URL]?
     var reason: String
     var reporterCount: Int
     var aiRisk: AIRiskLevel

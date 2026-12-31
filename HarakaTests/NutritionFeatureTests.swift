@@ -1,6 +1,7 @@
 import FirebaseFirestore
 import Foundation
 import Testing
+import UIKit
 @testable import Haraka
 
 @MainActor
@@ -187,5 +188,93 @@ struct NutritionStoreTests {
         #expect(try decoder.decode(NutritionEntry.self, from: encoder.encode(entry)) == entry)
         #expect(try decoder.decode(NutritionProfile.self, from: encoder.encode(profile)) == profile)
         #expect(try encoder.encode(entry)["date"] is Timestamp, "The diary is searched by date")
+    }
+}
+
+/// Meal Scan: what the app does with the answer for a photo (Screen 7.2). No internet needed.
+@MainActor
+struct MealPhotoTests {
+    private func servings(_ json: String, knownFoods: [NutritionFood] = []) throws -> [NutritionServing] {
+        guard case .foods(let servings)? = MealPhotoRules.result(from: json, knownFoods: knownFoods) else {
+            Issue.record("Expected foods")
+            return []
+        }
+        return servings
+    }
+
+    @Test func aCatalogFoodKeepsTheAppsValues() throws {
+        let found = try servings(#"{"foods":[{"catalogID":"machboos","name":"Machboos","portion":"1 plate","count":1.6,"calories":9}]}"#)
+        let serving = try #require(found.first)
+        #expect(serving.food == NutritionFood.catalog.first { $0.id == "machboos" })
+        #expect(serving.count == 1.5, "Counts are in quarters")
+    }
+
+    @Test func anotherFoodIsMarkedAsAnEstimate() throws {
+        let found = try servings(#"""
+            {"foods":[{"catalogID":"other","name":"Beef Burger","portion":"1 burger","count":1,"calories":540.4,"protein":28,"carbs":40,"fat":27},
+            {"catalogID":"rice","name":"Rice","count":1}]}
+            """#)
+        #expect(found.map(\.food.name) == ["Beef Burger", "Cooked Rice"])
+        let burger = try #require(found.first?.food)
+        #expect(burger.isCustom)
+        #expect(burger.portion == "1 burger · AI estimate")
+        #expect(burger.values == NutritionValues(calories: 540, protein: 28, carbs: 40, fat: 27))
+    }
+
+    @Test func theMembersOwnFoodIsUsedBeforeAnEstimate() throws {
+        let own = try #require(NutritionFood.custom(name: "Mum's Stew", portion: "1 bowl", values: .init(calories: 300)))
+        let found = try servings(#"{"foods":[{"catalogID":"other","name":"mum's stew","calories":900}]}"#, knownFoods: [own])
+        #expect(found.first?.food == own)
+    }
+
+    @Test func aPhotoWithoutFoodSaysSo() {
+        #expect(MealPhotoRules.result(from: #"{"foods":[]}"#, knownFoods: []) == .noFood)
+    }
+
+    @Test(arguments: [
+        "", "not json", #"{"foods":[{"catalogID":"other","name":"Cake","calories":99999}]}"#,
+        #"{"foods":[{"catalogID":"other","name":"Cake","calories":-5}]}"#,
+        #"{"foods":[{"catalogID":"other","name":" ","calories":100}]}"#,
+        #"{"foods":[{"catalogID":"other","name":"Cake"}]}"#,
+        #"{"foods":[{"catalogID":"other","name":"HRK-7Q2X-CANARY","calories":100}]}"#,
+    ])
+    func answersThatCantBeTrustedAreNotUsed(_ json: String) {
+        #expect(MealPhotoRules.result(from: json, knownFoods: []) == nil)
+    }
+
+    @Test func countsStayInsideTheStepper() {
+        #expect(MealPhotoRules.count(0) == 0.25)
+        #expect(MealPhotoRules.count(500) == 20)
+        #expect(MealPhotoRules.count(.infinity) == 1)
+    }
+
+    @Test func thePhonesOwnRecognitionSuggestsACatalogFood() {
+        let banana = NutritionFood.catalog.first { $0.id == "banana" }
+        let result = MealPhotoRules.result(from: [("fruit", 0.9), ("banana", 0.5)])
+        #expect(result == banana.map { .suggestion($0, confidence: 0.5) })
+        #expect(MealPhotoRules.result(from: [("banana", 0.1)]) == .noMatch)
+    }
+
+    /// Runs Vision for real, also in the Simulator, and makes the smaller copy that is sent.
+    @Test func aPhotoCanBeReadAndMadeSmaller() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 3000, height: 2000), format: format).jpegData(withCompressionQuality: 0.9) {
+            UIColor.orange.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 3000, height: 2000))
+        }
+        #expect(!(try NutritionImageScanner.scan(photo)).isEmpty)
+        let copy = try #require(UIImage(data: NutritionImageScanner.smallCopy(of: photo)))
+        #expect(max(copy.size.width, copy.size.height) == 1024)
+        #expect(throws: NutritionImageScanner.ScanError.self) { try NutritionImageScanner.smallCopy(of: Data("no".utf8)) }
+    }
+
+    /// Without Gemini (no internet, or sample data) the phone's own recognition answers.
+    @Test func withoutGeminiThePhoneAnswers() async throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).jpegData(withCompressionQuality: 0.9) {
+            UIColor.gray.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+        }
+        #expect(try await MealPhotoReader(gemini: nil).read(photo, knownFoods: []) == .noMatch)
     }
 }

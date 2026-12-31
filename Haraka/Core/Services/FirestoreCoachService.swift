@@ -2,7 +2,7 @@
 import FirebaseAuth
 import Foundation
 
-/// The coach's workspace in Firestore (Feature 13), so a member's form video reaches the coach's
+/// The coach's workspace in Firestore (Feature 13), so a workout a member sends reaches the coach's
 /// phone and the coach's feedback comes back, with a notification each way.
 ///
 /// Layout in the database:
@@ -10,8 +10,8 @@ import Foundation
 ///   confirmed booking with the coach.
 /// - `coachPrograms/{programID}`: a `CoachProgram` plus `coachID` and `coachName`. The members in
 ///   `assignedClientIDs` read it (Feature 4).
-/// - `clientWorkouts/{workoutID}`: a `ClientWorkout` the member shared with their coach by sending a
-///   form video, plus `coachID` and `clientName`. The coach adds `feedback` to it.
+/// - `clientWorkouts/{workoutID}`: a `ClientWorkout` the member sent to their coach from Coach Feedback,
+///   plus `coachID` and `clientName`. The coach adds `feedback` to it.
 /// - `planReviews/{planID}`: a Haraka AI plan a member sent to their coach (`PlanReview`). Only the
 ///   coach changes its `status` to "approved".
 ///
@@ -28,7 +28,7 @@ final class FirestoreCoachService: CoachService {
     private let notifier: any NotificationSending
     private let timeout: Duration
 
-    /// The member's workouts as last loaded, so a form video can share the whole workout.
+    /// The member's workouts as last loaded, so the one the member picks can be sent whole.
     private var memberWorkouts: [ClientWorkout] = []
 
     private var database: Firestore { .firestore() }
@@ -199,7 +199,7 @@ final class FirestoreCoachService: CoachService {
         return snapshot.get("status") as? String == PlanReview.Status.approved.rawValue
     }
 
-    /// The member's finished workouts, with the form video and feedback of those they shared.
+    /// The member's finished workouts, with the coach's feedback on those they shared.
     private func ownWorkouts() async throws -> [ClientWorkout] {
         let member = accountID()
         let history = database.collection("members").document(member).collection("workouts")
@@ -224,12 +224,10 @@ final class FirestoreCoachService: CoachService {
         return memberWorkouts
     }
 
-    /// Shares the workout with the member's coach, with the video, and tells the coach.
-    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws {
-        guard isSignedIn else { return try await sample.attachFormVideo(url, exercise: exercise, to: workoutID) }
-        guard var workout = memberWorkouts.first(where: { $0.id == workoutID }) else { return }
-        workout.formVideoURL = url
-        workout.formVideoExercise = exercise
+    /// Shares the workout with the member's coach and tells the coach, so they can review it.
+    func share(_ workoutID: ClientWorkout.ID) async throws {
+        guard isSignedIn else { return try await sample.share(workoutID) }
+        guard let workout = memberWorkouts.first(where: { $0.id == workoutID }) else { return }
         let coach = try await memberCoachID()
         var fields = try Firestore.Encoder().encode(workout)
         // The coach's feedback, if any, stays: it is not in `fields` when merging.
@@ -239,12 +237,11 @@ final class FirestoreCoachService: CoachService {
         try await withDeadline(timeout) {
             try await self.workoutsCollection.document(workoutID.uuidString).setData(fields, merge: true)
         }
-        if let index = memberWorkouts.firstIndex(where: { $0.id == workoutID }) { memberWorkouts[index] = workout }
 
         await notifier.send(AppNotification(
             kind: .coachFeedback,
-            title: String(localized: "New form video"),
-            message: String(localized: "\(accountName()) sent a video of \(exercise) to review."),
+            title: String(localized: "New workout to review"),
+            message: String(localized: "\(accountName()) sent \(workout.workout.name) for you to review."),
             date: .now
         ), to: .expert(coach))
     }

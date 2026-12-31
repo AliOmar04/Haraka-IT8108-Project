@@ -116,13 +116,9 @@ final class CoachStore {
             .sorted { $0.feedback.sentAt > $1.feedback.sentAt }
     }
 
-    /// Saves an uploaded form-check video on a workout. While the workout is still unreviewed,
-    /// it moves to the top of the coach's "Needs attention" list (a video review comes first).
-    func attachFormVideo(_ url: URL, exercise: String, to workoutID: ClientWorkout.ID) async throws {
-        guard let index = clientWorkouts.firstIndex(where: { $0.id == workoutID }) else { return }
-        try await service.attachFormVideo(url, exercise: exercise, to: workoutID)
-        clientWorkouts[index].formVideoURL = url
-        clientWorkouts[index].formVideoExercise = exercise
+    /// The member sends a finished workout to their coach to review.
+    func share(_ workoutID: ClientWorkout.ID) async throws {
+        try await service.share(workoutID)
     }
 
     /// The member sends their Haraka AI plan to a coach to approve (Screen 2.2).
@@ -160,17 +156,12 @@ final class CoachStore {
         programs.reduce(0) { $0 + $1.assignedClientIDs.count }
     }
 
-    /// Client situations turned into tasks, most urgent first: workouts with a form-check video,
-    /// then clients who missed workouts, then AI plans to approve, then other workouts to review.
+    /// Client situations turned into tasks, most urgent first: clients who missed workouts, then
+    /// AI plans to approve, then workouts to review.
     var attentionItems: [AttentionItem] {
-        var videoReviews: [AttentionItem] = []
-        var otherReviews: [AttentionItem] = []
-        for workout in clientWorkouts where !workout.isReviewed {
-            guard let client = client(id: workout.clientID) else { continue }
-            if let exercise = workout.formVideoExercise {
-                videoReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: exercise, hasFormVideo: true))
-            } else {
-                otherReviews.append(AttentionItem(client: client, kind: .reviewWorkout(workout.id), detail: workout.workout.name))
+        let reviews = clientWorkouts.filter { !$0.isReviewed }.compactMap { workout in
+            client(id: workout.clientID).map {
+                AttentionItem(client: $0, kind: .reviewWorkout(workout.id), detail: workout.workout.name)
             }
         }
         let missed = clients
@@ -179,7 +170,7 @@ final class CoachStore {
         let aiPlans = clients
             .filter(\.hasAIPlanToReview)
             .map { AttentionItem(client: $0, kind: .aiPlan, detail: "") }
-        return videoReviews + missed + aiPlans + otherReviews
+        return missed + aiPlans + reviews
     }
 
     // MARK: Actions
