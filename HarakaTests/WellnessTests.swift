@@ -328,8 +328,66 @@ struct QuickLogParserTests {
         #expect(minutes == expectedMinutes)
     }
 
-    @Test func aRunInASleepSentenceIsNotAddedToTheSleep() {
-        #expect(QuickLogParser.parse("slept 8 hours after a 2 km run") == .sleep(minutes: 480))
+    @Test(arguments: [
+        ("10k steps", QuickLogEntry.Kind.steps(10_000)),
+        ("walked 5,000 steps", .steps(5_000)),
+        ("steps 8000", .steps(8_000)),
+        ("drank 1 litre of water", .water(glasses: 4)),
+        ("1.5L water", .water(glasses: 6)),
+        ("drank 500 ml", .water(glasses: 2)),
+        ("a bottle of water", .water(glasses: 2)),
+        ("drank 2 big glasses", .water(glasses: 2)),
+        ("drank water 10 minutes ago", .water(glasses: 1)),
+        ("drank 2 glasses after walking", .water(glasses: 2)),
+        ("slept 7 and a half hours", .sleep(minutes: 450)),
+        ("slept 7 hours and a half", .sleep(minutes: 450)),
+        ("slept 7 hours and 30 minutes", .sleep(minutes: 450)),
+        ("slept 7 hours after my run", .sleep(minutes: 420)),
+        ("after my run I slept 7 hours", .sleep(minutes: 420)),
+        ("meditated 10 minutes", .mindful(minutes: 10)),
+        ("I'm stressed", .mood(.low)),
+        ("feeling sick", .mood(.low)),
+        ("not stressed", .mood(.okay)),
+    ])
+    func amountsAreReadWithTheirUnit(_ text: String, _ expected: QuickLogEntry.Kind) {
+        #expect(QuickLogParser.parse(text) == expected)
+    }
+
+    @Test(arguments: [
+        ("cycled 5 km", "Bike ride · 5 km", 20),
+        ("gym 45 minutes", "Workout · 45 min", 45),
+        ("worked out for an hour", "Workout · 60 min", 60),
+        ("swam 30 minutes", "Swim · 30 min", 30),
+        ("yoga 20 minutes", "Yoga · 20 min", 20),
+    ])
+    func otherExerciseCountsItsMinutesButNoSteps(_ text: String, _ name: String, _ minutes: Int) {
+        #expect(QuickLogParser.parse(text) == .walk(name: name, minutes: minutes, steps: 0))
+    }
+
+    @Test(arguments: [
+        ("walked half an hour", 30), ("walked an hour and a half", 90), ("couldn't sleep so I walked 20 minutes", 20),
+    ])
+    func walksInWordsAreRead(_ text: String, _ minutes: Int) {
+        let steps = minutes * QuickLogParser.stepsPerWalkingMinute
+        #expect(QuickLogParser.parse(text) == .walk(name: "Walk · \(minutes) min", minutes: minutes, steps: steps))
+    }
+
+    @Test(arguments: [
+        "ran 5 km and drank 2 glasses", "ran 2 km and walked 10 minutes", "slept 8 hours and walked 20 minutes",
+        "walked 20 minutes and drank water", "10k steps and 3 glasses of water",
+    ])
+    func twoThingsAreAskedForOneAtATime(_ text: String) {
+        #expect(QuickLogParser.read(text) == .moreThanOne)
+    }
+
+    @Test(arguments: ["I ate chicken", "drank 2 coffees", "a glass of milk", "had a great breakfast"])
+    func foodAndOtherDrinksGoToTheMealTile(_ text: String) {
+        #expect(QuickLogParser.read(text) == .meal)
+    }
+
+    @Test(arguments: ["slept at 11 pm", "gym 3 times", "ran a half marathon", "ran 3 days ago", "ran 99999999999999999999 km"])
+    func numbersThatAreNotAnAmountAreNotLogged(_ text: String) {
+        #expect(QuickLogParser.read(text) == .unknown)
     }
 
     @Test(arguments: ["", "hello", "running late", "slept well", "500 glasses", "steps"])
