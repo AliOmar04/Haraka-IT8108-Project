@@ -32,7 +32,7 @@ jobs:
       - name: Screen tests
         if: always()
         run: |
-          tests=$(grep -oE "func test[A-Za-z0-9]*" HarakaUITests/HarakaUITests.swift | awk '{print "-only-testing:HarakaUITests/HarakaUITests/"$2}' | sort -u | awk '/Plan|Expert|SendACheer|MoodCheckIn/')
+          tests=$(grep -oE "func test[A-Za-z0-9]*" HarakaUITests/HarakaUITests.swift | awk '{print "-only-testing:HarakaUITests/HarakaUITests/"$2}' | sort -u | awk '/QuickLog|SendACheer|MoodCheckIn/')
           xcodebuild test-without-building -project Haraka.xcodeproj -scheme Haraka -destination "platform=iOS Simulator,id=$ID" -derivedDataPath dd -parallel-testing-enabled NO $tests > ui.log 2>&1 && s=0 || s=$?
           grep -E "error:|Test Case .*(passed|failed)|\*\* TEST" ui.log | cut -c1-300
           exit $s
