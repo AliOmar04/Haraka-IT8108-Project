@@ -107,6 +107,7 @@ struct HabitsView: View {
                     selection: $selectedDay, progress: store.progress
                 )
                 habitList
+                notDueList
                 pausedList
             } trailing: {
                 moodCard
@@ -146,18 +147,19 @@ struct HabitsView: View {
     @ViewBuilder
     private var habitList: some View {
         let habits = store.due(on: selectedDay)
+        let hasNoGoals = store.active.isEmpty && store.paused.isEmpty
         if habits.isEmpty {
             HarakaCard {
                 VStack(alignment: .leading, spacing: Spacing.small) {
-                    Text(store.active.isEmpty ? "No goals yet" : "Nothing due on this day")
+                    Text(hasNoGoals ? "No goals yet" : "Nothing due on this day")
                         .font(.haraka.headline)
                         .foregroundStyle(.textPrimary)
-                    Text(store.active.isEmpty
+                    Text(hasNoGoals
                         ? "Add a goal such as 8 glasses of water a day, and tick it off here."
                         : "Enjoy your day off. It doesn't break your streak.")
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textSecondary)
-                    if store.active.isEmpty {
+                    if hasNoGoals {
                         PillButton("New Goal", style: .emphasized) { isAddingGoal = true }
                             .accessibilityIdentifier("habits.empty.add")
                     }
@@ -242,25 +244,45 @@ struct HabitsView: View {
         }
     }
 
+    /// Goals with a day off today stay in reach, so they can be opened, edited and deleted.
+    @ViewBuilder
+    private var notDueList: some View {
+        if isToday, !store.notDueToday.isEmpty {
+            otherGoals("Not due today", store.notDueToday, identifier: "habits.notDue") { habit in
+                Text(verbatim: HabitFormat.days(habit.weekdays))
+            }
+        }
+    }
+
     @ViewBuilder
     private var pausedList: some View {
         if isToday, !store.paused.isEmpty {
-            Text("Paused")
-                .font(.haraka.subheadline.weight(.semibold))
-                .foregroundStyle(.textSecondary)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(store.paused) { habit in
-                NavigationLink {
-                    HabitDetailView(habitID: habit.id)
-                } label: {
-                    IconRowCard(
-                        symbol: habit.kind.symbol, tint: .textSecondary,
-                        title: Text(verbatim: HabitFormat.title(habit)), subtitle: Text("On hold. Open it to start again.")
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("habits.paused.\(habit.kind.rawValue)")
+            otherGoals("Paused", store.paused, identifier: "habits.paused") { _ in
+                Text("On hold. Open it to start again.")
             }
+        }
+    }
+
+    /// A titled list of goals that can't be logged now. Each one opens its details.
+    @ViewBuilder
+    private func otherGoals(
+        _ title: LocalizedStringKey, _ habits: [Habit], identifier: String, subtitle: @escaping (Habit) -> Text
+    ) -> some View {
+        Text(title)
+            .font(.haraka.subheadline.weight(.semibold))
+            .foregroundStyle(.textSecondary)
+            .accessibilityAddTraits(.isHeader)
+        ForEach(habits) { habit in
+            NavigationLink {
+                HabitDetailView(habitID: habit.id)
+            } label: {
+                IconRowCard(
+                    symbol: habit.kind.symbol, tint: .textSecondary,
+                    title: Text(verbatim: HabitFormat.title(habit)), subtitle: subtitle(habit)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("\(identifier).\(habit.kind.rawValue)")
         }
     }
 
