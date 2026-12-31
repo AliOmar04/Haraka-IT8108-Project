@@ -2,13 +2,21 @@ import SwiftUI
 
 /// The advisor's saved meal plans. Swipe a plan to duplicate it.
 struct MealPlansRootView: View {
+    @Environment(\.expertVerification) private var verification
     @Environment(AdvisorHubStore.self) private var store
     @State private var saveFailed = false
 
     var body: some View {
         List {
             Section {
+                // Only a verified advisor creates and assigns meal plans (Feature 15).
+                if !verification.isVerified {
+                    VerificationRequiredNote(action: "create and assign meal plans")
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
                 NavigationLink("New Meal Plan") { AdvisorMealPlanBuilder() }
+                    .disabled(!verification.isVerified)
             }
             Section("Saved Plans") {
                 if !store.hasLoaded {
@@ -56,6 +64,7 @@ struct MealPlansRootView: View {
 }
 
 struct AdvisorMealPlanBuilder: View {
+    @Environment(\.expertVerification) private var verification
     @Environment(\.dismiss) private var dismiss
     @Environment(AdvisorHubStore.self) private var store
 
@@ -157,7 +166,7 @@ struct AdvisorMealPlanBuilder: View {
                 }
                 .accessibilityIdentifier("advisor.plan.client")
                 PrimaryButton("Assign Plan", isLoading: isSaving, isSuccess: didAssign, successTitle: "Assigned") { assign() }
-                    .disabled(!valid || selectedClientID == nil || didAssign)
+                    .disabled(!valid || selectedClientID == nil || didAssign || !verification.isVerified)
                 if plan.clientID != nil {
                     Button("Unassign Plan") {
                         save(assigningTo: nil)

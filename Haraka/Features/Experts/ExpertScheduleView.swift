@@ -6,6 +6,7 @@ import SwiftUI
 /// booking requests to accept or decline, the confirmed sessions, and the hours the
 /// expert can be booked. Members only see the open hours on the Book Session sheet.
 struct ExpertScheduleView: View {
+    @Environment(\.expertVerification) private var verification
     @Environment(ExpertStore.self) private var store
 
     /// The expert whose schedule this is.
@@ -41,7 +42,12 @@ struct ExpertScheduleView: View {
                     }
                     requestsCard
                     sessionsCard
+                    // Only a verified expert sets when they can be booked (Feature 15).
+                    if !verification.isVerified {
+                        VerificationRequiredNote(action: "set your availability")
+                    }
                     ExpertAvailabilityCard(expertID: expertID)
+                        .disabled(!verification.isVerified)
                 }
             }
             .screenMargins()

@@ -8,6 +8,7 @@ import SwiftUI
 /// Changes are made to a copy and only kept on Save or Assign.
 struct ProgramBuilderView: View {
     @Environment(CoachStore.self) private var store
+    @Environment(\.expertVerification) private var verification
     @Environment(\.dismiss) private var dismiss
     @Environment(\.floatingTabBarHeight) private var tabBarHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -65,7 +66,7 @@ struct ProgramBuilderView: View {
                 PrimaryButton("Assign to Clients", isSuccess: didAssign, successTitle: "Assigned") {
                     isAssigning = true
                 }
-                .disabled(!draft.canSave)
+                .disabled(!draft.canSave || !verification.isVerified)
                 .accessibilityIdentifier("builder.assign")
                 .frame(maxWidth: Size.controlMaxWidth)
                 .screenMargins()

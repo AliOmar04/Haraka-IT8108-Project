@@ -88,14 +88,32 @@ final class FirebaseAdminService: AdminService {
             let data = document.data()
             guard let name = data["name"] as? String, let role = data["role"] as? String,
                   role == "coach" || role == "advisor" else { return nil }
+            // The ID and certificates the expert uploaded (Cloudinary addresses).
+            let documents: [SubmittedDocument] = (data["verificationDocuments"] as? [[String: Any]] ?? []).compactMap { stored in
+                guard let title = stored["title"] as? String else { return nil }
+                return SubmittedDocument(
+                    title: title,
+                    detail: stored["detail"] as? String ?? "",
+                    kind: (stored["kind"] as? String).flatMap(SubmittedDocument.Kind.init(rawValue:)) ?? .certificate,
+                    url: (stored["url"] as? String).flatMap(URL.init(string:))
+                )
+            }
+            var status = (data["verification"] as? String).flatMap(ExpertApplication.Status.init(rawValue:)) ?? .pending
+            // Rejected, then sent again: waiting for a decision once more.
+            if status == .rejected,
+               let sent = (data["verificationSubmittedAt"] as? Timestamp)?.dateValue(),
+               sent > ((data["verificationDecidedAt"] as? Timestamp)?.dateValue() ?? .distantPast) {
+                status = .pending
+            }
             return ExpertApplication(
                 id: document.documentID,
                 name: name,
                 kind: role == "coach" ? .fitnessCoach : .nutritionAdvisor,
-                appliedAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? now(),
-                documents: [],
-                status: (data["verification"] as? String).flatMap(ExpertApplication.Status.init(rawValue:)) ?? .pending,
-                note: data["verificationNote"] as? String ?? ""
+                // When the documents were sent, else when the account was made.
+                appliedAt: ((data["verificationSubmittedAt"] ?? data["createdAt"]) as? Timestamp)?.dateValue() ?? now(),
+                documents: documents,
+                status: status,
+                note: status == .pending ? "" : data["verificationNote"] as? String ?? ""
             )
         }
         applicantIDs = Set(real.map(\.id))
@@ -184,7 +202,8 @@ final class FirebaseAdminService: AdminService {
     func changes() -> AsyncStream<Void>? {
         guard isSignedIn else { return nil }
         let reports = database.collection("reports")
-        let applicants = database.collection("users").whereField("verification", isEqualTo: "pending")
+        // Every coach and advisor, so new uploads and re-sent applications show up too.
+        let applicants = database.collection("users").whereField("role", in: ["coach", "advisor"])
         return AsyncStream { continuation in
             // Each listener first sends what is already there, which the admin has just loaded.
             var reportsStarted = false
@@ -208,7 +227,10 @@ final class FirebaseAdminService: AdminService {
         guard isSignedIn, applicantIDs.contains(applicationID) else {
             return try await sample.decide(applicationID, approved: approved, note: note)
         }
-        var fields: [String: Any] = ["verification": approved ? "approved" : "rejected"]
+        var fields: [String: Any] = [
+            "verification": approved ? "approved" : "rejected",
+            "verificationDecidedAt": Timestamp(date: now()),
+        ]
         if !note.isEmpty { fields["verificationNote"] = note }
         try await withDeadline(Self.timeout) {
             try await self.database.collection("users").document(applicationID).updateData(fields)

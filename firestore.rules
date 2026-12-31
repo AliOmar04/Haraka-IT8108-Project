@@ -70,7 +70,7 @@ service cloud.firestore {
         && (request.resource.data.role == 'member' && !('verification' in request.resource.data)
           || request.resource.data.role in ['coach', 'advisor'] && request.resource.data.verification == 'pending');
       allow update: if isAdmin()
-        || (isOwner(uid) && !changedFields().hasAny(['role', 'verification', 'sanction', 'warnings']));
+        || (isOwner(uid) && !changedFields().hasAny(['role', 'verification', 'verificationNote', 'verificationDecidedAt', 'sanction', 'warnings']));
       // Not while banned: deleting the document and making it again would remove the ban.
       allow delete: if isAdmin() || (isOwner(uid) && !isSanctioned());
     }

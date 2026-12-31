@@ -193,6 +193,8 @@ struct SubmittedDocument: Identifiable, Hashable, Sendable, Codable {
     /// File type, size and any extra detail, e.g. "PDF · 1.2 MB".
     var detail: String
     var kind: Kind
+    /// Where the file is online (Cloudinary), for documents a real expert uploaded.
+    var url: URL?
 }
 
 /// A coach or nutrition advisor waiting to be verified (Screen 15.3).
