@@ -65,14 +65,14 @@ struct ActivityStatsTests {
     }
 
     @Test func onlyAFinishedChallengeInFirstPlaceIsWon() {
-        func challenge(startDaysAgo: Int, mine: Int) -> Challenge {
+        func challenge(startDaysAgo: Int, mine: Int, ali: Int = 5) -> Challenge {
             Challenge(
-                id: "\(startDaysAgo)-\(mine)", name: "Steps", kind: .steps,
+                id: "\(startDaysAgo)-\(mine)-\(ali)", name: "Steps", kind: .steps,
                 startDate: calendar.date(byAdding: .day, value: -startDaysAgo, to: calendar.startOfDay(for: now)) ?? now,
                 durationDays: 3, hostName: "Me",
                 participants: [
                     ChallengeParticipant(id: "me", name: "Me", dailyScores: [mine]),
-                    ChallengeParticipant(id: "ali", name: "Ali", dailyScores: [5]),
+                    ChallengeParticipant(id: "ali", name: "Ali", dailyScores: [ali]),
                 ]
             )
         }
@@ -81,6 +81,10 @@ struct ActivityStatsTests {
         ])
         #expect(result.challengesFinished == 2)
         #expect(result.challengesWon == 1)
+
+        let nobodyScored = stats(challenges: [challenge(startDaysAgo: 10, mine: 0, ali: 0)])
+        #expect(nobodyScored.challengesFinished == 1)
+        #expect(nobodyScored.challengesWon == 0)
     }
 
     /// Every new account starts with the sample challenges, and one of them is already won.

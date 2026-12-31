@@ -5,9 +5,9 @@ import Observation
 /// Everything Screen 5.3 shows for one live session: who is where, the member's own distance,
 /// pace and time, the leaderboard, the latest message, and the Pause, SOS and End actions.
 ///
-/// `run()` is started by the screen's `.task`. It does three things at once: it follows the
-/// member's own positions, and it listens for the group's positions and messages. When the screen
-/// closes, the task is cancelled and all three stop.
+/// `run()` is started by the screen's `.task`. It does four things at once: it follows the
+/// member's own positions, shares them every 30 seconds even when they stand still, and listens for
+/// the group's positions and messages. When the screen closes, the task is cancelled and all four stop.
 @Observable
 final class LiveSessionStore: Identifiable {
     var id: GroupActivity.ID { activity.id }
@@ -206,7 +206,7 @@ final class LiveSessionStore: Identifiable {
             let step = previous.location.distance(from: point.location)
             // Tiny movements are GPS noise, not walking.
             guard step >= LiveSessionMath.minimumStepMetres else { return }
-            distanceKm += step / 1000
+            if step <= LiveSessionMath.maximumStepMetres { distanceKm += step / 1000 }
         }
         position = point
     }
@@ -217,8 +217,11 @@ final class LiveSessionStore: Identifiable {
         lastShared = date
         isSharing = true
         defer { isSharing = false }
+        var shared = me
+        // The last known place is kept for an SOS, but it isn't shared as where the member is now.
+        if isLocationOff { shared.position = nil }
         do {
-            try await service.share(me, in: activity)
+            try await service.share(shared, in: activity)
             isOffline = false
         } catch {
             isOffline = true
@@ -255,14 +258,15 @@ final class LiveSessionStore: Identifiable {
         // Not awaited, so with no internet the member doesn't wait to see their summary.
         Task { try? await service.stopSharing(in: activity) }
 
-        let kind: WorkoutKind = activity.type == .yoga ? .yoga : .outdoorRun
+        let kind = activity.type.workoutKind
         return CompletedWorkout(
             name: "\(activity.title) – \(activity.place)",
             kind: kind,
             startedAt: startedAt,
             duration: duration,
             calories: WorkoutMath.calories(kind: kind, duration: duration),
-            exercises: []
+            exercises: [],
+            distanceKm: activity.type == .yoga ? nil : distanceKm
         )
     }
 

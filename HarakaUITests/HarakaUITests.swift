@@ -105,6 +105,32 @@ final class HarakaUITests: XCTestCase {
         XCTAssertEqual(badge.value as? String, "Earned")
     }
 
+    /// A goal that has a day off today is listed on its own, so it can be opened and deleted.
+    @MainActor
+    func testAGoalNotDueTodayCanStillBeOpened() throws {
+        signIn(as: "member")
+        element("home.habits").tap()
+        element("habits.add").tap()
+        element("newGoal.type.custom").tap()
+        element("newGoal.name").tap()
+        element("newGoal.name").typeText("Read a book\n")
+        app.segmentedControls.buttons["Custom"].tap()
+        element("newGoal.day.\(Calendar.current.component(.weekday, from: .now))").tap()
+        element("newGoal.save").tap()
+
+        let row = element("habits.notDue.custom")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["habits.row.custom"].exists)
+        scroll(to: row)
+        row.tap()
+
+        let delete = element("habit.delete")
+        scroll(to: delete)
+        delete.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(isGone("habits.notDue.custom"))
+    }
+
     @MainActor
     func testAddingEditingPausingAndDeletingAGoal() throws {
         signIn(as: "member")
@@ -657,6 +683,27 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
     }
 
+    /// With no internet the Summary says so, and the member can still leave it.
+    @MainActor
+    func testSummaryCanBeClosedWhenSavingFails() throws {
+        app.terminate()
+        app.launchArguments += ["-workoutsOffline"]
+        app.launch()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.quickStart.yoga").tap()
+        element("workout.finish").tap()
+
+        element("summary.save").tap()
+        let alert = app.alerts["Couldn't save the workout"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Try Again"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Still no internet")
+        alert.buttons["Close Anyway"].tap()
+        XCTAssertTrue(isGone("summary.save"))
+        XCTAssertTrue(element("train.quickStart.yoga").exists, "Back on Train")
+    }
+
     // MARK: - Group activities (Feature 5)
 
     /// Train Hub → Group activities map → filter → pin → preview → details → Join.
@@ -672,7 +719,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("activity.pin.seef-morning-ride").exists)
         XCTAssertTrue(
             app.descendants(matching: .any)["activity.pin.sunset-walk-bahrain-bay"].waitForNonExistence(timeout: 5),
-            "The Sunset Walk pin should be hidden by the Cycle filter"
+            "The Waterfront Walk pin should be hidden by the Cycle filter"
         )
 
         element("activity.filter.all").tap()
@@ -687,7 +734,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(participants.label.contains("13 going"), "After joining: \(participants.label)")
     }
 
-    /// Join the Sunset Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
+    /// Join the Waterfront Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
     @MainActor
     func testJoinAndRunALiveGroupSession() throws {
         signIn(as: "member")

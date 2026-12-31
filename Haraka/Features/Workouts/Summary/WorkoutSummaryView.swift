@@ -7,15 +7,22 @@ import SwiftUI
 struct WorkoutSummaryView: View {
     /// Saves the workout. Throws if saving fails, so the screen can show an error and stay open.
     let onSave: (CompletedWorkout) async throws -> Void
+    /// Leaves the screen when saving fails, so no internet never traps the member here.
+    let onClose: () -> Void
 
     @State private var workout: CompletedWorkout
     @State private var isSaving = false
     @State private var saveFailed = false
     @State private var hasAppeared = false
 
-    init(workout: CompletedWorkout, onSave: @escaping (CompletedWorkout) async throws -> Void) {
+    init(
+        workout: CompletedWorkout,
+        onSave: @escaping (CompletedWorkout) async throws -> Void,
+        onClose: @escaping () -> Void
+    ) {
         _workout = State(initialValue: workout)
         self.onSave = onSave
+        self.onClose = onClose
     }
 
     var body: some View {
@@ -55,9 +62,10 @@ struct WorkoutSummaryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .alert("Couldn't save the workout", isPresented: $saveFailed) {
-            Button("OK", role: .cancel) {}
+            Button("Try Again", action: save)
+            Button("Close Anyway", role: .destructive, action: onClose)
         } message: {
-            Text("Please try again.")
+            Text("Check your internet connection and try again. If you close this screen, the workout may not be saved.")
         }
         .onAppear { hasAppeared = true }
     }
@@ -105,7 +113,7 @@ struct WorkoutSummaryView: View {
     }
 }
 
-/// Duration, calories and, if weights were lifted, the volume.
+/// Duration, calories and, when there is one, the distance or the volume lifted.
 struct WorkoutStats: View {
     let workout: CompletedWorkout
 
@@ -114,6 +122,10 @@ struct WorkoutStats: View {
             StatTile(symbol: .duration, tint: .textSecondary, label: "Duration",
                      value: WorkoutFormat.duration(workout.duration))
             StatTile(symbol: .move, tint: .igniteStrong, label: "kcal", value: "\(workout.calories)")
+            if let distance = workout.distanceKm {
+                StatTile(symbol: .outdoorRun, tint: .igniteStrong, label: "Distance",
+                         value: WorkoutFormat.distance(distance))
+            }
             if workout.volume > 0 {
                 StatTile(symbol: .train, tint: .igniteStrong, label: "Volume",
                          value: WorkoutFormat.volume(workout.volume))
@@ -268,7 +280,8 @@ private struct ShareToggle: View {
                 ],
                 personalRecords: [PersonalRecord(exerciseName: "Dumbbell Bench Press", weight: 40, reps: 8)]
             ),
-            onSave: { _ in }
+            onSave: { _ in },
+            onClose: {}
         )
     }
 }
@@ -280,7 +293,8 @@ private struct ShareToggle: View {
                 name: "Outdoor Run", kind: .outdoorRun, startedAt: .now, duration: 1800, calories: 343,
                 exercises: []
             ),
-            onSave: { _ in }
+            onSave: { _ in },
+            onClose: {}
         )
     }
     .preferredColorScheme(.dark)

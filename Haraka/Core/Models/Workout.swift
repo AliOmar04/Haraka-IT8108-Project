@@ -1,19 +1,21 @@
 import Foundation
 
 // Workout models (Feature 4 · Workout Tracking). Plain value types, `Codable` so they can be
-// stored in Firestore later without changes.
+// stored in Firestore as they are.
 //
 // A `WorkoutPlan` is what the member is about to do (from their coach program or a quick-start
 // template). While training, each planned exercise becomes an `ExerciseLog` whose sets are
 // edited and ticked off. Finishing produces a `CompletedWorkout`, which is saved to History.
 
-/// The kinds of workout on the Train Hub quick-start tiles.
-/// Strength and HIIT are logged set by set; Outdoor Run and Yoga are timed sessions.
+/// The kinds of workout. Strength and HIIT are logged set by set; Outdoor Run and Yoga are timed
+/// sessions. Walk and Cycle come from a live group session and have no quick-start tile.
 enum WorkoutKind: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
     case outdoorRun
     case strength
     case hiit
     case yoga
+    case walk
+    case cycle
 
     var id: Self { self }
 
@@ -23,6 +25,8 @@ enum WorkoutKind: String, CaseIterable, Identifiable, Hashable, Sendable, Codabl
         case .strength: "Strength"
         case .hiit: "HIIT"
         case .yoga: "Yoga & Mobility"
+        case .walk: "Walk"
+        case .cycle: "Cycle"
         }
     }
 
@@ -31,8 +35,10 @@ enum WorkoutKind: String, CaseIterable, Identifiable, Hashable, Sendable, Codabl
         switch self {
         case .outdoorRun: "Timed run"
         case .strength: "Log sets & reps"
-        case .hiit: "Interval timer"
+        case .hiit: "Sets, short rests"
         case .yoga: "Timed session"
+        case .walk: "Group walk"
+        case .cycle: "Group ride"
         }
     }
 
@@ -42,6 +48,8 @@ enum WorkoutKind: String, CaseIterable, Identifiable, Hashable, Sendable, Codabl
         case .strength: .train
         case .hiit: .move
         case .yoga: .mind
+        case .walk: .walk
+        case .cycle: .cycle
         }
     }
 }
@@ -222,6 +230,8 @@ struct CompletedWorkout: Identifiable, Hashable, Sendable, Codable {
     /// The plan it came from, which tells how far the member is in their coach's program.
     /// `nil` in workouts saved before this was added.
     var planID: String?
+    /// How far the member went, for a live group session. `nil` for every other workout.
+    var distanceKm: Double?
 
     /// Total weight lifted: the sum of weight × reps over all completed sets.
     var volume: Double { WorkoutMath.volume(of: exercises) }

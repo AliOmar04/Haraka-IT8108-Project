@@ -89,7 +89,11 @@ import UserNotifications
             makeHabitStore = { HabitStore() }
             makeAchievementStore = { AchievementStore() }
             // The failure cases can be shown without a real phone: `-locationOff` acts as if location
-            // was refused, and `-liveSessionOffline` as if the group can't be reached.
+            // was refused, `-liveSessionOffline` as if the group can't be reached, and `-workoutsOffline`
+            // as if a finished workout can't be saved.
+            _workoutStore = State(initialValue: WorkoutStore(
+                service: MockWorkoutService(isOffline: CommandLine.arguments.contains("-workoutsOffline"))
+            ))
             _groupActivityStore = State(initialValue: GroupActivityStore(
                 liveService: MockLiveSessionService(isOffline: CommandLine.arguments.contains("-liveSessionOffline")),
                 positionSource: CommandLine.arguments.contains("-locationOff")

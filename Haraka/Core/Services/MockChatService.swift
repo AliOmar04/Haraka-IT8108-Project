@@ -430,9 +430,9 @@ enum SampleChat {
             lastMessageAt: ago(hours: 3), unread: [memberID: 12], createdAt: ago(days: 30)
         )
 
-        // Sunset Walk · Live (the chat of a live group activity, Feature 5).
+        // Waterfront Walk · Live (the chat of a live group activity, Feature 5).
         let sunset = ChatConversation(
-            id: "live_sunset-walk", kind: .live, title: "Sunset Walk · Live",
+            id: "live_sunset-walk", kind: .live, title: "Waterfront Walk · Live",
             memberIDs: [memberID, ali.id], memberNames: [memberID: memberName, ali.id: ali.name],
             lastText: "Location sharing ended", lastSenderID: ali.id, lastSenderName: ali.name,
             lastMessageAt: ago(days: 1), createdAt: ago(days: 1, hours: 2)

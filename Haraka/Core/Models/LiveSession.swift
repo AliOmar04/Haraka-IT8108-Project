@@ -50,6 +50,9 @@ enum LiveSessionMath {
     static let closesAfter: TimeInterval = 4 * 3600
     /// Movements shorter than this are GPS noise, not walking.
     static let minimumStepMetres = 3.0
+    /// A longer jump between two positions is the phone correcting a rough first fix or a simulated
+    /// location that changed, not the member moving.
+    static let maximumStepMetres = 500.0
     /// A member who hasn't sent a position for this long is no longer shown.
     static let staleAfter: TimeInterval = 120
 
