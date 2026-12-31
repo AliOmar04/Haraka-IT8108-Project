@@ -1,0 +1,271 @@
+import SwiftUI
+
+/// The photos of a post, shown whole: one photo, or a row to swipe through with a "1/3" counter.
+/// Tapping a photo opens it full screen (`PhotoViewer`).
+///
+/// The frame takes the shape of the first photo, but is never taller than 3:4, so a long screenshot
+/// doesn't fill the feed. A photo of another shape is fitted inside, never cropped.
+///
+/// The feed builds every card, so photos are only kept in memory while the card is near the screen.
+struct PostPhotos: View {
+    let photos: [PostPhoto]
+    let author: String
+
+    /// The photo open full screen.
+    private struct OpenPhoto: Identifiable { let id: Int }
+
+    /// Width divided by height of the first photo; 4:3 until it has loaded.
+    @State private var shape: CGFloat = 4 / 3
+    @State private var isNearScreen = false
+    @State private var page: Int? = 0
+    @State private var open: OpenPhoto?
+    @Namespace private var transition
+
+    var body: some View {
+        Color.border
+            .aspectRatio(max(shape, 3 / 4), contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                if isNearScreen { pages }
+            }
+            .overlay(alignment: .topTrailing) {
+                if photos.count > 1 { counter }
+            }
+            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+            .onGeometryChange(for: Bool.self) { proxy in
+                // Within one screen above or below what is visible.
+                guard let screen = proxy.bounds(of: .scrollView(axis: .vertical)) else { return true }
+                return screen.insetBy(dx: 0, dy: -screen.height).intersects(CGRect(origin: .zero, size: proxy.size))
+            } action: { isNearScreen = $0 }
+            .fullScreenCover(item: $open) { photo in
+                PhotoViewer(photos: photos, author: author, page: photo.id)
+                    .navigationTransition(.zoom(sourceID: photo.id, in: transition))
+            }
+    }
+
+    private var pages: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(photos.indices, id: \.self) { index in
+                    Button {
+                        open = OpenPhoto(id: index)
+                    } label: {
+                        PhotoImage(photo: photos[index]) { size in
+                            if index == 0 { shape = size.width / size.height }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .matchedTransitionSource(id: index, in: transition)
+                    .containerRelativeFrame([.horizontal, .vertical])
+                    .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
+                    .accessibilityHint("Opens the photo full screen")
+                    .accessibilityIdentifier("post.photo.\(index)")
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $page)
+        .scrollIndicators(.hidden)
+        // One photo has nothing to swipe to.
+        .scrollDisabled(photos.count == 1)
+    }
+
+    private var counter: some View {
+        Text(verbatim: "\((page ?? 0) + 1)/\(photos.count)")
+            .font(.haraka.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, Spacing.small)
+            .padding(.vertical, Spacing.xSmall)
+            .background(.black.opacity(0.6), in: .capsule)
+            .padding(Spacing.small)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A post's photos full screen: swipe between them, pinch or double-tap to zoom, and close with the
+/// button or by dragging down.
+struct PhotoViewer: View {
+    let photos: [PostPhoto]
+    let author: String
+    @State var page: Int
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        TabView(selection: $page) {
+            ForEach(photos.indices, id: \.self) { index in
+                ZoomablePhoto(photo: photos[index], isCurrent: index == page)
+                    .accessibilityLabel("Photo \(index + 1) of \(photos.count) from \(author)")
+                    .accessibilityIdentifier("viewer.photo.\(index)")
+                    .tag(index)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .always : .never))
+        .ignoresSafeArea()
+        .background(.black)
+        .overlay(alignment: .topLeading) {
+            Button {
+                dismiss()
+            } label: {
+                Image(symbol: .close)
+                    .font(.haraka.headline)
+                    .foregroundStyle(.white)
+                    .frame(width: Size.minTouchTarget, height: Size.minTouchTarget)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .padding(Spacing.cardPadding)
+            .accessibilityLabel("Close")
+            .accessibilityIdentifier("viewer.close")
+        }
+        // The background is always black, so the controls and the status bar are light.
+        .preferredColorScheme(.dark)
+    }
+}
+
+/// One photo that can be zoomed. It sits in a scroll view that grows with the zoom, so a zoomed photo
+/// can be moved around. Back at normal size the scrolling is off, so a swipe changes the photo.
+private struct ZoomablePhoto: View {
+    let photo: PostPhoto
+    let isCurrent: Bool
+
+    private static let maxZoom: CGFloat = 4
+    @State private var zoom: CGFloat = 1
+    /// The zoom when the pinch began.
+    @State private var startZoom: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView([.horizontal, .vertical]) {
+                PhotoImage(photo: photo, isFullSize: true)
+                    .frame(width: proxy.size.width * zoom, height: proxy.size.height * zoom)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDisabled(zoom == 1)
+            .defaultScrollAnchor(.center)
+        }
+        .contentShape(.rect)
+        .onTapGesture(count: 2) {
+            withAnimation(Motion.standard) { setZoom(zoom == 1 ? 2.5 : 1) }
+        }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .onChanged { zoom = min(max(startZoom * $0.magnification, 1), Self.maxZoom) }
+                .onEnded { _ in startZoom = zoom }
+        )
+        .onChange(of: isCurrent) { setZoom(1) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityZoomAction { action in
+            setZoom(min(max(zoom + (action.direction == .zoomIn ? 1 : -1), 1), Self.maxZoom))
+        }
+    }
+
+    private func setZoom(_ value: CGFloat) {
+        zoom = value
+        startZoom = value
+    }
+}
+
+/// A whole photo, with a spinner while it loads and "Try Again" if it can't. In the feed it is a
+/// smaller copy, which needs less data and memory; full screen it is the original.
+private struct PhotoImage: View {
+    let photo: PostPhoto
+    var isFullSize = false
+    /// Tells the feed the photo's size once it is known.
+    var onLoad: (CGSize) -> Void = { _ in }
+
+    @State private var image: UIImage?
+    @State private var didFail = false
+    /// "Try Again" bumps this, which starts the loading again.
+    @State private var retry = 0
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            } else if didFail {
+                Button("Try Again") { retry += 1 }
+                    .font(.haraka.subheadline.weight(.semibold))
+                    .foregroundStyle(.textLink)
+                    .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: retry) {
+            guard image == nil else { return }
+            didFail = false
+            // A weak connection gets two more tries before the button shows.
+            for attempt in 1...3 {
+                if let loaded = await photo.image(isFullSize: isFullSize) {
+                    onLoad(loaded.size)
+                    image = loaded
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                if attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
+            }
+            didFail = !Task.isCancelled
+        }
+    }
+}
+
+extension PostPhoto {
+    /// The longest side of a photo in the feed, in pixels: sharp across an iPhone.
+    static let feedSide = 1_080
+
+    /// The photo, ready to draw, or `nil` if it can't be loaded. Decoding happens off the main thread,
+    /// so scrolling stays smooth.
+    func image(isFullSize: Bool) async -> UIImage? {
+        let data: Data?
+        switch self {
+        case .stored(let stored):
+            data = stored
+        case .online(let url):
+            // Photos are kept in the phone's cache, so scrolling back doesn't download them again.
+            let address = isFullSize ? url : Self.feedAddress(of: url)
+            guard let (body, response) = try? await URLSession.shared.data(from: address),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            data = body
+        }
+        guard let data, let image = UIImage(data: data) else { return nil }
+        let longest = max(image.size.width, image.size.height) * image.scale
+        guard !isFullSize, longest > CGFloat(Self.feedSide) else { return await image.byPreparingForDisplay() }
+        let scale = CGFloat(Self.feedSide) / longest
+        return await image.byPreparingThumbnail(
+            ofSize: CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        )
+    }
+
+    /// Cloudinary makes a smaller copy when the size is in the address. `c_limit` keeps the whole
+    /// photo and never enlarges it. Any other address stays as it is.
+    static func feedAddress(of url: URL) -> URL {
+        guard url.host() == "res.cloudinary.com" else { return url }
+        let address = url.absoluteString.replacingOccurrences(
+            of: "/image/upload/", with: "/image/upload/c_limit,w_\(feedSide),h_\(feedSide)/"
+        )
+        return URL(string: address) ?? url
+    }
+}
+
+#Preview("Photos") {
+    let photos = SampleCommunity.photoPosts(around: .now)[1].photos.map(PostPhoto.stored)
+    ScrollView {
+        PostPhotos(photos: photos, author: "Noor A.").screenMargins()
+        PostPhotos(photos: [photos[0]], author: "Noor A.").screenMargins()
+    }
+    .background(.appBackground)
+}
+
+#Preview("Full screen · Dark") {
+    PhotoViewer(photos: SampleCommunity.photoPosts(around: .now)[1].photos.map(PostPhoto.stored), author: "Noor A.", page: 1)
+}

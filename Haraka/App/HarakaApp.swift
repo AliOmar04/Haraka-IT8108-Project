@@ -80,7 +80,10 @@ import UserNotifications
             nutritionService = MockNutritionService(memberID: userID)
             advisorService = MockAdvisorService(userID: userID)
             coachService = MockCoachService()
-            makeCommunityStore = { CommunityStore() }
+            // `-photoPosts` fills the feed with large photos, to test how it copes.
+            makeCommunityStore = {
+                CommunityStore(service: MockCommunityService(showsPhotoPosts: CommandLine.arguments.contains("-photoPosts")))
+            }
             makeChallengeStore = { ChallengeStore() }
             makeFriendStore = { FriendStore() }
             makeAccountSettingsStore = { AccountSettingsStore() }

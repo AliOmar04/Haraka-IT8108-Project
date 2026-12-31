@@ -4,7 +4,7 @@ import SwiftUI
 /// Screen 11.3 Create Post · Feature F11 · Owner: Khalid.
 ///
 /// A full-screen composer shown as a sheet: text, the member's last workout attached automatically,
-/// photos, an audience (Everyone, Friends, Group) and a privacy notice.
+/// photos, and an audience (Everyone, Friends, Group).
 struct CreatePostView: View {
     @Environment(CommunityStore.self) private var store
     @Environment(WorkoutStore.self) private var workoutStore
@@ -54,8 +54,6 @@ struct CreatePostView: View {
                         .foregroundStyle(.textSecondary)
                         .padding(.top, Spacing.small)
                     audience
-
-                    notice
                 }
                 .frame(maxWidth: Size.controlMaxWidth)
                 .frame(maxWidth: .infinity)
@@ -164,10 +162,9 @@ struct CreatePostView: View {
                         .overlay {
                             Image(uiImage: image)
                                 .resizable()
-                                .scaledToFill()
-                                // The cropped part would still catch taps meant for the rows above.
-                                .allowsHitTesting(false)
+                                .scaledToFit()
                         }
+                        .background(.border)
                         .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
                         .overlay(alignment: .topTrailing) {
                             Button {
@@ -249,24 +246,6 @@ struct CreatePostView: View {
                 }
             }
         }
-    }
-
-    private var notice: some View {
-        Label {
-            Text("Photos are stored online, and anyone with a photo's link can open it. Posts follow community guidelines.")
-                .font(.haraka.subheadline)
-                .foregroundStyle(.textPrimary)
-        } icon: {
-            Image(symbol: .guidelines)
-                .foregroundStyle(.textPrimary)
-        }
-        .padding(Spacing.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.amberTint, in: .rect(cornerRadius: Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.amberBase, lineWidth: 1.5)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     /// Photo and workout shortcuts above the keyboard.

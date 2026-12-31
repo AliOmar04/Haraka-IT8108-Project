@@ -958,6 +958,33 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Well done Fatima"].waitForExistence(timeout: 5))
     }
 
+    /// Tap a post's photo → it opens full screen → swipe to the next, zoom, and close.
+    @MainActor
+    func testPhotoOpensFullScreen() throws {
+        app.terminate()
+        app.launchArguments += ["-photoPosts"]
+        app.launch()
+        signIn(as: "member")
+        element("tab.member.community").tap()
+
+        // The first photo post has one tall photo, the second has four.
+        let card = app.descendants(matching: .any)["post.card.photo-1"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        let photo = card.descendants(matching: .any)["post.photo.0"].firstMatch
+        for _ in 0..<6 where !photo.exists || !photo.isHittable { app.swipeUp(velocity: .slow) }
+        photo.tap()
+
+        let first = element("viewer.photo.0")
+        XCTAssertTrue(first.isHittable)
+        app.swipeLeft()
+        let second = element("viewer.photo.1")
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        second.doubleTap()
+        element("viewer.close").tap()
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5), "Back in the feed")
+        XCTAssertTrue(card.exists)
+    }
+
     /// Report another member's post → it leaves the feed.
     @MainActor
     func testReportAPostHidesIt() throws {

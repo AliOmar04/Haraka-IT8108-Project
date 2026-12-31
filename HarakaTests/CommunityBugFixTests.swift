@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import Haraka
 
 // Unit tests for problems found while testing the Community tab: group posts, slow refreshes,
@@ -97,6 +98,34 @@ struct CommunityStoreFixTests {
 
         await #expect(throws: CommunityError.notFound) { try await store.toggleLike(post) }
         #expect(store.post(id: post.id) == post)
+    }
+}
+
+@MainActor
+struct PhotoDisplayTests {
+
+    @Test func theFeedAsksCloudinaryForASmallerCopy() throws {
+        let photo = try #require(URL(string: "https://res.cloudinary.com/demo/image/upload/v1/haraka/a.jpg"))
+        #expect(PostPhoto.feedAddress(of: photo).absoluteString
+            == "https://res.cloudinary.com/demo/image/upload/c_limit,w_1080,h_1080/v1/haraka/a.jpg")
+
+        let elsewhere = try #require(URL(string: "https://example.com/image/upload/a.jpg"))
+        #expect(PostPhoto.feedAddress(of: elsewhere) == elsewhere)
+    }
+
+    /// The feed's copy is smaller but keeps the whole photo's shape; full screen is the original.
+    @Test func theFeedCopyIsSmallerAndNotCropped() async throws {
+        let posts = SampleCommunity.photoPosts(around: Fixture.now)
+        let wide = PostPhoto.stored(posts[1].photos[2])
+
+        let small = try #require(await wide.image(isFullSize: false))
+        #expect(small.size.width * small.scale == 1_080)
+        #expect(abs(small.size.width / small.size.height - 1_600 / 700) < 0.01)
+
+        let full = try #require(await wide.image(isFullSize: true))
+        #expect(full.size.width * full.scale == 1_600)
+
+        #expect(await PostPhoto.stored(Data([1, 2])).image(isFullSize: false) == nil)
     }
 }
 

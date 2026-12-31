@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// One post in the feed (Screen 11.1): author, text, photo or workout card, and the like, comment
 /// and share actions. The "…" menu reports the post to Admin moderation (or deletes the member's own).
@@ -415,105 +414,6 @@ private struct ContentUnavailable: View {
             Label("No comments yet", symbol: .comment)
         } description: {
             Text("Be the first to encourage them.")
-        }
-    }
-}
-
-/// The photos of a post, filling the card width like the feeds of other apps: one photo in a 4:3
-/// frame, two or more in a grid of two columns of squares (an odd last photo spans both, in 2:1).
-/// The shape stays the same at any card width, so on an iPad the photos grow with their card
-/// instead of being stretched or left small. Each photo is cropped to fill its frame.
-struct PostPhotos: View {
-    let photos: [PostPhoto]
-    let author: String
-
-    var body: some View {
-        Grid(horizontalSpacing: Spacing.small, verticalSpacing: Spacing.small) {
-            ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { start in
-                GridRow {
-                    if start + 1 < photos.count {
-                        photo(photos[start], ratio: 1)
-                        photo(photos[start + 1], ratio: 1)
-                    } else if photos.count == 1 {
-                        photo(photos[start], ratio: 4 / 3)
-                    } else {
-                        photo(photos[start], ratio: 2).gridCellColumns(2)
-                    }
-                }
-            }
-        }
-        // A single photo is the only cell, so it takes the whole width.
-        .frame(maxWidth: .infinity)
-    }
-
-    private func photo(_ photo: PostPhoto, ratio: CGFloat) -> some View {
-        // The clear colour sets the frame's shape; the picture fills it and is cropped, so a tall or
-        // wide photo can't change the size of the card, and the card doesn't jump when it loads.
-        // Cropping only hides the rest of the picture, which would still catch taps meant for the
-        // controls above the card, so the pictures don't take taps.
-        Color.clear
-            .aspectRatio(ratio, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .overlay {
-                switch photo {
-                case .stored(let data):
-                    if let image = UIImage(data: data) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .allowsHitTesting(false)
-                            .accessibilityLabel("Photo from \(author)")
-                    }
-                case .online(let url):
-                    OnlinePhoto(url: url, author: author)
-                }
-            }
-            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
-    }
-}
-
-/// A photo loaded from its address, with a spinner while it loads and "Try Again" if it can't.
-private struct OnlinePhoto: View {
-    let url: URL
-    let author: String
-
-    /// Scrolling fast can cancel a download, so a failed one is tried again a couple of times.
-    private static let maxAttempts = 3
-    @State private var attempt = 1
-
-    var body: some View {
-        AsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
-                image
-                    .resizable()
-                    .scaledToFill()
-                    .allowsHitTesting(false)
-                    .accessibilityLabel("Photo from \(author)")
-            case .failure:
-                placeholder {
-                    Button("Try Again") { attempt += 1 }
-                        .font(.haraka.subheadline.weight(.semibold))
-                        .foregroundStyle(.textLink)
-                        .frame(minHeight: Size.minTouchTarget)
-                }
-                .task {
-                    guard attempt < Self.maxAttempts else { return }
-                    try? await Task.sleep(for: .seconds(1))
-                    if !Task.isCancelled { attempt += 1 }
-                }
-            default:
-                placeholder { ProgressView() }
-            }
-        }
-        // A new identity makes AsyncImage load again.
-        .id(attempt)
-    }
-
-    private func placeholder(@ViewBuilder _ content: () -> some View) -> some View {
-        ZStack {
-            Color.border
-            content()
         }
     }
 }

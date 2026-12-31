@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// In-memory community service with sample data based on the mockups (Screens 11.1–11.3).
 /// Changes are kept until the app quits.
@@ -12,12 +12,13 @@ final class MockCommunityService: CommunityService {
     private(set) var reports: [CommunityReport] = []
     private let now: () -> Date
 
-    init(now: @escaping () -> Date = { .now }, calendar: Calendar = .current) {
+    /// - Parameter showsPhotoPosts: fills the feed with large photos, to test how it copes.
+    init(now: @escaping () -> Date = { .now }, calendar: Calendar = .current, showsPhotoPosts: Bool = false) {
         self.now = now
         let user = MockSessionService.sampleUser(for: .member)
         memberID = user.id
         memberName = user.name
-        storedPosts = SampleCommunity.posts(around: now())
+        storedPosts = SampleCommunity.posts(around: now()) + (showsPhotoPosts ? SampleCommunity.photoPosts(around: now()) : [])
         storedGroups = SampleCommunity.groups(around: now(), calendar: calendar)
     }
 
@@ -166,6 +167,39 @@ final class MockCommunityService: CommunityService {
 
 /// Sample posts and groups, for the demo and previews.
 enum SampleCommunity {
+    /// A full feed of large photos: a tall one, then posts with four photos of different shapes.
+    static func photoPosts(around now: Date) -> [CommunityPost] {
+        let sizes = [CGSize(width: 740, height: 1_600), CGSize(width: 1_600, height: 1_200),
+                     CGSize(width: 1_600, height: 700), CGSize(width: 1_200, height: 1_600)]
+        let photos = sizes.map { testPhoto(size: $0) }
+        return (0..<100).map { index in
+            CommunityPost(
+                id: "photo-\(index)", authorID: "sample-photographer", authorName: "Noor A.",
+                createdAt: now.addingTimeInterval(-Double(index)), text: "Photo post \(index + 1)",
+                photos: index == 0 ? [photos[0]] : photos, likeCount: 0, audience: .everyone
+            )
+        }
+    }
+
+    /// A picture with a thick edge and a cross, so it is easy to see whether any of it is cut off.
+    private static func testPhoto(size: CGSize) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.75) { context in
+            let area = CGRect(origin: .zero, size: size)
+            UIColor.systemTeal.setFill()
+            context.fill(area)
+            let lines = UIBezierPath(rect: area.insetBy(dx: 20, dy: 20))
+            lines.move(to: .zero)
+            lines.addLine(to: CGPoint(x: size.width, y: size.height))
+            lines.move(to: CGPoint(x: size.width, y: 0))
+            lines.addLine(to: CGPoint(x: 0, y: size.height))
+            lines.lineWidth = 40
+            UIColor.white.setStroke()
+            lines.stroke()
+        }
+    }
+
 
     static let morningRunnersID = "morning-runners"
 
