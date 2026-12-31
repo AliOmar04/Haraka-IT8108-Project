@@ -194,7 +194,7 @@ struct NutritionStoreTests {
 /// Meal Scan: what the app does with the answer for a photo (Screen 7.2). No internet needed.
 @MainActor
 struct MealPhotoTests {
-    private func servings(_ json: String, knownFoods: [NutritionFood] = NutritionFood.catalog) throws -> [NutritionServing] {
+    private func servings(_ json: String, knownFoods: [NutritionFood] = []) throws -> [NutritionServing] {
         guard case .foods(let servings)? = MealPhotoRules.result(from: json, knownFoods: knownFoods) else {
             Issue.record("Expected foods")
             return []
