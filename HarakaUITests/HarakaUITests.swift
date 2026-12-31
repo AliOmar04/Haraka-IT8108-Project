@@ -16,24 +16,36 @@ final class HarakaUITests: XCTestCase {
 
     // MARK: - Member
 
+    /// The Quick Log `+` is on Home's main screen only: not on the other tabs, and not on a screen
+    /// opened from Home. Every tab still opens.
     @MainActor
-    func testMemberTabsAndQuickLogFromEveryTab() throws {
+    func testQuickLogButtonShowsOnHomeOnly() throws {
         signIn(as: "member")
 
-        for tab in ["home", "train", "nutrition", "community", "profile"] {
+        // On Home it opens Quick Log over Home, and Home stays selected.
+        let home = element("tab.member.home")
+        element("quickLog.button").tap()
+        let cancel = element("quickLog.cancel")
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "Quick Log should close")
+        XCTAssertTrue(home.isSelected, "Home should still be selected after Quick Log")
+
+        let quickLog = app.buttons["quickLog.button"]
+        for tab in ["train", "nutrition", "community", "profile"] {
             let tabButton = element("tab.member.\(tab)")
             tabButton.tap()
             XCTAssertTrue(tabButton.isSelected, "\(tab) should be selected")
-
-            // Open Quick Log over this tab and cancel it.
-            element("quickLog.button").tap()
-            let cancel = element("quickLog.cancel")
-            cancel.tap()
-            XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "Quick Log should close from \(tab)")
-
-            // The underlying tab is unchanged.
-            XCTAssertTrue(tabButton.isSelected, "\(tab) should still be selected after Quick Log")
+            XCTAssertTrue(quickLog.waitForNonExistence(timeout: 5), "No Quick Log button on \(tab)")
         }
+
+        // Back on Home it returns, and a screen opened from Home hides it again.
+        home.tap()
+        XCTAssertTrue(quickLog.waitForExistence(timeout: 5), "Quick Log button is back on Home")
+        element("home.wellnessScore").tap()
+        XCTAssertTrue(element("wellness.range").exists)
+        XCTAssertTrue(quickLog.waitForNonExistence(timeout: 5), "No Quick Log button on Wellness Score")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(quickLog.waitForExistence(timeout: 5), "Quick Log button is back after going back")
     }
 
     @MainActor
