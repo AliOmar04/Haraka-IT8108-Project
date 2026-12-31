@@ -58,7 +58,7 @@ struct SeededActivitiesTests {
 
         let new = SampleGroupActivities.seeded(on: evening).filter { !morningIDs.contains($0.id) }
 
-        #expect(new.map(\.title) == ["Sunset Walk"])
+        #expect(new.map(\.title) == ["Waterfront Walk"])
     }
 
     @Test func moreAreAddedWhenNoLiveSessionIsOpen() {

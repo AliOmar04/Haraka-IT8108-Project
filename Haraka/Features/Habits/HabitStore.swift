@@ -20,6 +20,8 @@ enum HabitError: LocalizedError, Equatable {
 
 /// The New Goal form's fields (Screen 6.2), for a new habit or one being edited.
 struct HabitDraft: Equatable {
+    /// The new habit's id. Pressing Add again after a failed save writes the same habit, not a second one.
+    var id = UUID()
     var kind: HabitKind = .water
     var name = ""
     var target = HabitKind.water.defaultTarget
@@ -31,6 +33,7 @@ struct HabitDraft: Equatable {
     init() {}
 
     init(_ habit: Habit) {
+        id = habit.id
         kind = habit.kind
         name = habit.customName
         target = habit.target
@@ -113,6 +116,11 @@ final class HabitStore {
         habits.filter { $0.deletedOn == nil && HabitMath.isDue($0, on: date, calendar: calendar) }
     }
 
+    /// Running goals that aren't expected today, such as a weekday goal on a Saturday.
+    var notDueToday: [Habit] {
+        active.filter { !HabitMath.isDue($0, on: now, calendar: calendar) }
+    }
+
     func progress(on date: Date) -> (done: Int, total: Int) {
         HabitMath.progress(of: habits.filter { $0.deletedOn == nil }, on: date, calendar: calendar)
     }
@@ -188,7 +196,7 @@ final class HabitStore {
 
     func add(_ draft: HabitDraft) async throws {
         try validate(draft)
-        var habit = Habit(kind: draft.kind, plans: [], createdOn: todayKey)
+        var habit = Habit(id: draft.id, kind: draft.kind, plans: [], createdOn: todayKey)
         apply(draft, to: &habit)
         try await save(habit)
         await updateReminder(for: habit)

@@ -43,7 +43,8 @@ struct TrainRootView: View {
             prompt: "Workouts, exercises, programs"
         )
         .task {
-            if !store.hasLoaded { await store.load() }
+            // Coming back to the tab picks up a program the coach has just assigned.
+            if store.hasLoaded { await store.loadProgram() } else { await store.load() }
         }
         .navigationDestination(for: TrainDestination.self) { destination in
             destination.screen

@@ -20,6 +20,8 @@ struct ActiveWorkoutFlow: View {
                 WorkoutSummaryView(workout: finished) { workout in
                     try await store.save(workout)
                     dismiss()
+                } onClose: {
+                    dismiss()
                 }
                 .transition(.opacity)
             } else {

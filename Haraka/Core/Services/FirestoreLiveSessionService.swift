@@ -87,10 +87,9 @@ final class FirestoreLiveSessionService: LiveSessionService {
             "isLive": true,
             "updatedAt": Timestamp(date: now()),
         ]
-        if let position = me.position {
-            data["latitude"] = position.latitude
-            data["longitude"] = position.longitude
-        }
+        // Without a position the old one is removed, so nobody is shown where they no longer are.
+        data["latitude"] = me.position?.latitude ?? FieldValue.delete()
+        data["longitude"] = me.position?.longitude ?? FieldValue.delete()
         // `merge` adds these fields to the join record instead of replacing it.
         let document = participantsCollection(activity).document(me.id)
         try await withDeadline(timeout) { [data] in try await document.setData(data, merge: true) }
@@ -98,7 +97,9 @@ final class FirestoreLiveSessionService: LiveSessionService {
 
     func stopSharing(in activity: GroupActivity) async throws {
         let document = participantsCollection(activity).document(memberID)
-        try await withDeadline(timeout) { try await document.setData(["isLive": false], merge: true) }
+        // The last position is removed too: it is only shared while the session runs.
+        let data: [String: Any] = ["isLive": false, "latitude": FieldValue.delete(), "longitude": FieldValue.delete()]
+        try await withDeadline(timeout) { [data] in try await document.setData(data, merge: true) }
     }
 
     func send(_ message: LiveMessage, in activity: GroupActivity) async throws {

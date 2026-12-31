@@ -161,6 +161,9 @@ struct UserSanction: Identifiable, Hashable, Sendable, Codable {
     /// The report that led to this decision, if any.
     var reportID: ModerationReport.ID?
     var isLifted = false
+    /// The account it applies to, when known. Two people can share a handle, so this is what
+    /// the decision is saved to.
+    var userID: String?
 
     /// True while the user is locked out: not lifted, and not past the end of a suspension.
     func isActive(at date: Date) -> Bool {
@@ -239,8 +242,8 @@ enum VerificationRules {
     }
 }
 
-/// Users active on one day of the week, for the chart on the overview.
-struct DailyActiveUsers: Identifiable, Hashable, Sendable, Codable {
+/// Accounts created on one day of the week, for the chart on the overview.
+struct DailySignUps: Identifiable, Hashable, Sendable, Codable {
     /// 1 = Monday … 7 = Sunday.
     var weekday: Int
     var count: Int
@@ -273,12 +276,42 @@ struct FlaggedGroup: Identifiable, Hashable, Sendable, Codable {
     var status: Status = .open
 }
 
+/// One account on the admin's Users tab (Screen 15.5).
+struct AdminUser: Identifiable, Hashable, Sendable {
+    /// The account's id (its Firebase user id).
+    var id: String
+    var name: String
+    /// "user_" and the name, the way reports and decisions show a person.
+    var handle: String
+    var role: UserRole
+}
+
+/// Whether an account can use Haraka right now, for the Users tab.
+enum AdminUserStatus: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case active
+    case suspended
+    case banned
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .active: "Active"
+        case .suspended: "Suspended"
+        case .banned: "Banned"
+        }
+    }
+}
+
 /// Platform numbers on the Admin Overview (Screen 15.1). Open reports and pending experts are not
 /// stored here; they are counted from the reports and applications.
 struct PlatformStats: Hashable, Sendable, Codable {
-    var activeUsers: Int
+    /// Every account, members and staff.
+    var totalUsers: Int
+    /// Accounts created in the last 7 days.
     var newThisWeek: Int
-    var dailyActiveUsers: [DailyActiveUsers]
+    /// Accounts created on each day of this week, Monday to Sunday.
+    var dailySignUps: [DailySignUps]
 
-    static let empty = PlatformStats(activeUsers: 0, newThisWeek: 0, dailyActiveUsers: [])
+    static let empty = PlatformStats(totalUsers: 0, newThisWeek: 0, dailySignUps: [])
 }

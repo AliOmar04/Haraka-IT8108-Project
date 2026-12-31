@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Screen 15.4 Suspend or Ban User · Feature F15 · Owner: Tariq.
 ///
-/// Opened from Review Report. The admin chooses a suspension (with a duration) or a ban, picks the
+/// Opened from Review Report or from a person on the Users tab. The admin chooses a suspension (with a duration) or a ban, picks the
 /// reason the user will be sent and can add a note. A ban asks for a second confirmation because
 /// it lasts until an admin lifts it. The button spins, turns green and the sheet closes.
 struct SanctionSheet: View {
@@ -11,6 +11,8 @@ struct SanctionSheet: View {
 
     let userHandle: String
     var reportID: ModerationReport.ID?
+    /// The account, when the admin chose it on the Users tab.
+    var userID: String?
 
     @State private var kind: UserSanction.Kind = .suspension
     @State private var duration: SuspensionDuration = .sevenDays
@@ -129,9 +131,9 @@ struct SanctionSheet: View {
         Task {
             do {
                 if kind == .suspension {
-                    try await store.suspend(userHandle, for: duration, reason: reason, note: note, reportID: reportID)
+                    try await store.suspend(userHandle, for: duration, reason: reason, note: note, reportID: reportID, userID: userID)
                 } else {
-                    try await store.ban(userHandle, reason: reason, note: note, reportID: reportID)
+                    try await store.ban(userHandle, reason: reason, note: note, reportID: reportID, userID: userID)
                 }
                 isSaving = false
                 didSave = true

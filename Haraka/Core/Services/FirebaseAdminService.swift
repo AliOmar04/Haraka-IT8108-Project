@@ -13,19 +13,33 @@ import Foundation
 ///   (`id`, `kind` "suspension" or "ban", `reason`, `note`, `startedAt`, `endsAt`, `reportID`,
 ///   `isLifted`). A feature that lets people post checks it with `isSanctioned(_:at:)`.
 ///
-/// The platform numbers, expert applications and flagged groups still come from the sample data,
-/// and so does everything when nobody is signed in with Firebase (the Debug role picker signs in
-/// as an offline sample admin).
+/// - **Flagged groups.** Reports with `targetType` "group", shown as one flagged group per group.
+/// - **Expert applications.** Coach and advisor accounts: `users/{uid}.verification` is "pending" from
+///   sign-up until an admin approves or rejects it.
+/// - **Platform numbers.** Counted from the accounts in `users` and their `createdAt`.
+///
+/// Everything comes from the sample data when nobody is signed in with Firebase (the Debug role
+/// picker signs in as an offline sample admin).
 final class FirebaseAdminService: AdminService {
     private let sample: MockAdminService
     private let now: () -> Date
 
+    /// What a shown report is about, so removing it removes the right post or message.
+    private struct ReportTarget {
+        var isPost: Bool
+        var id: String
+        var chatID: String?
+        var text: String
+    }
+
     /// Where each shown report and sanction came from, so a decision can be saved to the right documents.
     private var reportDocuments: [ModerationReport.ID: [DocumentReference]] = [:]
     private var reportAuthors: [ModerationReport.ID: String] = [:]
+    private var reportTargets: [ModerationReport.ID: ReportTarget] = [:]
+    private var groupReportDocuments: [FlaggedGroup.ID: [DocumentReference]] = [:]
     private var userIDs: [String: String] = [:]
     private var sanctionOwners: [UserSanction.ID: String] = [:]
-    /// Applications that are real accounts (their id is the user id), not sample applicants.
+    /// Applications that are real accounts (their id is the user id).
     private var applicantIDs: Set<ExpertApplication.ID> = []
 
     private var database: Firestore { Firestore.firestore() }
@@ -37,16 +51,38 @@ final class FirebaseAdminService: AdminService {
         sample = MockAdminService(now: now)
     }
 
-    // MARK: Sample data kept for now
+    // MARK: Platform numbers
 
-    func platformStats() async throws -> PlatformStats { try await sample.platformStats() }
-    /// The sample applicants, then real coach and advisor accounts waiting for approval
-    /// (`users/{uid}.verification` is "pending" from sign-up until an admin decides).
+    /// Counted from the accounts in `users`: all of them, those created in the last 7 days, and
+    /// those created on each day of this week (`createdAt`, saved at sign-up).
+    func platformStats() async throws -> PlatformStats {
+        guard isSignedIn else { return try await sample.platformStats() }
+        let current = now()
+        let users = database.collection("users")
+        let weekAgo = Timestamp(date: current.addingTimeInterval(-7 * 86_400))
+        return try await withDeadline(Self.timeout) {
+            let total = try await Self.count(users)
+            let new = try await Self.count(users.whereField("createdAt", isGreaterThanOrEqualTo: weekAgo))
+            var days: [DailySignUps] = []
+            for (weekday, day) in Self.week(containing: current) {
+                // Days still to come have nobody yet, so they aren't read.
+                let count = day.start > current ? 0 : try await Self.count(users
+                    .whereField("createdAt", isGreaterThanOrEqualTo: Timestamp(date: day.start))
+                    .whereField("createdAt", isLessThan: Timestamp(date: day.end)))
+                days.append(DailySignUps(weekday: weekday, count: count))
+            }
+            return PlatformStats(totalUsers: total, newThisWeek: new, dailySignUps: days)
+        }
+    }
+
+    // MARK: Expert applications
+
+    /// Coach and advisor accounts, waiting ones and decided ones, newest first.
     func applications() async throws -> [ExpertApplication] {
-        let samples = try await sample.applications()
-        guard isSignedIn else { return samples }
+        guard isSignedIn else { return try await sample.applications() }
         let snapshot = try await withDeadline(Self.timeout) {
-            try await self.database.collection("users").whereField("verification", isEqualTo: "pending").getDocuments()
+            try await self.database.collection("users")
+                .whereField("verification", in: ["pending", "approved", "rejected"]).getDocuments()
         }
         let real: [ExpertApplication] = snapshot.documents.compactMap { document in
             let data = document.data()
@@ -57,15 +93,115 @@ final class FirebaseAdminService: AdminService {
                 name: name,
                 kind: role == "coach" ? .fitnessCoach : .nutritionAdvisor,
                 appliedAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? now(),
-                documents: []
+                documents: [],
+                status: (data["verification"] as? String).flatMap(ExpertApplication.Status.init(rawValue:)) ?? .pending,
+                note: data["verificationNote"] as? String ?? ""
             )
         }
         applicantIDs = Set(real.map(\.id))
-        return real.sorted { $0.appliedAt > $1.appliedAt } + samples
+        return real.sorted { $0.appliedAt > $1.appliedAt }
     }
-    func flaggedGroups() async throws -> [FlaggedGroup] { try await sample.flaggedGroups() }
+
+    // MARK: Flagged groups
+
+    /// One flagged group per reported group, with the reason from its first report.
+    func flaggedGroups() async throws -> [FlaggedGroup] {
+        guard isSignedIn else { return try await sample.flaggedGroups() }
+        let snapshot = try await withDeadline(Self.timeout) {
+            try await self.database.collection("reports").whereField("targetType", isEqualTo: "group").getDocuments()
+        }
+        let grouped = Dictionary(grouping: snapshot.documents) { $0.data()["targetID"] as? String ?? "" }
+        var result: [FlaggedGroup] = []
+        var documents: [FlaggedGroup.ID: [DocumentReference]] = [:]
+        for (groupID, reports) in grouped where !groupID.isEmpty {
+            guard let first = reports.first?.data() else { continue }
+            let group = try? await withDeadline(Self.timeout) {
+                try await self.database.collection("communityGroups").document(groupID).getDocument()
+            }
+            let groupData = group?.data() ?? [:]
+            result.append(FlaggedGroup(
+                id: groupID,
+                // A removed group keeps the name saved on its reports.
+                name: groupData["name"] as? String ?? first["groupName"] as? String ?? String(localized: "Deleted group"),
+                reason: first["reason"] as? String ?? "",
+                memberCount: groupData["memberCount"] as? Int ?? 0,
+                status: (first["status"] as? String).flatMap(FlaggedGroup.Status.init(rawValue:)) ?? .open
+            ))
+            documents[groupID] = reports.map(\.reference)
+        }
+        groupReportDocuments = documents
+        return result.sorted { $0.name < $1.name }
+    }
+
+    /// Saves the decision on the group's reports. Removing deletes the group for everyone; warning
+    /// counts a warning on the host. The host is told either way.
     func resolveGroup(_ groupID: FlaggedGroup.ID, with action: GroupModerationAction) async throws {
-        try await sample.resolveGroup(groupID, with: action)
+        guard isSignedIn, let references = groupReportDocuments[groupID] else {
+            return try await sample.resolveGroup(groupID, with: action)
+        }
+        let status: FlaggedGroup.Status = switch action {
+        case .warnOwner: .warned
+        case .removeGroup: .removed
+        case .dismiss: .dismissed
+        }
+        let groupReference = database.collection("communityGroups").document(groupID)
+        let users = database.collection("users")
+        let resolvedAt = Timestamp(date: now())
+        let host: (id: String, groupName: String)? = try await withDeadline(Self.timeout) {
+            let group = try? await groupReference.getDocument().data(as: CommunityGroup.self)
+            var fields: [String: Any] = ["status": status.rawValue, "resolvedAt": resolvedAt]
+            if let group { fields["groupName"] = group.name }
+            let saved = fields
+            for reference in references { try await reference.setData(saved, merge: true) }
+            let hostID = group?.members.first { $0.isHost }?.id
+            switch action {
+            case .removeGroup:
+                try await groupReference.delete()
+            case .warnOwner:
+                if let hostID {
+                    try await users.document(hostID).setData(["warnings": FieldValue.increment(Int64(1))], merge: true)
+                }
+            case .dismiss:
+                break
+            }
+            guard let group, let hostID else { return nil }
+            return (hostID, group.name)
+        }
+        guard let host, action != .dismiss else { return }
+        await FirestoreNotificationSender().send(AppNotification(
+            kind: .moderation,
+            title: action == .removeGroup ? String(localized: "Group removed") : String(localized: "Your group was reported"),
+            message: action == .removeGroup
+                ? String(localized: "An admin removed \(host.groupName) because it breaks the community rules.")
+                : String(localized: "An admin asked you to make sure \(host.groupName) follows the community rules."),
+            date: now()
+        ), to: .account(host.id))
+    }
+
+    // MARK: Live updates
+
+    /// A signal whenever a report or a waiting application is added or changes.
+    func changes() -> AsyncStream<Void>? {
+        guard isSignedIn else { return nil }
+        let reports = database.collection("reports")
+        let applicants = database.collection("users").whereField("verification", isEqualTo: "pending")
+        return AsyncStream { continuation in
+            // Each listener first sends what is already there, which the admin has just loaded.
+            var reportsStarted = false
+            var applicantsStarted = false
+            let reportsListener = reports.addSnapshotListener { snapshot, _ in
+                guard snapshot != nil else { return }
+                if reportsStarted { continuation.yield() } else { reportsStarted = true }
+            }
+            let applicantsListener = applicants.addSnapshotListener { snapshot, _ in
+                guard snapshot != nil else { return }
+                if applicantsStarted { continuation.yield() } else { applicantsStarted = true }
+            }
+            continuation.onTermination = { _ in
+                reportsListener.remove()
+                applicantsListener.remove()
+            }
+        }
     }
     /// A real applicant's decision is saved on their account, and they are told; a sample one stays in memory.
     func decide(_ applicationID: ExpertApplication.ID, approved: Bool, note: String) async throws {
@@ -106,6 +242,7 @@ final class FirebaseAdminService: AdminService {
         var result: [ModerationReport] = []
         var documents: [ModerationReport.ID: [DocumentReference]] = [:]
         var authors: [ModerationReport.ID: String] = [:]
+        var targets: [ModerationReport.ID: ReportTarget] = [:]
         for (key, group) in grouped {
             guard let first = group.first else { continue }
             let data = first.data()
@@ -145,9 +282,13 @@ final class FirebaseAdminService: AdminService {
             ))
             documents[id] = group.map(\.reference)
             authors[id] = authorID
+            targets[id] = ReportTarget(
+                isPost: isPost, id: data["targetID"] as? String ?? "", chatID: data["chatID"] as? String, text: text
+            )
         }
         reportDocuments = documents
         reportAuthors = authors
+        reportTargets = targets
         return result
     }
 
@@ -167,9 +308,16 @@ final class FirebaseAdminService: AdminService {
         }
         var fields: [String: Any] = ["status": status.rawValue, "resolvedAt": Timestamp(date: now())]
         if let removalReason { fields["removalReason"] = removalReason.rawValue }
+        let target = reportTargets[reportID]
+        if action == .removeContent, let target {
+            // The post or message is about to go, so the report keeps its words and author as history.
+            fields["text"] = target.text
+            fields["senderID"] = reportAuthors[reportID] ?? ""
+        }
         let saved = fields
         try await withDeadline(Self.timeout) {
             for reference in references { try await reference.setData(saved, merge: true) }
+            if action == .removeContent, let target { try await self.remove(target) }
             // A warning is counted on the author, so the next report shows "Previous warnings".
             if action == .warnAuthor, let author = self.reportAuthors[reportID], !author.isEmpty {
                 try await self.database.collection("users").document(author)
@@ -203,7 +351,8 @@ final class FirebaseAdminService: AdminService {
                 startedAt: (stored["startedAt"] as? Timestamp)?.dateValue() ?? now(),
                 endsAt: (stored["endsAt"] as? Timestamp)?.dateValue(),
                 reportID: stored["reportID"] as? Int,
-                isLifted: stored["isLifted"] as? Bool ?? false
+                isLifted: stored["isLifted"] as? Bool ?? false,
+                userID: document.documentID
             )
         }
         sanctionOwners = owners
@@ -212,8 +361,9 @@ final class FirebaseAdminService: AdminService {
 
     func save(_ sanction: UserSanction) async throws {
         guard isSignedIn else { return try await sample.save(sanction) }
-        // The person is found from the report that was open, or from the handle shown earlier.
-        let owner = sanction.reportID.flatMap { reportAuthors[$0] } ?? userIDs[sanction.userHandle]
+        // The account chosen on the Users tab, else the author of the report that was open, else
+        // the person with that handle.
+        let owner = sanction.userID ?? sanction.reportID.flatMap { reportAuthors[$0] } ?? userIDs[sanction.userHandle]
         guard let owner, !owner.isEmpty else { return try await sample.save(sanction) }
         var stored: [String: Any] = [
             "id": sanction.id.uuidString,
@@ -239,6 +389,28 @@ final class FirebaseAdminService: AdminService {
         }
     }
 
+    // MARK: Accounts
+
+    /// Every account in `users`, with its name and role, for the Users tab.
+    func users() async throws -> [AdminUser] {
+        guard isSignedIn else { return try await sample.users() }
+        let snapshot = try await withDeadline(Self.timeout) {
+            try await self.database.collection("users").getDocuments()
+        }
+        return snapshot.documents.map { document in
+            let data = document.data()
+            let name = data["name"] as? String ?? String(localized: "No name")
+            let handle = Self.handle(forName: data["name"] as? String ?? document.documentID)
+            userIDs[handle] = document.documentID
+            return AdminUser(
+                id: document.documentID,
+                name: name,
+                handle: handle,
+                role: (data["role"] as? String).flatMap(UserRole.init(rawValue:)) ?? .member
+            )
+        }
+    }
+
     // MARK: For features that let people post
 
     /// True when the person with this Firebase user id is suspended or banned at `date`. The community
@@ -253,6 +425,46 @@ final class FirebaseAdminService: AdminService {
     }
 
     // MARK: Helpers
+
+    /// Takes reported content down for everyone. A post is deleted. A message is marked removed, the
+    /// way its sender removes it, and the chat's pinned banner and inbox preview stop showing it.
+    private func remove(_ target: ReportTarget) async throws {
+        guard !target.id.isEmpty else { return }
+        if target.isPost {
+            try await database.collection("communityPosts").document(target.id).delete()
+            return
+        }
+        guard let chatID = target.chatID, !chatID.isEmpty else { return }
+        let chatReference = database.collection("chats").document(chatID)
+        let messageReference = chatReference.collection("messages").document(target.id)
+        let batch = database.batch()
+        batch.updateData(["isRemoved": true], forDocument: messageReference)
+        if let chat = try? await chatReference.getDocument().data(as: ChatConversation.self),
+           let message = try? await messageReference.getDocument().data(as: ChatMessage.self) {
+            var chatChanges: [String: Any] = [:]
+            if ChatLogic.isPinned(message, in: chat) { chatChanges["pinned"] = FieldValue.delete() }
+            if ChatLogic.isLatest(message, in: chat) { chatChanges["lastText"] = String(localized: "Message removed") }
+            if !chatChanges.isEmpty { batch.updateData(chatChanges, forDocument: chatReference) }
+        }
+        try await batch.commit()
+    }
+
+    /// How many documents match, counted on the server without downloading them.
+    private static func count(_ query: Query) async throws -> Int {
+        try await query.count.getAggregation(source: .server).count.intValue
+    }
+
+    /// Monday to Sunday of the week that contains `date`, numbered 1 to 7, in the phone's time zone.
+    private static func week(containing date: Date) -> [(weekday: Int, day: DateInterval)] {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .current
+        guard let monday = calendar.dateInterval(of: .weekOfYear, for: date)?.start else { return [] }
+        return (0..<7).compactMap { offset in
+            guard let start = calendar.date(byAdding: .day, value: offset, to: monday),
+                  let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
+            return (offset + 1, DateInterval(start: start, end: end))
+        }
+    }
 
     /// The name, handle, warnings and join date of the person who wrote the reported content.
     private func user(_ id: String) async -> (handle: String, warnings: Int, joinedAt: Date) {

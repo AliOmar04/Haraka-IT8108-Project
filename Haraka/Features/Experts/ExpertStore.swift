@@ -302,19 +302,21 @@ final class ExpertStore {
     /// The expert accepts or declines a request. Declining removes the booking, which frees the
     /// hour for everyone, and tells the member through `declinedBookings`.
     func respond(to booking: Booking, accept: Bool) async throws {
-        guard let index = bookings.firstIndex(where: { $0.id == booking.id }),
-              bookings[index].status == .requested else { return }
-        let status: BookingStatus = accept ? .confirmed : .declined
-        try await service.respond(to: booking.id, status: status)
+        guard let current = bookings.first(where: { $0.id == booking.id }),
+              current.status == .requested else { return }
+        try await service.respond(to: booking.id, status: accept ? .confirmed : .declined)
+        if !accept { await reminders.cancel(booking.id) }
+        // The live update may have changed the list while waiting, so find the booking again.
+        guard let index = bookings.firstIndex(where: { $0.id == booking.id }) else { return }
         if accept {
             bookings[index].status = .confirmed
+            let confirmed = bookings[index]
             // With sample data one phone plays both roles, so the member's reminder is set here. A real
             // member's phone sets it itself when the answer arrives (`apply`).
-            if bookings[index].memberID.isEmpty {
-                await reminders.schedule(for: bookings[index], expertName: expert(id: booking.expertID)?.name ?? "")
+            if confirmed.memberID.isEmpty {
+                await reminders.schedule(for: confirmed, expertName: expert(id: booking.expertID)?.name ?? "")
             }
         } else {
-            await reminders.cancel(booking.id)
             var declined = bookings.remove(at: index)
             declined.status = .declined
             declinedBookings.append(declined)
@@ -324,11 +326,13 @@ final class ExpertStore {
     /// The expert cancels a confirmed session that hasn't started. The hour becomes free again, and
     /// the member is told through `declinedBookings` ("couldn't take your session").
     func cancelAsExpert(_ booking: Booking) async throws {
-        guard let index = bookings.firstIndex(where: { $0.id == booking.id }),
-              bookings[index].status == .confirmed else { return }
-        guard bookings[index].start > now() else { throw BookingError.alreadyStarted }
+        guard let current = bookings.first(where: { $0.id == booking.id }),
+              current.status == .confirmed else { return }
+        guard current.start > now() else { throw BookingError.alreadyStarted }
         try await service.cancel(booking.id)
         await reminders.cancel(booking.id)
+        // The live update may have changed the list while waiting, so find the booking again.
+        guard let index = bookings.firstIndex(where: { $0.id == booking.id }) else { return }
         var cancelled = bookings.remove(at: index)
         cancelled.status = .declined
         declinedBookings.append(cancelled)

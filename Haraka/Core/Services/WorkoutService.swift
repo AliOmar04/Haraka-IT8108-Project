@@ -4,8 +4,9 @@ import Foundation
 /// implementation, so the in-memory mock and the Firestore-backed service are
 /// interchangeable.
 protocol WorkoutService {
-    /// The member's current coach program, or `nil` if they don't follow one.
-    func program() async throws -> Program?
+    /// The program the member's coach assigned, at the day after the ones in `completed`, or `nil`
+    /// if they don't follow one.
+    func program(completed: [CompletedWorkout]) async throws -> Program?
 
     /// Workouts that can be started from the quick-start tiles and the Library.
     func templates() async throws -> [WorkoutPlan]

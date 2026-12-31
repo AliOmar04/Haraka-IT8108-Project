@@ -28,6 +28,13 @@ enum WorkoutFormat {
         )
     }
 
+    /// "2.45 km".
+    static func distance(_ kilometres: Double) -> String {
+        Measurement(value: kilometres, unit: UnitLength.kilometers).formatted(
+            .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2)))
+        )
+    }
+
     /// "Wed 15 Oct".
     static func day(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))

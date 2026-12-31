@@ -241,6 +241,71 @@ struct ExpertBookingTests {
         #expect(store.declinedBookings.isEmpty)
     }
 
+    // MARK: Live updates while an answer is being saved
+
+    // The live feed can drop a booking while the store waits for the save (for example, the member
+    // cancelled at the same moment). The expert's answer must then leave every other booking alone,
+    // wherever the dropped one was in the list. Before the fix, the store kept the old position:
+    // with the booking first it removed the wrong one, and with it last it crashed.
+
+    @Test(arguments: [false, true])
+    func aBookingDroppedByTheLiveFeedWhileDecliningChangesNoOtherBooking(targetIsLast: Bool) async throws {
+        let service = LiveFeedExpertService()
+        let store = await loadedStore(service: service)
+        let target = try await bookTwoRequests(in: store, targetIsLast: targetIsLast)
+        let others = store.bookings.filter { $0.id != target.id }
+        let listener = Task { await store.listen() }
+        defer { listener.cancel() }
+        service.whileSaving = { await service.drop(target.id, from: store) }
+
+        try await store.respond(to: target, accept: false)
+
+        #expect(store.bookings == others)
+        #expect(store.declinedBookings.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func aBookingDroppedByTheLiveFeedWhileAcceptingChangesNoOtherBooking(targetIsLast: Bool) async throws {
+        let service = LiveFeedExpertService()
+        let store = await loadedStore(service: service)
+        let target = try await bookTwoRequests(in: store, targetIsLast: targetIsLast)
+        let others = store.bookings.filter { $0.id != target.id }
+        let listener = Task { await store.listen() }
+        defer { listener.cancel() }
+        service.whileSaving = { await service.drop(target.id, from: store) }
+
+        try await store.respond(to: target, accept: true)
+
+        #expect(store.bookings == others)
+    }
+
+    @Test(arguments: [false, true])
+    func aBookingDroppedByTheLiveFeedWhileCancellingChangesNoOtherBooking(targetIsLast: Bool) async throws {
+        let service = LiveFeedExpertService()
+        let store = await loadedStore(service: service)
+        let requested = try await bookTwoRequests(in: store, targetIsLast: targetIsLast)
+        for booking in store.bookings { try await store.respond(to: booking, accept: true) }
+        let target = try #require(store.bookings.first { $0.id == requested.id })
+        let others = store.bookings.filter { $0.id != target.id }
+        let listener = Task { await store.listen() }
+        defer { listener.cancel() }
+        service.whileSaving = { await service.drop(target.id, from: store) }
+
+        try await store.cancelAsExpert(target)
+
+        #expect(store.bookings == others)
+        #expect(store.declinedBookings.isEmpty)
+    }
+
+    /// Books two requests with the demo coach, tomorrow and the day after, and returns the one the
+    /// test acts on: the first in the list or the last.
+    private func bookTwoRequests(in store: ExpertStore, targetIsLast: Bool) async throws -> Booking {
+        let lina = try #require(store.expert(id: ExpertStore.demoCoachID))
+        let first = try await store.book(lina, start: slot(hour: 15, on: tomorrow), mode: .online, note: "")
+        let last = try await store.book(lina, start: slot(hour: 15, on: dayAfterTomorrow), mode: .online, note: "")
+        return targetIsLast ? last : first
+    }
+
     @Test func closingAnHourRemovesItFromTheBookingSheetAndOpeningBringsItBack() async throws {
         let store = await loadedStore()
         let lina = store.expert(id: ExpertStore.demoCoachID)!
@@ -894,6 +959,45 @@ private final class CancelFailingExpertService: ExpertService {
     func experts() async throws -> [Expert] { SampleExperts.all }
     func book(_ booking: Booking) async throws {}
     func cancel(_ id: Booking.ID) async throws { throw CancelError() }
+}
+
+/// The sample service with a live feed the test drives. `whileSaving` runs in the middle of an
+/// answer or a cancel, like a database update that arrives before the save returns.
+private final class LiveFeedExpertService: ExpertService {
+    private let inner = MockExpertService()
+    private let feed = AsyncStream.makeStream(of: BookingFeed.self)
+    var whileSaving: (@MainActor () async -> Void)?
+
+    func experts() async throws -> [Expert] { try await inner.experts() }
+    func bookings() async throws -> [Booking] { try await inner.bookings() }
+    func book(_ booking: Booking) async throws { try await inner.book(booking) }
+    func liveBookings() -> AsyncStream<BookingFeed>? { feed.stream }
+
+    func respond(to id: Booking.ID, status: BookingStatus) async throws {
+        try await inner.respond(to: id, status: status)
+        await whileSaving?()
+    }
+
+    func cancel(_ id: Booking.ID) async throws {
+        try await inner.cancel(id)
+        await whileSaving?()
+    }
+
+    /// Sends a live update without the booking, then waits until the store has applied it.
+    @MainActor func drop(_ id: Booking.ID, from store: ExpertStore) async {
+        feed.continuation.yield(BookingFeed(
+            bookings: store.bookings.filter { $0.id != id },
+            declined: store.declinedBookings,
+            heldSlots: [],
+            accountID: "expert-account"
+        ))
+        var waited = 0
+        while store.bookings.contains(where: { $0.id == id }), waited < 1_000 {
+            await Task.yield()
+            waited += 1
+        }
+        #expect(!store.bookings.contains { $0.id == id }, "The store never applied the live update")
+    }
 }
 
 /// Records which reminders the store asked for.

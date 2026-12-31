@@ -8,7 +8,7 @@ protocol AchievementService {
     func save(_ earned: [Badge: Date]) async throws
 }
 
-/// In-memory badges. The sample member already has five.
+/// In-memory badges. The sample member already has four.
 final class MockAchievementService: AchievementService {
     private var earned: [Badge: Date]
 
@@ -20,7 +20,7 @@ final class MockAchievementService: AchievementService {
     func save(_ earned: [Badge: Date]) async throws { self.earned = earned }
 
     static var sample: [Badge: Date] {
-        let daysAgo: [Badge: Double] = [.teamPlayer: 60, .firstRun: 45, .recordBreaker: 30, .challengeWin: 9, .weekStreak: 5]
+        let daysAgo: [Badge: Double] = [.teamPlayer: 60, .firstRun: 45, .recordBreaker: 30, .weekStreak: 5]
         return daysAgo.mapValues { Date.now.addingTimeInterval(-$0 * 86_400) }
     }
 }

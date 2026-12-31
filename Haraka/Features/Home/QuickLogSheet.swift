@@ -197,7 +197,7 @@ struct QuickLogSheet: View {
                 .accessibilityIdentifier("quickLog.say")
 
             if didNotUnderstand {
-                Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes” or “feeling great”.")
+                Text("Try “2 glasses of water”, “slept 7 hours”, “walked 20 minutes”, “ran 2 km” or “feeling great”.")
                     .font(.haraka.subheadline)
                     .foregroundStyle(.alert)
                     .accessibilityIdentifier("quickLog.say.hint")

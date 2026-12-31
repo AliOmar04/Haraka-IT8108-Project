@@ -90,7 +90,8 @@ final class HarakaAI: HarakaAIService {
     }
 
     func reply(to question: String, context: CoachContext, history: [AIChatMessage]) async -> AIReply {
-        if HarakaAICoach.topic(for: question) == .safety {
+        let topic = HarakaAICoach.topic(for: question)
+        if topic == .safety || topic == .crisis {
             return AIReply(text: HarakaAICoach.reply(to: question, context: context), source: .safety)
         }
 

@@ -16,24 +16,36 @@ final class HarakaUITests: XCTestCase {
 
     // MARK: - Member
 
+    /// The Quick Log `+` is on Home's main screen only: not on the other tabs, and not on a screen
+    /// opened from Home. Every tab still opens.
     @MainActor
-    func testMemberTabsAndQuickLogFromEveryTab() throws {
+    func testQuickLogButtonShowsOnHomeOnly() throws {
         signIn(as: "member")
 
-        for tab in ["home", "train", "nutrition", "community", "profile"] {
+        // On Home it opens Quick Log over Home, and Home stays selected.
+        let home = element("tab.member.home")
+        element("quickLog.button").tap()
+        let cancel = element("quickLog.cancel")
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "Quick Log should close")
+        XCTAssertTrue(home.isSelected, "Home should still be selected after Quick Log")
+
+        let quickLog = app.buttons["quickLog.button"]
+        for tab in ["train", "nutrition", "community", "profile"] {
             let tabButton = element("tab.member.\(tab)")
             tabButton.tap()
             XCTAssertTrue(tabButton.isSelected, "\(tab) should be selected")
-
-            // Open Quick Log over this tab and cancel it.
-            element("quickLog.button").tap()
-            let cancel = element("quickLog.cancel")
-            cancel.tap()
-            XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "Quick Log should close from \(tab)")
-
-            // The underlying tab is unchanged.
-            XCTAssertTrue(tabButton.isSelected, "\(tab) should still be selected after Quick Log")
+            XCTAssertTrue(quickLog.waitForNonExistence(timeout: 5), "No Quick Log button on \(tab)")
         }
+
+        // Back on Home it returns, and a screen opened from Home hides it again.
+        home.tap()
+        XCTAssertTrue(quickLog.waitForExistence(timeout: 5), "Quick Log button is back on Home")
+        element("home.wellnessScore").tap()
+        XCTAssertTrue(element("wellness.range").exists)
+        XCTAssertTrue(quickLog.waitForNonExistence(timeout: 5), "No Quick Log button on Wellness Score")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(quickLog.waitForExistence(timeout: 5), "Quick Log button is back after going back")
     }
 
     @MainActor
@@ -103,6 +115,32 @@ final class HarakaUITests: XCTestCase {
         let badge = element("achievements.badge.hydrated")
         XCTAssertTrue(badge.waitForExistence(timeout: 5))
         XCTAssertEqual(badge.value as? String, "Earned")
+    }
+
+    /// A goal that has a day off today is listed on its own, so it can be opened and deleted.
+    @MainActor
+    func testAGoalNotDueTodayCanStillBeOpened() throws {
+        signIn(as: "member")
+        element("home.habits").tap()
+        element("habits.add").tap()
+        element("newGoal.type.custom").tap()
+        element("newGoal.name").tap()
+        element("newGoal.name").typeText("Read a book\n")
+        app.segmentedControls.buttons["Custom"].tap()
+        element("newGoal.day.\(Calendar.current.component(.weekday, from: .now))").tap()
+        element("newGoal.save").tap()
+
+        let row = element("habits.notDue.custom")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["habits.row.custom"].exists)
+        scroll(to: row)
+        row.tap()
+
+        let delete = element("habit.delete")
+        scroll(to: delete)
+        delete.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(isGone("habits.notDue.custom"))
     }
 
     @MainActor
@@ -657,6 +695,27 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Workout complete!"].waitForExistence(timeout: 5))
     }
 
+    /// With no internet the Summary says so, and the member can still leave it.
+    @MainActor
+    func testSummaryCanBeClosedWhenSavingFails() throws {
+        app.terminate()
+        app.launchArguments += ["-workoutsOffline"]
+        app.launch()
+        signIn(as: "member")
+        element("tab.member.train").tap()
+        element("train.quickStart.yoga").tap()
+        element("workout.finish").tap()
+
+        element("summary.save").tap()
+        let alert = app.alerts["Couldn't save the workout"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Try Again"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Still no internet")
+        alert.buttons["Close Anyway"].tap()
+        XCTAssertTrue(isGone("summary.save"))
+        XCTAssertTrue(element("train.quickStart.yoga").exists, "Back on Train")
+    }
+
     // MARK: - Group activities (Feature 5)
 
     /// Train Hub → Group activities map → filter → pin → preview → details → Join.
@@ -672,7 +731,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(element("activity.pin.seef-morning-ride").exists)
         XCTAssertTrue(
             app.descendants(matching: .any)["activity.pin.sunset-walk-bahrain-bay"].waitForNonExistence(timeout: 5),
-            "The Sunset Walk pin should be hidden by the Cycle filter"
+            "The Waterfront Walk pin should be hidden by the Cycle filter"
         )
 
         element("activity.filter.all").tap()
@@ -687,7 +746,7 @@ final class HarakaUITests: XCTestCase {
         XCTAssertTrue(participants.label.contains("13 going"), "After joining: \(participants.label)")
     }
 
-    /// Join the Sunset Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
+    /// Join the Waterfront Walk → Join Live Session → pause, chat, SOS → End → Summary → Save.
     @MainActor
     func testJoinAndRunALiveGroupSession() throws {
         signIn(as: "member")
@@ -1371,8 +1430,9 @@ final class HarakaUITests: XCTestCase {
     func testClosingAnHourStopsMembersBookingIt() throws {
         signIn(as: "coach")
         element("tab.coach.schedule").tap()
-        scrollTo("schedule.hour.9")
-        let hour = element("schedule.hour.9")
+        // 3 PM and 4 PM are open on every weekday; the gym opens at 2 PM on Fridays.
+        scrollTo("schedule.hour.15")
+        let hour = element("schedule.hour.15")
         hour.tap()
 
         element("tab.coach.profile").tap()
@@ -1384,8 +1444,8 @@ final class HarakaUITests: XCTestCase {
         element("expert.book").tap()
         element("book.day.1").tap()
 
-        XCTAssertTrue(element("book.slot.10").isEnabled, "Other hours stay open")
-        XCTAssertFalse(app.buttons["book.slot.9"].exists, "The closed hour is not offered")
+        XCTAssertTrue(element("book.slot.16").isEnabled, "Other hours stay open")
+        XCTAssertFalse(app.buttons["book.slot.15"].exists, "The closed hour is not offered")
     }
 
     @MainActor
@@ -1567,13 +1627,43 @@ final class HarakaUITests: XCTestCase {
     func testAdminLiftsASuspensionFromTheUsersTab() throws {
         signIn(as: "admin")
         element("tab.admin.users").tap()
+        let filter = app.segmentedControls["users.filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.buttons["Suspended"].tap()
         XCTAssertTrue(element("users.row.user_spamking").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("users.row.user_fakecoach").exists)
+        XCTAssertFalse(app.descendants(matching: .any)["users.row.user_fakecoach"].exists, "A banned user isn't suspended")
 
         element("users.lift.user_spamking").tap()
         element("users.confirmLift").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(element("users.row.user_fakecoach").exists, "The ban stays")
+        XCTAssertTrue(app.descendants(matching: .any)["users.row.user_spamking"].waitForNonExistence(timeout: 5),
+                      "No longer suspended")
+
+        filter.buttons["Banned"].tap()
+        XCTAssertTrue(element("users.row.user_fakecoach").waitForExistence(timeout: 5), "The ban stays")
+    }
+
+    @MainActor
+    func testAdminFindsAUserAndSuspendsThem() throws {
+        signIn(as: "admin")
+        element("tab.admin.users").tap()
+        XCTAssertTrue(element("users.row.user_boost77").waitForExistence(timeout: 5), "Every account is listed")
+
+        let search = app.searchFields.firstMatch
+        if !search.waitForExistence(timeout: 3) {
+            // The search field hides until the list is pulled down.
+            app.swipeDown()
+        }
+        search.tap()
+        search.typeText("sara")
+        XCTAssertTrue(element("users.row.user_saram").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["users.row.user_boost77"].exists, "Search narrows the list")
+
+        element("users.sanction.user_saram").tap()
+        XCTAssertTrue(element("sanction.reason.spam").waitForExistence(timeout: 5))
+        element("sanction.reason.spam").tap()
+        element("sanction.save").tap()
+
+        XCTAssertTrue(element("users.lift.user_saram").waitForExistence(timeout: 8), "Now suspended, so it can be lifted")
     }
 
     @MainActor

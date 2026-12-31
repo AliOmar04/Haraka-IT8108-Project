@@ -106,6 +106,25 @@ struct HabitStreakTests {
     }
 }
 
+/// The first save fails, the next ones arrive.
+@MainActor
+private final class FlakyHabitService: HabitService {
+    private(set) var savedIDs: [Habit.ID] = []
+
+    func habits() async throws -> [Habit] { [] }
+    func save(_ habit: Habit) async throws {
+        savedIDs.append(habit.id)
+        if savedIDs.count == 1 { throw DeadlineError() }
+    }
+    func weights() async throws -> [WeightEntry] { [] }
+    func save(_ entry: WeightEntry) async throws {}
+    func deleteWeight(_ id: WeightEntry.ID) async throws {}
+    func buddy() async throws -> HabitBuddy? { nil }
+    func setBuddy(_ buddy: HabitBuddy?) async throws {}
+    func progress(of buddy: HabitBuddy) async throws -> BuddyProgress? { nil }
+    func share(_ progress: BuddyProgress) async throws {}
+}
+
 @MainActor
 struct HabitStoreTests {
 
@@ -159,6 +178,36 @@ struct HabitStoreTests {
         try await store.add(Fixture.draft(.water, target: 8))
         await #expect(throws: HabitError.alreadyTracked(.water)) { try await store.add(Fixture.draft(.water, target: 6)) }
         #expect(store.habits.count == 1)
+    }
+
+    @Test func aGoalWithADayOffTodayIsStillListed() async throws {
+        let store = await Fixture.emptyStore()
+        let today = Fixture.calendar.component(.weekday, from: Fixture.now)
+        var draft = Fixture.draft(.water, target: 8)
+        draft.weekdays = HabitMath.everyDay.subtracting([today])
+        try await store.add(draft)
+
+        #expect(store.due(on: Fixture.now).isEmpty)
+        #expect(store.notDueToday.map(\.kind) == [.water])
+
+        try await store.pause(try #require(store.habits.first))
+        #expect(store.notDueToday.isEmpty, "A paused goal is in its own list")
+    }
+
+    /// With no internet the first save can still reach the database later.
+    @Test func addingAgainAfterAFailedSaveWritesTheSameGoal() async throws {
+        let service = FlakyHabitService()
+        let store = HabitStore(service: service, now: { Fixture.now })
+        await store.load()
+        let draft = Fixture.draft(.water, target: 8)
+
+        await #expect(throws: DeadlineError.self) { try await store.add(draft) }
+        #expect(store.habits.isEmpty)
+        try await store.add(draft)
+
+        #expect(store.habits.count == 1)
+        #expect(Set(service.savedIDs).count == 1)
+        #expect(service.savedIDs.count == 2)
     }
 
     @Test func aNewTargetDoesNotChangeEarlierDays() async throws {

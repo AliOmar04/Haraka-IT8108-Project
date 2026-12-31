@@ -299,7 +299,40 @@ struct QuickLogParserTests {
         #expect(minutes == 24, "About 12 minutes per kilometre")
     }
 
-    @Test(arguments: ["", "hello", "slept well", "500 glasses", "steps"])
+    @Test(arguments: [
+        ("I ran 2km", "Run · 2 km", 13),
+        ("ran 2 km", "Run · 2 km", 13),
+        ("I ran 2 km in 15 minutes", "Run · 2 km", 15),
+        ("morning run 5k", "Run · 5 km", 33),
+        ("jogged 1.5 km", "Run · 1.5 km", 10),
+        ("ran 800m", "Run · 0.8 km", 5),
+        ("went running for 20 minutes", "Run · 20 min", 20),
+        ("ran 30", "Run · 30 min", 30),
+    ])
+    func aRunIsLoggedAsARun(_ text: String, _ expectedName: String, _ expectedMinutes: Int) {
+        guard case .walk(let name, let minutes, let steps) = QuickLogParser.parse(text) else {
+            Issue.record("Expected a run")
+            return
+        }
+        #expect(name == expectedName)
+        #expect(minutes == expectedMinutes)
+        #expect(steps == expectedMinutes * QuickLogParser.stepsPerRunningMinute)
+    }
+
+    @Test(arguments: [("walked 2 km in 30 minutes", 30), ("walked 20m", 20), ("walked 2 miles", 39)])
+    func aWalkUsesItsTimeBeforeItsDistance(_ text: String, _ expectedMinutes: Int) {
+        guard case .walk(_, let minutes, _) = QuickLogParser.parse(text) else {
+            Issue.record("Expected a walk")
+            return
+        }
+        #expect(minutes == expectedMinutes)
+    }
+
+    @Test func aRunInASleepSentenceIsNotAddedToTheSleep() {
+        #expect(QuickLogParser.parse("slept 8 hours after a 2 km run") == .sleep(minutes: 480))
+    }
+
+    @Test(arguments: ["", "hello", "running late", "slept well", "500 glasses", "steps"])
     func ignoresWhatItCannotUnderstand(_ text: String) {
         // "slept well" has no number, "500 glasses" is not a realistic amount.
         #expect(QuickLogParser.parse(text) == nil)
@@ -390,12 +423,102 @@ struct WellnessStoreTests {
         #expect(store.scores(for: store.today).overall > before)
     }
 
+    @Test func fastTapsAllCount() async throws {
+        let service = SlowWellnessService(saved: WellnessDay(date: Calendar.current.startOfDay(for: Fixture.now)))
+        let store = WellnessStore(service: service, now: { Fixture.now })
+        await store.load()
+
+        async let first: Void = store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        async let second: Void = store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        async let third: Void = store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        _ = try await (first, second, third)
+
+        #expect(service.saved.waterGlasses == 3)
+        #expect(store.today.waterGlasses == 3)
+
+        try await store.undoLastLog()
+        #expect(service.saved.waterGlasses == 2, "Undo takes back only the last tap")
+    }
+
+    @Test func loggingBeforeTheDayLoadsKeepsWhatWasSaved() async throws {
+        let service = SlowWellnessService(saved: Fixture.perfectDay)
+        let store = WellnessStore(service: service, now: { Fixture.now })
+
+        // The screen is still loading when the member taps Water.
+        async let loading: Void = store.load()
+        try await store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        await loading
+
+        #expect(service.saved.steps == Fixture.perfectDay.steps)
+        #expect(service.saved.sleepMinutes == Fixture.perfectDay.sleepMinutes)
+        #expect(service.saved.waterGlasses == Fixture.perfectDay.waterGlasses + 1)
+        #expect(store.today == service.saved)
+    }
+
+    @Test func aRefreshWhileSavingKeepsTheNewEntry() async throws {
+        let service = SlowWellnessService(saved: WellnessDay(date: Calendar.current.startOfDay(for: Fixture.now)))
+        let store = WellnessStore(service: service, now: { Fixture.now })
+        await store.load()
+
+        async let logging: Void = store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        async let refreshing: Void = store.load()
+        _ = try await (logging, refreshing)
+
+        #expect(store.today.waterGlasses == 1)
+    }
+
+    @Test func nothingIsSavedWhenTheDayCannotBeLoaded() async {
+        let service = SlowWellnessService(saved: Fixture.perfectDay, failsToLoad: true)
+        let store = WellnessStore(service: service, now: { Fixture.now })
+        await store.load()
+
+        await #expect(throws: WellnessStoreError.dayNotLoaded) {
+            try await store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        }
+        #expect(service.saved == Fixture.perfectDay)
+
+        // Back online: the next tap loads the day first, then logs.
+        service.failsToLoad = false
+        try? await store.log(QuickLogEntry(kind: .water(glasses: 1)))
+        #expect(service.saved.steps == Fixture.perfectDay.steps)
+        #expect(service.saved.waterGlasses == Fixture.perfectDay.waterGlasses + 1)
+    }
+
     @Test func aFailedLoadCanBeRetried() async {
         let store = WellnessStore(service: FailingWellnessService(), now: { Fixture.now })
         await store.load()
 
         #expect(store.hasLoaded)
         #expect(store.didFailToLoad)
+    }
+}
+
+/// Answers after a moment, like the real database, so taps can overlap.
+private final class SlowWellnessService: WellnessService {
+    struct Failure: Error {}
+
+    private(set) var saved: WellnessDay
+    var failsToLoad: Bool
+
+    init(saved: WellnessDay, failsToLoad: Bool = false) {
+        self.saved = saved
+        self.failsToLoad = failsToLoad
+    }
+
+    func days(endingAt date: Date, count: Int) async throws -> [WellnessDay] {
+        let answer = saved
+        try await Task.sleep(for: .milliseconds(50))
+        if failsToLoad { throw Failure() }
+        return [answer]
+    }
+
+    func context(at date: Date) async throws -> WellnessContext {
+        WellnessContext(feelsLikeCelsius: nil, habits: nil, logAgain: [])
+    }
+
+    func save(_ day: WellnessDay) async throws {
+        try await Task.sleep(for: .milliseconds(50))
+        saved = day
     }
 }
 
