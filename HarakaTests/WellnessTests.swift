@@ -306,6 +306,12 @@ struct QuickLogParserTests {
         ("morning run 5k", "Run · 5 km", 33),
         ("jogged 1.5 km", "Run · 1.5 km", 10),
         ("ran 800m", "Run · 0.8 km", 5),
+        ("ran 5 km in 28:30", "Run · 5 km", 29),
+        ("ran 1 km in 3:50", "Run · 1 km", 4),
+        ("ran 10 km in 1:05", "Run · 10 km", 65),
+        ("ran 21 km in 2:05:30", "Run · 21 km", 126),
+        ("ran 28:30", "Run · 29 min", 29),
+        ("ran 1:30", "Run · 90 min", 90),
         ("went running for 20 minutes", "Run · 20 min", 20),
         ("ran 30", "Run · 30 min", 30),
     ])
@@ -344,6 +350,9 @@ struct QuickLogParserTests {
         ("slept 7 hours and 30 minutes", .sleep(minutes: 450)),
         ("slept 7 hours after my run", .sleep(minutes: 420)),
         ("after my run I slept 7 hours", .sleep(minutes: 420)),
+        ("slept 480m", .sleep(minutes: 480)),
+        ("slept 7:30 last night", .sleep(minutes: 450)),
+        ("meditated 120m", .mindful(minutes: 120)),
         ("meditated 10 minutes", .mindful(minutes: 10)),
         ("I'm stressed", .mood(.low)),
         ("feeling sick", .mood(.low)),
@@ -356,6 +365,7 @@ struct QuickLogParserTests {
     @Test(arguments: [
         ("cycled 5 km", "Bike ride · 5 km", 20),
         ("gym 45 minutes", "Workout · 45 min", 45),
+        ("gym 120m", "Workout · 120 min", 120),
         ("worked out for an hour", "Workout · 60 min", 60),
         ("swam 30 minutes", "Swim · 30 min", 30),
         ("yoga 20 minutes", "Yoga · 20 min", 20),
@@ -385,7 +395,7 @@ struct QuickLogParserTests {
         #expect(QuickLogParser.read(text) == .meal)
     }
 
-    @Test(arguments: ["slept at 11 pm", "gym 3 times", "ran a half marathon", "ran 3 days ago", "ran 99999999999999999999 km"])
+    @Test(arguments: ["slept at 11 pm", "slept at 11:30", "gym 3 times", "ran a half marathon", "ran 3 days ago", "ran 99999999999999999999 km"])
     func numbersThatAreNotAnAmountAreNotLogged(_ text: String) {
         #expect(QuickLogParser.read(text) == .unknown)
     }

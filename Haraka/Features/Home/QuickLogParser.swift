@@ -29,11 +29,11 @@ enum QuickLogParser {
 
     static func read(_ text: String) -> Reading {
         let words = words(in: text)
-        let measures = measures(in: words)
+        let activities = Activity.allCases.filter { containsAny(words, $0.words) }
+        let measures = measures(in: words, hasDistances: activities.contains { $0.minutesPerKilometre != nil })
 
         let steps = steps(in: words)
         let glasses = glasses(in: words, measures: measures)
-        let activities = Activity.allCases.filter { containsAny(words, $0.words) }
         var timed = timedEntry(for: activities, in: words, measures: measures)
         // "walked 5,000 steps" is one entry: the steps already are the walk.
         if steps != nil, case .walk? = timed { timed = nil }
@@ -133,8 +133,14 @@ enum QuickLogParser {
         }
         guard let activity = activities.min(by: { gap($0) < gap($1) }) else { return nil }
 
-        let time = measures.filter { $0.amount == .minutes }.map(\.value).reduce(0, +)
         let distance = measures.filter { $0.amount == .kilometres }.map(\.value).reduce(0, +)
+        let time = measures.map { measure -> Double in
+            switch measure.amount {
+            case .minutes: measure.value
+            case .clock: minutes(onClock: measure.value, for: activity, kilometres: distance)
+            case .kilometres, .bare: 0
+            }
+        }.reduce(0, +)
         let total: Double
         if time > 0 {
             // "2 km in 15 minutes" took 15 minutes.
@@ -167,6 +173,14 @@ enum QuickLogParser {
                 steps: minutes * activity.stepsPerMinute
             )
         }
+    }
+
+    /// "7:30" is 7 hours 30 minutes, but "5 km in 28:30" is 28 minutes 30 seconds. With a distance,
+    /// the hours are only used when that isn't far slower than an easy pace.
+    private static func minutes(onClock value: Double, for activity: Activity, kilometres: Double) -> Double {
+        guard let pace = activity.minutesPerKilometre else { return value }
+        let longestInHours = kilometres > 0 ? kilometres * pace * 3 : 10 * 60
+        return value < longestInHours ? value : value / 60
     }
 
     // MARK: Water and steps
@@ -242,8 +256,7 @@ enum QuickLogParser {
     private static let numberWords = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 
     /// Lower-cased whole words. A number stuck to its unit is split: "7h" → "7", "h";
-    /// "7.5hrs" → "7.5", "hrs"; "7h30" → "7", "h", "30". A time length like "7:30" becomes
-    /// "7", "h", "30", "min". Commas inside numbers are removed: "8,000" → "8000".
+    /// "7.5hrs" → "7.5", "hrs"; "7h30" → "7", "h", "30". A time length like "7:30" stays one word. Commas inside numbers are removed: "8,000" → "8000".
     static func words(in text: String) -> [String] {
         // The iPhone keyboard types a curly apostrophe ("don’t"); treat it like a straight one.
         let text = text.lowercased().replacingOccurrences(of: "’", with: "'")
@@ -257,11 +270,10 @@ enum QuickLogParser {
             guard let first = word.first else { continue }
 
             if word.contains(":") {
-                let parts = word.split(separator: ":").map(String.init)
-                if parts.count == 2, let hours = Int(parts[0]), let minutes = Int(parts[1]) {
-                    words += [String(hours), "h", String(minutes), "min"]
+                if clock(word) != nil {
+                    words.append(word)
                 } else {
-                    words += parts.flatMap { Self.words(in: $0) }
+                    words += word.split(separator: ":").flatMap { Self.words(in: String($0)) }
                 }
             } else if first.isNumber {
                 words += numberAndUnitParts(of: word)
@@ -350,7 +362,8 @@ enum QuickLogParser {
 
     /// A number in the sentence that is a time, a distance, or has no unit.
     private struct Measure {
-        enum Amount { case minutes, kilometres, bare }
+        /// `clock` is a length like "7:30", in minutes when it is read as hours and minutes.
+        enum Amount { case minutes, clock, kilometres, bare }
         var amount: Amount
         var value: Double
         /// Where its number is in the sentence.
@@ -359,7 +372,8 @@ enum QuickLogParser {
 
     /// The times, distances and bare numbers, in order. "7 hours 30 minutes", "7 hours 30" and "7h30"
     /// are one time of 450 minutes. Clock times ("at 11") and "2 hours ago" are left out.
-    private static func measures(in words: [String]) -> [Measure] {
+    /// `hasDistances` is true when the sentence has an activity with a distance, such as a run.
+    private static func measures(in words: [String], hasDistances: Bool) -> [Measure] {
         func word(_ index: Int) -> String { words.indices.contains(index) ? words[index] : "" }
 
         var result: [Measure] = []
@@ -367,8 +381,15 @@ enum QuickLogParser {
         while index < words.count {
             let start = index
             index += 1
-            guard let value = number(words[start]) else { continue }
             let unit = word(start + 1)
+            let isClockTime = ["at", "until", "till"].contains(word(start - 1))
+            if let clock = clock(words[start]) {
+                if !isClockTime, !["am", "pm"].contains(unit), unit != "ago" {
+                    result.append(Measure(amount: clock.amount, value: clock.minutes, index: start))
+                }
+                continue
+            }
+            guard let value = number(words[start]) else { continue }
             var measure: Measure?
 
             if hourWords.contains(unit) {
@@ -388,7 +409,7 @@ enum QuickLogParser {
                 measure = Measure(amount: .minutes, value: minutes, index: start)
             } else if thousandWords.contains(unit), stepWords.contains(word(start + 2)) {
                 continue
-            } else if let length = kilometres(value, unit) {
+            } else if let length = kilometres(value, unit), unit != "m" || hasDistances {
                 index = start + 2
                 measure = Measure(amount: .kilometres, value: length, index: start)
             } else if minuteWords.contains(unit) {
@@ -398,10 +419,22 @@ enum QuickLogParser {
                 measure = Measure(amount: .bare, value: value, index: start)
             }
 
-            let isClockTime = ["at", "until", "till"].contains(word(start - 1))
             if let measure, !isClockTime, word(index) != "ago" { result.append(measure) }
         }
         return result
+    }
+
+    /// "7:30" as hours and minutes, or "1:05:30" as hours, minutes and seconds. In minutes.
+    private static func clock(_ word: String) -> (amount: Measure.Amount, minutes: Double)? {
+        let parts = word.split(separator: ":", omittingEmptySubsequences: false).map { Int($0) }
+        let numbers = parts.compactMap { $0 }
+        guard numbers.count == parts.count, numbers.allSatisfy({ (0..<1_000).contains($0) }),
+              numbers.dropFirst().allSatisfy({ $0 < 60 }) else { return nil }
+        switch numbers.count {
+        case 2: return (.clock, Double(numbers[0] * 60 + numbers[1]))
+        case 3: return (.minutes, Double(numbers[0] * 60 + numbers[1]) + Double(numbers[2]) / 60)
+        default: return nil
+        }
     }
 
     private static func isUnit(_ word: String) -> Bool {
@@ -409,7 +442,8 @@ enum QuickLogParser {
     }
 
     /// A number and its unit as a distance in kilometres, or nil when the unit isn't a distance.
-    /// "m" means metres from 100 up ("ran 400m") and minutes below it ("walked 20m").
+    /// "m" means metres from 100 up ("ran 400m") and minutes below it ("walked 20m"). Only activities
+    /// with a distance use the metres: "slept 480m" is always minutes.
     private static func kilometres(_ value: Double, _ unit: String) -> Double? {
         if kilometreWords.contains(unit) { return value }
         if mileWords.contains(unit) { return value * 1.609 }
