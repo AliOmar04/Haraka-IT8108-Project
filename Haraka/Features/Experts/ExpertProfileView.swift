@@ -99,9 +99,16 @@ struct ExpertProfileView: View {
                                     .foregroundStyle(.success)
                             }
                         }
-                        Text(expert.kind.singularTitle)
-                            .font(.haraka.subheadline)
-                            .foregroundStyle(.textSecondary)
+                        Group {
+                            if let gender = expert.gender {
+                                Text("\(Text(expert.kind.singularTitle)) · \(Text(gender.title))")
+                            } else {
+                                Text(expert.kind.singularTitle)
+                            }
+                        }
+                        .font(.haraka.subheadline)
+                        .foregroundStyle(.textSecondary)
+                        .accessibilityIdentifier("expertProfile.kind")
                     }
                 }
                 ForEach(expert.credentials, id: \.self) { credential in

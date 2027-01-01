@@ -283,6 +283,7 @@ final class HarakaUITests: XCTestCase {
         type("Fatima K.", into: "createAccount.name")
         type("fatima@example.com", into: "createAccount.email")
         type("Runner2026", into: "createAccount.password")
+        element("createAccount.gender.female").tap()
         element("createAccount.continue").tap()
 
         element("health.goal.sleepBetter").tap()
@@ -305,6 +306,7 @@ final class HarakaUITests: XCTestCase {
         type("Naser", into: "createAccount.name")
         type("naser@example.com", into: "createAccount.email")
         type("Haraka2026", into: "createAccount.password")
+        element("createAccount.gender.male").tap()
         element("createAccount.continue").tap()
 
         element("createAccount.signInInstead").tap()
@@ -320,6 +322,7 @@ final class HarakaUITests: XCTestCase {
         type("Reem A.", into: "createAccount.name")
         type("reem@example.com", into: "createAccount.email")
         type("Coaching2026", into: "createAccount.password")
+        element("createAccount.gender.female").tap()
         element("createAccount.role.coach").tap()
         element("createAccount.continue").tap()
 

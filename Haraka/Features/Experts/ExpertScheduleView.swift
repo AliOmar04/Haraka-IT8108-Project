@@ -119,8 +119,8 @@ struct ExpertScheduleView: View {
                 Text(verbatim: booking.start.formatted(date: .complete, time: .shortened))
                     .font(.haraka.subheadline.weight(.semibold))
                     .foregroundStyle(.textPrimary)
-                if !booking.memberName.isEmpty {
-                    Text(verbatim: booking.memberName)
+                if let member = memberText(for: booking) {
+                    member
                         .font(.haraka.subheadline)
                         .foregroundStyle(.textPrimary)
                         .accessibilityIdentifier("schedule.request.member.\(index)")
@@ -150,6 +150,17 @@ struct ExpertScheduleView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("schedule.request.\(index)")
+    }
+
+    /// "Sara Ahmed · Female": the member's name and the gender from their profile, whichever is known.
+    private func memberText(for booking: Booking) -> Text? {
+        let gender = store.memberGender(of: booking)
+        switch (booking.memberName.isEmpty, gender) {
+        case (true, nil): return nil
+        case (false, nil): return Text(verbatim: booking.memberName)
+        case (true, let gender?): return Text(gender.title)
+        case (false, let gender?): return Text("\(booking.memberName) · \(Text(gender.title))")
+        }
     }
 
     private func respond(to booking: Booking, accept: Bool) {
@@ -194,10 +205,11 @@ struct ExpertScheduleView: View {
                             Text(verbatim: booking.start.formatted(date: .abbreviated, time: .shortened))
                                 .font(.haraka.subheadline.weight(.semibold))
                                 .foregroundStyle(.textPrimary)
-                            if !booking.memberName.isEmpty {
-                                Text(verbatim: booking.memberName)
+                            if let member = memberText(for: booking) {
+                                member
                                     .font(.haraka.caption)
                                     .foregroundStyle(.textPrimary)
+                                    .accessibilityIdentifier("schedule.session.member.\(index)")
                             }
                             Text("In person")
                                 .font(.haraka.caption)

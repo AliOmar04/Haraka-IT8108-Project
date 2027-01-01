@@ -44,7 +44,7 @@ final class MockSessionService: SessionService {
 
         let user = User(
             id: "mock-\(UUID().uuidString)", name: draft.trimmedName, role: draft.role,
-            email: draft.trimmedEmail, needsOnboarding: draft.role == .member
+            email: draft.trimmedEmail, gender: draft.gender, needsOnboarding: draft.role == .member
         )
         accounts[draft.trimmedEmail] = Account(user: user, password: draft.password)
         return user

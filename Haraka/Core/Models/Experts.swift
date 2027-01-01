@@ -1,5 +1,10 @@
 import Foundation
 
+extension Expert {
+    /// Listed under the "Female coach" filter.
+    var isFemale: Bool { gender == .female }
+}
+
 /// Kinds of expert a member can find (Feature 14). Each has its own tab in the Find an Expert screen.
 enum ExpertKind: String, CaseIterable, Identifiable, Hashable, Sendable, Codable {
     case fitnessCoach
@@ -15,7 +20,9 @@ struct Expert: Identifiable, Hashable, Sendable, Codable {
     var kind: ExpertKind
     /// Shows the shield badge. Set by an Admin during expert verification (Feature 15).
     var isVerified: Bool
-    var isFemale: Bool
+    /// From the expert's own account (`users/{uid}` `gender`), shown to members when they book.
+    /// Nil when the expert hasn't chosen one yet.
+    var gender: Gender?
     var specialties: [String]
     var languages: [String]
     /// Levels of member the expert works with.

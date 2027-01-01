@@ -9,7 +9,7 @@ import Foundation
 /// touched inside the methods, never when the service is created.
 ///
 /// Document fields: `name`, `email`, `role` ("member", "coach", "advisor" or "admin"),
-/// `createdAt`, `verification` ("pending" for new coaches and advisors, until an Admin approves
+/// `gender` ("male" or "female"; missing on older accounts), `createdAt`, `verification` ("pending" for new coaches and advisors, until an Admin approves
 /// them in Feature 15), `onboardingComplete` (members: `false` until they finish or skip
 /// Screens 1.3–1.4) and `healthProfile` (Screen 1.3). Admin accounts are made by the team:
 /// create the user, then set `role` to "admin" in the console.
@@ -47,18 +47,19 @@ final class FirebaseSessionService: SessionService {
     }
 
     func createAccount(_ draft: AccountDraft) async throws -> User {
-        guard draft.isValid else { throw SessionError.unknown }
+        guard draft.isValid, let gender = draft.gender else { throw SessionError.unknown }
         do {
             let result = try await Auth.auth().createUser(withEmail: draft.trimmedEmail, password: draft.password)
             let user = User(
                 id: result.user.uid, name: draft.trimmedName, role: draft.role,
-                email: draft.trimmedEmail, needsOnboarding: draft.role == .member
+                email: draft.trimmedEmail, gender: gender, needsOnboarding: draft.role == .member
             )
 
             var data: [String: Any] = [
                 "name": user.name,
                 "email": draft.trimmedEmail,
                 "role": user.role.rawValue,
+                "gender": gender.rawValue,
                 "createdAt": FieldValue.serverTimestamp(),
             ]
             if user.role == .coach || user.role == .advisor {
@@ -159,6 +160,7 @@ final class FirebaseSessionService: SessionService {
             name: data["name"] as? String ?? fallbackName,
             role: role,
             email: email,
+            gender: Gender(field: data["gender"]),
             // Only a member whose document says so; older accounts without the field are done.
             needsOnboarding: role == .member && (data["onboardingComplete"] as? Bool) == false
         )

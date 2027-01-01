@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Edit Profile · Owner: Tariq. Change the name and the health profile from sign-up: goals,
+/// Edit Profile · Owner: Tariq. Change the name, gender and the health profile from sign-up: goals,
 /// age, height, weight, activity level, accessibility needs and Ramadan Mode. The
 /// Save button spins, turns green with "Saved" and the screen closes.
 struct EditProfileView: View {
@@ -28,6 +28,9 @@ struct EditProfileView: View {
                         .textInputAutocapitalization(.words)
                         .accessibilityIdentifier("editProfile.name")
                 }
+
+                // Every role: members and experts see each other's gender when booking.
+                GenderPicker(selection: $details.gender, identifier: "editProfile.gender")
 
                 if appState.currentRole == .member {
                     memberFields

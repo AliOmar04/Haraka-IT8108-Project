@@ -34,7 +34,7 @@ struct AccountSettingsView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.header")
 
-                SettingsLinkRow(route: .editProfile, symbol: .profile, title: "Edit profile", subtitle: isMember ? "Name, goals, age, height and weight" : "Your name", identifier: "settings.editProfile")
+                SettingsLinkRow(route: .editProfile, symbol: .profile, title: "Edit profile", subtitle: isMember ? "Name, gender, goals, age, height and weight" : "Your name and gender", identifier: "settings.editProfile")
                 if isMember {
                     SettingsLinkRow(route: .privacy, symbol: .privateGroup, title: "Privacy", subtitle: "Who sees your profile and progress", identifier: "settings.privacy")
                 }
