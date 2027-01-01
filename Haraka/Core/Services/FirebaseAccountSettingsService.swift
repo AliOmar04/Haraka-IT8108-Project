@@ -3,7 +3,7 @@ import FirebaseFirestore
 import Foundation
 
 /// Account Settings for the signed-in Firebase account: the profile and privacy choices live in the
-/// Firestore document `users/{uid}` (fields `name`, `healthProfile` and `privacy`), and the password
+/// Firestore document `users/{uid}` (fields `name`, `gender`, `healthProfile` and `privacy`), and the password
 /// and the account itself are changed in Firebase Authentication.
 ///
 /// Firebase must be configured before any method runs, so `Auth` and `Firestore` are only touched
@@ -28,7 +28,7 @@ final class FirebaseAccountSettingsService: AccountSettingsService {
             health = try Firestore.Decoder().decode(HealthProfile.self, from: stored)
         }
         let name = data["name"] as? String ?? account.displayName ?? ""
-        return ProfileDetails(name: name, health: health)
+        return ProfileDetails(name: name, health: health, gender: Gender(field: data["gender"]))
     }
 
     func privacy() async throws -> PrivacySettings {
@@ -41,10 +41,12 @@ final class FirebaseAccountSettingsService: AccountSettingsService {
     func save(_ profile: ProfileDetails) async throws {
         guard let account else { return try await sample.save(profile) }
         let document = users.document(account.uid)
-        let fields: [String: Any] = [
+        var fields: [String: Any] = [
             "name": profile.name,
             "healthProfile": try Firestore.Encoder().encode(profile.health),
         ]
+        // Booking screens read it from here, so a change shows to experts and members right away.
+        if let gender = profile.gender { fields["gender"] = gender.rawValue }
         try await withDeadline(Self.timeout) { try await document.setData(fields, merge: true) }
         // The name also goes on the Auth account, as at sign-up.
         let change = account.createProfileChangeRequest()

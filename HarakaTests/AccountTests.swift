@@ -27,7 +27,7 @@ struct AccountValidationTests {
     }
 
     @Test func draftNeedsANameAValidEmailAndAPassword() {
-        var draft = AccountDraft(name: "  ", email: "naser@example.com", password: "Haraka123")
+        var draft = AccountDraft(name: "  ", email: "naser@example.com", password: "Haraka123", gender: .male)
         #expect(!draft.isValid)
 
         draft.name = "Naser"
@@ -39,6 +39,18 @@ struct AccountValidationTests {
         draft.password = "Haraka123"
         draft.role = .admin
         #expect(!draft.isValid, "Admins can't sign up from the app")
+    }
+
+    @Test func everyRoleMustChooseAGender() {
+        for role in [UserRole.member, .coach, .advisor] {
+            var draft = AccountDraft(name: "Naser", email: "naser@example.com", password: "Haraka123", role: role)
+            #expect(!draft.isValid, "No gender chosen")
+            draft.gender = .male
+            #expect(draft.isValid)
+        }
+        #expect(Gender(field: "female") == .female)
+        #expect(Gender(field: nil) == nil, "Older accounts have no gender")
+        #expect(Gender(field: "other") == nil)
     }
 
     // Sprint 2 testing: "22.5" passed the check on Screen 1.3 but was saved as an empty age.
@@ -79,7 +91,7 @@ struct MockSessionServiceTests {
 
     @Test func aNewAccountCanSignInAndItsEmailCannotBeReused() async throws {
         let session = MockSessionService()
-        let draft = AccountDraft(name: "Fatima K.", email: "fatima@example.com", password: "Runner2026", role: .member)
+        let draft = AccountDraft(name: "Fatima K.", email: "fatima@example.com", password: "Runner2026", role: .member, gender: .female)
 
         let created = try await session.createAccount(draft)
         let signedIn = try await session.signIn(email: "fatima@example.com", password: "Runner2026")
@@ -136,7 +148,7 @@ struct OnboardingAppStateTests {
 
     @Test func creatingAnAccountWaitsForOnboardingToFinish() async throws {
         let appState = AppState(session: MockSessionService())
-        let draft = AccountDraft(name: "Ali S.", email: "ali@example.com", password: "Haraka2026")
+        let draft = AccountDraft(name: "Ali S.", email: "ali@example.com", password: "Haraka2026", gender: .male)
 
         let user = try await appState.createAccount(draft)
         #expect(appState.phase == .signedOut, "Goals and the Quick Tour come first")
@@ -149,7 +161,7 @@ struct OnboardingAppStateTests {
     @Test func aMemberWhoLeftDuringOnboardingGoesBackToIt() async throws {
         let session = MockSessionService()
         let appState = AppState(session: session)
-        let draft = AccountDraft(name: "Huda K.", email: "huda@example.com", password: "Haraka2026")
+        let draft = AccountDraft(name: "Huda K.", email: "huda@example.com", password: "Haraka2026", gender: .female)
         let user = try await appState.createAccount(draft)
         #expect(user.needsOnboarding)
 
@@ -169,9 +181,19 @@ struct OnboardingAppStateTests {
         #expect(appState.phase == .signedIn(.member))
     }
 
+    @Test func theChosenGenderBelongsToTheNewAccount() async throws {
+        let session = MockSessionService()
+        let advisor = try await session.createAccount(AccountDraft(
+            name: "Dr. Huda", email: "huda.advisor@example.com", password: "Haraka2026", role: .advisor, gender: .female))
+        #expect(advisor.gender == .female)
+        await #expect(throws: SessionError.self) {
+            try await session.createAccount(AccountDraft(name: "No Gender", email: "none@example.com", password: "Haraka2026"))
+        }
+    }
+
     @Test func coachesSkipMemberOnboarding() async throws {
         let appState = AppState(session: MockSessionService())
-        let draft = AccountDraft(name: "Reem A.", email: "reem@example.com", password: "Haraka2026", role: .coach)
+        let draft = AccountDraft(name: "Reem A.", email: "reem@example.com", password: "Haraka2026", role: .coach, gender: .female)
 
         let user = try await appState.createAccount(draft)
 

@@ -34,6 +34,8 @@ struct PrivacySettings: Hashable, Sendable, Codable {
 struct ProfileDetails: Hashable, Sendable, Codable {
     var name: String
     var health: HealthProfile
+    /// Nil for an older account that never chose one; it can be set in Edit Profile.
+    var gender: Gender? = nil
 }
 
 /// Why the profile could not be saved. The age, height and weight rules keep out typing mistakes

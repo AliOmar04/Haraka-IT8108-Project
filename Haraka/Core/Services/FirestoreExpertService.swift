@@ -14,7 +14,10 @@ import Foundation
 ///   at the same moment, can never hold the same hour.
 /// - `expertProfiles/{expertID}`: what the expert changed on their Schedule tab: `workingHours`
 ///   (weekday → `open`/`close`), `busyHours`, `unavailableSlots`, what they wrote about themselves
-///   (`specialties`, `languages`, `price`, `years`, `modes`, `isFemale`, `bio`), and members' `reviews`.
+///   (`specialties`, `languages`, `price`, `years`, `modes`, `bio`), and members' `reviews`.
+///   An expert's gender is read from their account (`users/{uid}` `gender`), so what they pick in
+///   Edit Profile shows everywhere; an older profile's `isFemale: true` counts only when it is missing.
+/// - Members' genders, for the expert's booking requests, are read from `users/{memberID}` too.
 /// - `gyms/{gymID}`: a gym's opening hours, when an admin changed them.
 ///
 /// The experts are the coach and advisor accounts in `users`. The expert id is the account id, and an
@@ -94,7 +97,7 @@ final class FirestoreExpertService: ExpertService {
         }
         return Expert(
             id: id, name: name, kind: kind, isVerified: user["verification"] as? String == "approved",
-            isFemale: false, specialties: [], languages: [], levels: Set(ProgramLevel.allCases), modes: [.inPerson],
+            gender: Gender(field: user["gender"]), specialties: [], languages: [], levels: Set(ProgramLevel.allCases), modes: [.inPerson],
             pricePerSession: 0, rating: 0, reviewCount: 0, yearsExperience: 0, clientCount: 0,
             credentials: [], bio: "", reviews: [], busyHours: []
         )
@@ -108,7 +111,6 @@ final class FirestoreExpertService: ExpertService {
             "price": expert.pricePerSession,
             "years": expert.yearsExperience,
             "modes": expert.modes.map(\.rawValue).sorted(),
-            "isFemale": expert.isFemale,
             "bio": expert.bio,
         ]
         try await withDeadline(timeout) { try await self.profilesCollection.document(expert.id).setData(fields, merge: true) }
@@ -334,6 +336,24 @@ final class FirestoreExpertService: ExpertService {
         try await withDeadline(timeout) { try await batch.commit() }
     }
 
+    func genders(of accountIDs: Set<String>) async throws -> [String: Gender] {
+        let ids = accountIDs.filter { !$0.isEmpty }.sorted()
+        guard isSignedIn, !ids.isEmpty else { return [:] }
+        let users = database.collection("users")
+        // Firestore takes at most 30 ids in one `in` query.
+        let queries = stride(from: 0, to: ids.count, by: 30).map { start in
+            users.whereField(FieldPath.documentID(), in: Array(ids[start..<min(start + 30, ids.count)]))
+        }
+        var result: [String: Gender] = [:]
+        for query in queries {
+            let snapshot = try await withDeadline(timeout) { try await query.getDocuments() }
+            for document in snapshot.documents {
+                if let gender = Gender(field: document.get("gender")) { result[document.documentID] = gender }
+            }
+        }
+        return result
+    }
+
     // MARK: Helpers
 
     private func storedBooking(_ id: Booking.ID) async throws -> Booking? {
@@ -384,7 +404,8 @@ final class FirestoreExpertService: ExpertService {
         if let years = data["years"] as? Int { expert.yearsExperience = years }
         // Every session is in person, whatever an older profile saved.
         expert.modes = [.inPerson]
-        if let isFemale = data["isFemale"] as? Bool { expert.isFemale = isFemale }
+        // Only for an expert who hasn't picked a gender on their account yet.
+        if expert.gender == nil, data["isFemale"] as? Bool == true { expert.gender = .female }
         if let bio = data["bio"] as? String { expert.bio = bio }
         if let working = data["workingHours"] as? [String: Any] { expert.workingHours = hours(from: working) }
         if let busy = data["busyHours"] as? [Int] { expert.busyHours = Set(busy) }

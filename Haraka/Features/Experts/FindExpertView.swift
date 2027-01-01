@@ -115,6 +115,12 @@ private struct ExpertRow: View {
                             .foregroundStyle(.textSecondary)
                             .accessibilityHidden(true)
                     }
+                    if let gender = expert.gender {
+                        Text(gender.title)
+                            .font(.haraka.subheadline)
+                            .foregroundStyle(.textSecondary)
+                            .accessibilityIdentifier("findExpert.gender.\(expert.id)")
+                    }
                     if !expert.specialties.isEmpty {
                         Text(verbatim: expert.specialties.joined(separator: " · "))
                             .font(.haraka.subheadline)

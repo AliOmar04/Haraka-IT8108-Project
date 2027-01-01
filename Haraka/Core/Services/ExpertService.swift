@@ -50,6 +50,10 @@ protocol ExpertService {
 
     /// The member has read that a request was declined (or a session cancelled by the expert).
     func dismiss(_ id: Booking.ID) async throws
+
+    /// The gender each of these accounts saved on their profile, so an expert sees who booked.
+    /// Accounts without one are left out.
+    func genders(of accountIDs: Set<String>) async throws -> [String: Gender]
 }
 
 /// What `ExpertService.liveBookings()` sends each time something changes.
@@ -77,6 +81,7 @@ struct SlotHold: Hashable, Sendable {
 extension ExpertService {
     func liveBookings() -> AsyncStream<BookingFeed>? { nil }
     func dismiss(_ id: Booking.ID) async throws {}
+    func genders(of accountIDs: Set<String>) async throws -> [String: Gender] { [:] }
     func bookings() async throws -> [Booking] { [] }
     func addReview(_ review: ExpertReview, for expertID: Expert.ID, booking bookingID: Booking.ID) async throws {}
     func respond(to id: Booking.ID, status: BookingStatus) async throws {}
