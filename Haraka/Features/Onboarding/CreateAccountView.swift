@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Screen 1.2 Create Account & Choose Role · Feature F1 · Owner: Naser.
 ///
-/// A short sign-up step: name, email, password (with a strength label) and the role. Members go
+/// A short sign-up step: name, email, password (with a strength label), gender and the role. Members go
 /// on to Goals (1.3) and the Quick Tour (1.4); coaches and advisors go straight to their
 /// workspace, where an Admin verifies their certificates (Feature 15) before they take clients.
 struct CreateAccountView: View {
@@ -63,6 +63,12 @@ struct CreateAccountView: View {
                 }
 
                 passwordField
+
+                GenderPicker(
+                    selection: $draft.gender,
+                    error: showsErrors && !draft.isGenderValid ? "Choose Male or Female." : nil,
+                    identifier: "createAccount.gender"
+                )
 
                 roleSection
 

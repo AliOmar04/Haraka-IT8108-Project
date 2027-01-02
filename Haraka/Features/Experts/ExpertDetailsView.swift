@@ -42,9 +42,6 @@ struct ExpertDetailsView: View {
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("expertDetails.years")
                     }
-                    if expert.kind == .fitnessCoach {
-                        Toggle("Show me under \"Female coach\"", isOn: $expert.isFemale)
-                    }
                 }
                 Section("Languages") {
                     ForEach(Self.offeredLanguages, id: \.self) { language in
@@ -98,7 +95,6 @@ struct ExpertDetailsView: View {
         edited.specialties = Self.list(specialties)
         edited.languages = expert.languages
         edited.modes = [.inPerson]
-        edited.isFemale = expert.isFemale
         edited.pricePerSession = price
         edited.yearsExperience = years
         isSaving = true

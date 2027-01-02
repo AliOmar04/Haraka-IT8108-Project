@@ -34,6 +34,10 @@ private final class RecordingReminders: SessionReminderScheduling {
 /// A database where an admin approves a coach while the member's app is open.
 private final class ApprovingExpertService: ExpertService {
     var accounts: [Expert] = []
+    var bookingsToReturn: [Booking] = []
+    var memberGenders: [String: Gender] = [:]
+    func bookings() async throws -> [Booking] { bookingsToReturn }
+    func genders(of accountIDs: Set<String>) async throws -> [String: Gender] { memberGenders.filter { accountIDs.contains($0.key) } }
     private(set) var saved: [Expert] = []
     func experts() async throws -> [Expert] { accounts }
     func book(_ booking: Booking) async throws {}
@@ -68,6 +72,44 @@ struct RealExpertTests {
         #expect(approved.isVerified)
         #expect(FirestoreExpertService.expert(id: "uid-3", user: ["name": "Sara", "role": "member"]) == nil)
         #expect(FirestoreExpertService.expert(id: "uid-4", user: ["role": "coach"]) == nil)
+    }
+
+    @Test func anExpertsGenderComesFromTheirAccount() throws {
+        let female = try #require(FirestoreExpertService.expert(id: "uid-1", user: ["name": "Reem", "role": "coach", "gender": "female"]))
+        #expect(female.gender == .female)
+        #expect(ExpertFilter.female.matches(female))
+        let male = try #require(FirestoreExpertService.expert(id: "uid-2", user: ["name": "Ali", "role": "advisor", "gender": "male"]))
+        #expect(male.gender == .male)
+        // An older account: no gender, and nothing breaks.
+        let older = try #require(FirestoreExpertService.expert(id: "uid-3", user: ["name": "Sami", "role": "coach"]))
+        #expect(older.gender == nil)
+        #expect(!ExpertFilter.female.matches(older))
+        // The account's choice wins over an older profile's "Female coach" switch.
+        #expect(FirestoreExpertService.apply(["isFemale": true], to: male).gender == .male)
+        #expect(FirestoreExpertService.apply(["isFemale": true], to: older).gender == .female)
+    }
+
+    @Test func theExpertSeesTheGenderFromTheMembersProfile() async {
+        let service = ApprovingExpertService()
+        var request = Booking(expertID: "uid-1", start: .now.addingTimeInterval(86_400), minutes: 60, mode: .inPerson, price: 0, note: "")
+        request.memberID = "member-1"
+        request.memberName = "Sara"
+        var older = request
+        older.id = UUID()
+        older.memberID = "member-2"
+        service.bookingsToReturn = [request, older]
+        service.memberGenders = ["member-1": .female]
+        let store = ExpertStore(service: service)
+
+        await store.load()
+        #expect(store.memberGender(of: request) == .female)
+        #expect(store.memberGender(of: older) == nil, "A member without a gender still shows")
+
+        // The member changes it in Edit Profile; the Schedule reads it again when it opens.
+        service.memberGenders = ["member-1": .male, "member-2": .male]
+        await store.loadMemberGenders()
+        #expect(store.memberGender(of: request) == .male)
+        #expect(store.memberGender(of: older) == .male)
     }
 
     @Test func whatTheExpertWroteShowsOnTheirProfile() throws {

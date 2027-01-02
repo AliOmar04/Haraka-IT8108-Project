@@ -56,6 +56,39 @@ struct StepBar: View {
     }
 }
 
+/// Male or Female, as two chips. Used at sign-up (every role) and in Edit Profile.
+struct GenderPicker: View {
+    @Binding var selection: Gender?
+    var error: LocalizedStringResource? = nil
+    var identifier = "gender"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            Text("Gender")
+                .font(.haraka.subheadline.weight(.semibold))
+                .foregroundStyle(.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: Spacing.small) {
+                ForEach(Gender.allCases) { gender in
+                    SelectableChip(Text(gender.title), isSelected: selection == gender) {
+                        selection = gender
+                    }
+                    .accessibilityIdentifier("\(identifier).\(gender.rawValue)")
+                }
+            }
+            if let error {
+                Label {
+                    Text(error)
+                } icon: {
+                    Image(symbol: .warning)
+                }
+                .font(.haraka.subheadline)
+                .foregroundStyle(.alert)
+            }
+        }
+    }
+}
+
 /// A form field with a label above it and an optional error below it. The box gets a Coral
 /// border while there is an error.
 struct LabeledField<Field: View>: View {

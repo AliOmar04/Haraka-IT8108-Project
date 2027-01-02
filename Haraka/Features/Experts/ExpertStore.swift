@@ -57,6 +57,9 @@ final class ExpertStore {
     /// Hours other members hold with any expert (real accounts only), so a time someone else booked
     /// on another phone is not offered. Empty with sample data, where every booking is in `bookings`.
     private(set) var heldSlots: [SlotHold] = []
+    /// The gender each booking member saved on their profile (account id → gender), for the expert's
+    /// requests and sessions. Read again whenever the bookings change or the Schedule opens.
+    private(set) var memberGenders: [String: Gender] = [:]
     /// True while bookings follow the database (`listen()`), so signing out must clear them.
     @ObservationIgnored private var isLive = false
 
@@ -127,6 +130,20 @@ final class ExpertStore {
             didFailToLoad = true
         }
         hasLoaded = true
+        await loadMemberGenders()
+    }
+
+    /// The member's gender from their own profile, or nil when they haven't chosen one.
+    func memberGender(of booking: Booking) -> Gender? {
+        memberGenders[booking.memberID]
+    }
+
+    /// Reads the booking members' genders from their profiles, so a change they make in Edit
+    /// Profile shows on the expert's Schedule. Keeps what it had if the read fails.
+    func loadMemberGenders() async {
+        let ids = Set(bookings.map(\.memberID).filter { !$0.isEmpty })
+        guard !ids.isEmpty, let genders = try? await service.genders(of: ids) else { return }
+        memberGenders = genders
     }
 
     /// Loads the experts again when a screen opens, so a coach an admin approved a moment ago shows up.
@@ -135,6 +152,7 @@ final class ExpertStore {
         guard hasLoaded, !didFailToLoad else { return await load() }
         guard isLive, let latest = try? await service.experts() else { return }
         allExperts = latest
+        await loadMemberGenders()
     }
 
     /// Follows bookings in the database while a real account is signed in: a member's request appears
@@ -156,6 +174,7 @@ final class ExpertStore {
         bookings = []
         declinedBookings = []
         heldSlots = []
+        memberGenders = [:]
         hasLoaded = false
     }
 
@@ -170,6 +189,10 @@ final class ExpertStore {
         }
         for booking in feed.declined where before[booking.id] != nil {
             await reminders.cancel(booking.id)
+        }
+        // Only an expert's feed has other members' bookings; a member's own gender isn't shown.
+        if bookings.contains(where: { $0.memberID != feed.accountID }) {
+            await loadMemberGenders()
         }
     }
 

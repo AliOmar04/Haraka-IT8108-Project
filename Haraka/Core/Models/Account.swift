@@ -81,6 +81,8 @@ struct AccountDraft: Hashable, Sendable {
     var password = ""
     /// Admins are never created from the app; they are set up by the team.
     var role: UserRole = .member
+    /// Every new account picks one (Male or Female); it is saved in `users/{uid}`.
+    var gender: Gender?
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
@@ -88,7 +90,8 @@ struct AccountDraft: Hashable, Sendable {
     var isNameValid: Bool { !trimmedName.isEmpty }
     var isEmailValid: Bool { AccountValidation.isValidEmail(trimmedEmail) }
     var isPasswordValid: Bool { AccountValidation.passwordStrength(password) != .tooShort }
-    var isValid: Bool { isNameValid && isEmailValid && isPasswordValid && role != .admin }
+    var isGenderValid: Bool { gender != nil }
+    var isValid: Bool { isNameValid && isEmailValid && isPasswordValid && isGenderValid && role != .admin }
 }
 
 /// How strong a new password is, shown beside the password field.
