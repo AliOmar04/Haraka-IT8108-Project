@@ -56,8 +56,6 @@ struct StepBar: View {
     }
 }
 
-/// A form field with a label above it and an optional error below it. The box gets a Coral
-/// border while there is an error.
 /// Male or Female, as two chips. Used at sign-up (every role) and in Edit Profile.
 struct GenderPicker: View {
     @Binding var selection: Gender?
@@ -91,6 +89,8 @@ struct GenderPicker: View {
     }
 }
 
+/// A form field with a label above it and an optional error below it. The box gets a Coral
+/// border while there is an error.
 struct LabeledField<Field: View>: View {
     let label: LocalizedStringKey
     var error: LocalizedStringResource? = nil
